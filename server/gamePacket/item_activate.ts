@@ -8,6 +8,8 @@ import {
 } from "../playmods/wearable-mod-catalog";
 import { broadcastSetClothing, OnConsoleMessage, OnTalkBubble, OnPlayPositioned, OnSetClothing } from "../onVariant";
 import { notifyRenderWorldDirty } from "../world/render_events";
+import { makeModifyInventoryPacket } from "../proton/packet";
+import { sendSidebarHudState } from "../sidebar/service";
 
 /**
  * Verified against ReGrowtopia-1.50.wasm:
@@ -95,20 +97,92 @@ export function toggleWearableItem(
   ctx.sendCharacterState(session);
 }
 
+/** One item total across every slot (AstroVerse `Inventory::Modify(peer, id, total)`). */
+export function inventoryTotal(session: PlayerSession, itemId: number): number {
+  let total = 0;
+  for (const slot of session.account.inventory) {
+    if (slot.itemId === itemId) total += slot.count;
+  }
+  return total;
+}
+
+/** Remove `qty` of an item across slots and send a single inventory modify for the lot. */
+export function consumeInventoryTotal(
+  ctx: ServerContext,
+  session: PlayerSession,
+  itemId: number,
+  qty: number
+): boolean {
+  let left = qty;
+  while (left > 0) {
+    const slot = session.account.inventory.find((s) => s.itemId === itemId && s.count > 0);
+    if (!slot) return false;
+    const take = Math.min(slot.count, left);
+    if (!ctx.consumeInventoryItem(session, itemId, take, false, false)) return false;
+    left -= take;
+  }
+  ctx.dirty = true;
+  ctx.savePlayersNow();
+  if (session.world) {
+    session.peer.sendPacket(0, makeModifyInventoryPacket(itemId, 0, qty), true);
+    sendSidebarHudState(ctx, session);
+  } else {
+    ctx.sendInventory(session, false);
+  }
+  return true;
+}
+
+/** Grant `qty` of an item across slots (200 per slot) and report how many actually landed. */
+export function giveInventoryTotal(
+  ctx: ServerContext,
+  session: PlayerSession,
+  itemId: number,
+  qty: number
+): number {
+  let left = qty;
+  let added = 0;
+  while (left > 0) {
+    const got = ctx.giveInventoryItem(session, itemId, Math.min(200, left), false);
+    if (got <= 0) break;
+    added += got;
+    left -= got;
+  }
+  if (added > 0) {
+    if (session.world) {
+      session.peer.sendPacket(0, makeModifyInventoryPacket(itemId, added, 0), true);
+      sendSidebarHudState(ctx, session);
+    } else {
+      ctx.sendInventory(session, false);
+    }
+  }
+  return added;
+}
+
 export function handleItemActivateRequest(
   ctx: ServerContext,
   session: PlayerSession,
   itemId: number
 ): void {
-  const slot = session.account.inventory.find((s) => s.itemId === itemId && s.count > 0);
-  if (!slot) return;
+  // Lock conversion (ReGrowtopia):
+  //   100 WL (242) -> 1 DL (1796) by double-click; double-clicking a DL always shatters it
+  //   back into 100 WL, a DL never becomes a Blue Gem Lock (7188) from the inventory;
+  //   1 BGL -> 100 DL by double-click; 100 DL -> 1 BGL only over the Telephone.
+  // Counts are summed across every slot, exactly like AstroVerse `Inventory::Modify(peer, id, total)`
+  // (server_pool.h:1385-1402): a stack split over two slots used to make a 100+ lock pile read as
+  // "fewer than 100" and shatter into World Locks instead of compressing.
+  const wlTotal = inventoryTotal(session, 242);
+  const dlTotal = inventoryTotal(session, 1796);
+  const bglTotal = inventoryTotal(session, 7188);
 
-  // Authentic Growtopia / Gurotopia (`gamePacket/item_activate.cpp`) Lock Compression:
-  // 100 WL (242) <-> 1 DL (1796), 100 DL (1796) <-> 1 BGL (7188)
-  if (itemId === 242 && slot.count >= 100) {
-    if (ctx.giveInventoryItem(session, 1796, 1, true) > 0) {
-      ctx.consumeInventoryItem(session, 242, 100, true);
-      OnPlayPositioned(session, "audio/use_lock.wav");
+  if (itemId === 242) {
+    if (wlTotal < 100) return;
+    // AstroVerse server_pool.h:1396: the received lock must stay inside the 200 stack cap.
+    if (dlTotal > 199) {
+      OnConsoleMessage(session, "`4You can't hold another Diamond Lock right now!``");
+      return;
+    }
+    if (giveInventoryTotal(ctx, session, 1796, 1) > 0) {
+      consumeInventoryTotal(ctx, session, 242, 100);
       const message = "You compressed 100 `2World Lock`` into a `2Diamond Lock``!";
       OnTalkBubble(session, session.netId, message, 0, true);
       OnConsoleMessage(session, message);
@@ -117,19 +191,12 @@ export function handleItemActivateRequest(
   }
 
   if (itemId === 1796) {
-    if (slot.count >= 100) {
-      if (ctx.giveInventoryItem(session, 7188, 1, true) > 0) {
-        ctx.consumeInventoryItem(session, 1796, 100, true);
-        OnPlayPositioned(session, "audio/use_lock.wav");
-        OnConsoleMessage(session, "Compressed `w100 Diamond Locks`` into `e1 Blue Gem Lock``!");
-        return;
-      }
-    }
-    const existingWl = session.account.inventory.find((s) => s.itemId === 242)?.count || 0;
-    if (existingWl <= 100 && (existingWl > 0 || session.account.inventory.length < session.account.backpackSize)) {
-      ctx.consumeInventoryItem(session, 1796, 1, true);
-      ctx.giveInventoryItem(session, 242, 100, true);
-      OnPlayPositioned(session, "audio/use_lock.wav");
+    // ReGrowtopia: a Diamond Lock never compresses into a Blue Gem Lock from the inventory;
+    // double-clicking one always shatters it into 100 World Locks. Blue Gem Locks are only
+    // made over the Telephone.
+    if (wlTotal <= 100) {
+      consumeInventoryTotal(ctx, session, 1796, 1);
+      giveInventoryTotal(ctx, session, 242, 100);
       const message = "You shattered a `2Diamond Lock`` into 100 `2World Lock``!";
       OnTalkBubble(session, session.netId, message, 0, true);
       OnConsoleMessage(session, message);
@@ -140,15 +207,16 @@ export function handleItemActivateRequest(
   }
 
   if (itemId === 7188) {
-    const existingDl = session.account.inventory.find((s) => s.itemId === 1796)?.count || 0;
-    if (existingDl <= 100 && (existingDl > 0 || session.account.inventory.length < session.account.backpackSize)) {
-      ctx.consumeInventoryItem(session, 7188, 1, true);
-      ctx.giveInventoryItem(session, 1796, 100, true);
-      OnPlayPositioned(session, "audio/use_lock.wav");
-      OnConsoleMessage(session, "Converted `e1 Blue Gem Lock`` into `w100 Diamond Locks``!");
-    } else {
+    if (bglTotal < 1) return;
+    if (dlTotal > 100) {
       OnConsoleMessage(session, "`4You can't hold 100 more Diamond Locks right now!``");
+      return;
     }
+    consumeInventoryTotal(ctx, session, 7188, 1);
+    giveInventoryTotal(ctx, session, 1796, 100);
+    const message = "You shattered a `2Blue Gem Lock`` into 100 `2Diamond Lock``!";
+    OnTalkBubble(session, session.netId, message, 0, true);
+    OnConsoleMessage(session, message);
     return;
   }
 

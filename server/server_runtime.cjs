@@ -37327,7 +37327,181 @@ function tracePacket(dir, peer, payload) {
   if (typeof flushTimer.unref === "function") flushTimer.unref();
 }
 
+// server/playmods/wearable-messages.ts
+var WEARABLE_MESSAGES = {
+  98: ["Enhanced Digging", "You can smash bricks more quickly.", "Smash time is over."],
+  4590: ["Dragoscarf", "This dragon's got your back!", "Your neck feels empty."],
+  2976: ["Eye Beam", "Your eyes can reach further.", "Your eyes go back to normal."],
+  1542: ["Fishy", "You hold a very dead fish.", "The fish is gone."],
+  10780: ["Giving Growaxe", "A dark blade is in your hand.", "Your hand is empty again."],
+  818: ["Double Jump", "You can jump once more in mid-air.", "You're back on the ground."],
+  3894: ["Speedy", "You move faster.", "You move at normal speed."],
+  496: ["Speedy", "You move faster.", "You move at normal speed."],
+  10132: ["Speedy Pendant", "You move faster.", "You move at normal speed."],
+  1204: ["Focused Eyes", "Give people the evil eye.", "Your vision is normal."],
+  2388: ["Hammer Time", "Hammer time!", "Hammer time is over."],
+  9058: ["Cursed Blade", "A curse hums in your hand.", "The curse lifts."],
+  4748: ["Extra Reach", "You can build a little farther.", "You can't reach as far."]
+};
+
+// server/gamePacket/item_activate.ts
+function notifyWearableMod(session, itemId, equipped) {
+  const known = WEARABLE_MESSAGES[itemId];
+  if (known) {
+    const text = known[equipped ? 1 : 2];
+    if (text) OnConsoleMessage(session, `${text} (\`$${known[0]}\`\` mod ${equipped ? "added" : "removed"})`);
+    return;
+  }
+  const modMessage = WEARABLE_MOD_MESSAGES[itemId];
+  if (modMessage) {
+    const [added, removed, modName] = modMessage;
+    const text = equipped ? added : removed;
+    if (text && modName) {
+      OnConsoleMessage(session, `${text} (\`$${modName}\`\` mod ${equipped ? "added" : "removed"})`);
+    }
+    return;
+  }
+  for (const modName of WEARABLE_MODS_BY_ITEM[itemId] || []) {
+    OnConsoleMessage(session, `\`$${modName}\`\` mod ${equipped ? "added" : "removed"}`);
+  }
+}
+function wearableHasPlaymod(itemId) {
+  return !!WEARABLE_MOD_LABELS_BY_ITEM[itemId] || !!WEARABLE_MODS_BY_ITEM[itemId]?.length || !!WEARABLE_MESSAGES[itemId];
+}
+function toggleWearableItem(ctx, session, itemId) {
+  const slot = session.account.inventory.find((s) => s.itemId === itemId && s.count > 0);
+  const def = ctx.itemsDb.get(itemId);
+  if (!slot || !def || !def.isClothing) return;
+  const targetSlotIndex = def.actionType === 107 ? 9 : def.clothingType;
+  const equipping = !slot.equipped;
+  const conflicting = equipping ? session.account.inventory.find((other2) => {
+    if (other2 === slot || !other2.equipped || other2.count <= 0) return false;
+    const otherDef = ctx.itemsDb.get(other2.itemId);
+    return !!otherDef?.isClothing && (otherDef.actionType === 107 ? 9 : otherDef.clothingType) === targetSlotIndex;
+  }) : void 0;
+  if (equipping) {
+    for (const other2 of session.account.inventory) {
+      if (other2 !== slot && other2.equipped) {
+        const otherDef = ctx.itemsDb.get(other2.itemId);
+        if (otherDef && otherDef.isClothing && (otherDef.actionType === 107 ? 9 : otherDef.clothingType) === targetSlotIndex) {
+          other2.equipped = false;
+          notifyWearableMod(session, other2.itemId, false);
+        }
+      }
+    }
+  }
+  slot.equipped = equipping;
+  notifyWearableMod(session, itemId, equipping);
+  if (wearableHasPlaymod(itemId) || conflicting && wearableHasPlaymod(conflicting.itemId)) {
+    OnPlayPositioned(session, "audio/dialog_confirm.wav");
+  }
+  ctx.savePlayersNow();
+  notifyRenderWorldDirty(session.world?.name ?? null, session.account.userId);
+  if (session.world) {
+    broadcastSetClothing(session.world, session, ctx.itemsDb, true);
+  } else {
+    OnSetClothing(session, session, ctx.itemsDb, true);
+  }
+  ctx.sendCharacterState(session);
+}
+function inventoryTotal(session, itemId) {
+  let total = 0;
+  for (const slot of session.account.inventory) {
+    if (slot.itemId === itemId) total += slot.count;
+  }
+  return total;
+}
+function consumeInventoryTotal(ctx, session, itemId, qty) {
+  let left = qty;
+  while (left > 0) {
+    const slot = session.account.inventory.find((s) => s.itemId === itemId && s.count > 0);
+    if (!slot) return false;
+    const take = Math.min(slot.count, left);
+    if (!ctx.consumeInventoryItem(session, itemId, take, false, false)) return false;
+    left -= take;
+  }
+  ctx.dirty = true;
+  ctx.savePlayersNow();
+  if (session.world) {
+    session.peer.sendPacket(0, makeModifyInventoryPacket(itemId, 0, qty), true);
+    sendSidebarHudState(ctx, session);
+  } else {
+    ctx.sendInventory(session, false);
+  }
+  return true;
+}
+function giveInventoryTotal(ctx, session, itemId, qty) {
+  let left = qty;
+  let added = 0;
+  while (left > 0) {
+    const got = ctx.giveInventoryItem(session, itemId, Math.min(200, left), false);
+    if (got <= 0) break;
+    added += got;
+    left -= got;
+  }
+  if (added > 0) {
+    if (session.world) {
+      session.peer.sendPacket(0, makeModifyInventoryPacket(itemId, added, 0), true);
+      sendSidebarHudState(ctx, session);
+    } else {
+      ctx.sendInventory(session, false);
+    }
+  }
+  return added;
+}
+function handleItemActivateRequest(ctx, session, itemId) {
+  const wlTotal = inventoryTotal(session, 242);
+  const dlTotal = inventoryTotal(session, 1796);
+  const bglTotal = inventoryTotal(session, 7188);
+  if (itemId === 242) {
+    if (wlTotal < 100) return;
+    if (dlTotal > 199) {
+      OnConsoleMessage(session, "`4You can't hold another Diamond Lock right now!``");
+      return;
+    }
+    if (giveInventoryTotal(ctx, session, 1796, 1) > 0) {
+      consumeInventoryTotal(ctx, session, 242, 100);
+      const message = "You compressed 100 `2World Lock`` into a `2Diamond Lock``!";
+      OnTalkBubble(session, session.netId, message, 0, true);
+      OnConsoleMessage(session, message);
+    }
+    return;
+  }
+  if (itemId === 1796) {
+    if (wlTotal <= 100) {
+      consumeInventoryTotal(ctx, session, 1796, 1);
+      giveInventoryTotal(ctx, session, 242, 100);
+      const message = "You shattered a `2Diamond Lock`` into 100 `2World Lock``!";
+      OnTalkBubble(session, session.netId, message, 0, true);
+      OnConsoleMessage(session, message);
+    } else {
+      OnConsoleMessage(session, "`4You can't hold 100 more World Locks right now!``");
+    }
+    return;
+  }
+  if (itemId === 7188) {
+    if (bglTotal < 1) return;
+    if (dlTotal > 100) {
+      OnConsoleMessage(session, "`4You can't hold 100 more Diamond Locks right now!``");
+      return;
+    }
+    consumeInventoryTotal(ctx, session, 7188, 1);
+    giveInventoryTotal(ctx, session, 1796, 100);
+    const message = "You shattered a `2Blue Gem Lock`` into 100 `2Diamond Lock``!";
+    OnTalkBubble(session, session.netId, message, 0, true);
+    OnConsoleMessage(session, message);
+    return;
+  }
+  toggleWearableItem(ctx, session, itemId);
+}
+
 // server/action/dialog_return/telephone_locke.ts
+function fmtGems(n) {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+function priceLabel(priceWl) {
+  return priceWl > 200 ? `${Math.floor(priceWl / 100)} Diamond Lock` : `${priceWl} World Locks`;
+}
 var GTPS3_LOCKE_ITEMS = [
   { itemId: 8202, priceWl: 1 },
   { itemId: 2478, priceWl: 1 },
@@ -37418,7 +37592,91 @@ var GTPS3_LOCKE_ITEMS = [
   { itemId: 5156, priceWl: 6400 },
   { itemId: 5154, priceWl: 6500 },
   { itemId: 2450, priceWl: 1e4 },
-  { itemId: 5176, priceWl: 10300 }
+  { itemId: 5176, priceWl: 10300 },
+  { itemId: 7782, priceWl: 13e3 }
+];
+var GTPS3_ZOMBIE_ITEMS = [
+  { itemId: 4492, priceZb: 25 },
+  { itemId: 4494, priceZb: 30 },
+  { itemId: 4482, priceZb: 50 },
+  { itemId: 4466, priceZb: 65 },
+  { itemId: 4472, priceZb: 65 },
+  { itemId: 8980, priceZb: 65 },
+  { itemId: 4460, priceZb: 85 },
+  { itemId: 4456, priceZb: 130 },
+  { itemId: 4458, priceZb: 130 },
+  { itemId: 4462, priceZb: 260 },
+  { itemId: 1486, priceZb: 300 },
+  { itemId: 4464, priceZb: 520 },
+  { itemId: 4538, priceZb: 520 },
+  { itemId: 8950, priceZb: 1305 },
+  { itemId: 4478, priceZb: 2615 },
+  { itemId: 9500, priceZb: 3e3 }
+];
+var GTPS3_SURGERY_ITEMS = [
+  { itemId: 1486, priceCd: 100 },
+  { itemId: 2976, priceCd: 200 },
+  { itemId: 4176, priceCd: 200 },
+  { itemId: 4322, priceCd: 200 },
+  { itemId: 3790, priceCd: 500 },
+  { itemId: 4080, priceCd: 500 },
+  { itemId: 4990, priceCd: 500 },
+  { itemId: 1506, priceCd: 800 },
+  { itemId: 8954, priceCd: 800 },
+  { itemId: 1274, priceCd: 1300 },
+  { itemId: 10112, priceCd: 2600 },
+  { itemId: 12450, priceCd: 2600 },
+  { itemId: 1252, priceCd: 13e3 },
+  { itemId: 8284, priceCd: 13e3 }
+];
+var GTPS3_UNTRADEABLE_ITEMS = [
+  { itemId: 6866, priceWl: 600 },
+  { itemId: 6896, priceWl: 600 },
+  { itemId: 6898, priceWl: 600 },
+  { itemId: 6900, priceWl: 600 },
+  { itemId: 6902, priceWl: 600 },
+  { itemId: 6904, priceWl: 600 },
+  { itemId: 7020, priceWl: 600 },
+  { itemId: 1932, priceWl: 1200 },
+  { itemId: 3174, priceWl: 1200 },
+  { itemId: 6868, priceWl: 1200 },
+  { itemId: 10500, priceWl: 1200 },
+  { itemId: 10720, priceWl: 1200 },
+  { itemId: 11240, priceWl: 1200 },
+  { itemId: 1996, priceWl: 1800 },
+  { itemId: 6028, priceWl: 1800 },
+  { itemId: 6846, priceWl: 1800 },
+  { itemId: 6870, priceWl: 1800 },
+  { itemId: 8962, priceWl: 1800 },
+  { itemId: 11094, priceWl: 1800 },
+  { itemId: 10684, priceWl: 2400 },
+  { itemId: 6872, priceWl: 3e3 },
+  { itemId: 8620, priceWl: 3e3 },
+  { itemId: 10694, priceWl: 3e3 },
+  { itemId: 10714, priceWl: 3e3 },
+  { itemId: 10890, priceWl: 3e3 },
+  { itemId: 11536, priceWl: 3e3 },
+  { itemId: 1874, priceWl: 3600 },
+  { itemId: 1876, priceWl: 3600 },
+  { itemId: 1986, priceWl: 3600 },
+  { itemId: 7976, priceWl: 3600 },
+  { itemId: 8030, priceWl: 3600 },
+  { itemId: 9470, priceWl: 3600 },
+  { itemId: 11120, priceWl: 3600 },
+  { itemId: 1904, priceWl: 4800 },
+  { itemId: 8308, priceWl: 4800 },
+  { itemId: 7670, priceWl: 5400 },
+  { itemId: 6874, priceWl: 6e3 },
+  { itemId: 8032, priceWl: 6e3 },
+  { itemId: 6876, priceWl: 9e3 },
+  { itemId: 6878, priceWl: 12e3 },
+  { itemId: 8306, priceWl: 12e3 },
+  { itemId: 9410, priceWl: 12e3 },
+  { itemId: 9006, priceWl: 15e3 },
+  { itemId: 7586, priceWl: 18e3 },
+  { itemId: 6026, priceWl: 36e3 },
+  { itemId: 11140, priceWl: 36e3 },
+  { itemId: 11142, priceWl: 36e3 }
 ];
 function getDailyQuestForDate(date) {
   const seed = date.getFullYear() * 1e4 + (date.getMonth() + 1) * 100 + date.getDate();
@@ -37472,82 +37730,316 @@ function getDailyQuestForDate(date) {
     count2
   };
 }
+function sendItemFly(session, itemId) {
+  const tx = session.lastWrenchX ?? Math.floor(session.x / 32);
+  const ty = session.lastWrenchY ?? Math.floor(session.y / 32);
+  const packet = buildTankPacket({
+    type: PACKET_ITEM_EFFECT,
+    count2: 5,
+    netId: 0,
+    targetNetId: session.netId,
+    value: 500,
+    punchX: itemId,
+    punchY: session.netId,
+    x: tx * 32 + 16,
+    y: ty * 32 + 16
+  });
+  if (session.world) {
+    for (const peer of session.world.peers) peer.peer.sendPacket(0, packet, true);
+  } else {
+    session.peer.sendPacket(0, packet, true);
+  }
+}
+function playTelephoneTransfer(session, itemId, payItemId = 242) {
+  const world = session.world;
+  const tx = session.lastWrenchX ?? Math.floor(session.x / 32);
+  const ty = session.lastWrenchY ?? Math.floor(session.y / 32);
+  sendItemFly(session, itemId);
+  const priceFly = buildTankPacket({
+    type: PACKET_ITEM_EFFECT,
+    count2: 6,
+    netId: -1,
+    x: tx * 32 + 16,
+    y: ty * 32 + 16,
+    speedX: session.x + 16,
+    speedY: session.y + 16,
+    punchX: payItemId
+  });
+  if (world) {
+    for (const peer of world.peers) peer.peer.sendPacket(0, priceFly, true);
+    broadcastPositionedSfx(world, session.netId, "audio/change_clothes.wav");
+  } else {
+    session.peer.sendPacket(0, priceFly, true);
+    OnPlayPositioned(session, "audio/change_clothes.wav");
+  }
+}
+function moneyLine(session) {
+  const wl = inventoryTotal(session, 242);
+  const dl = inventoryTotal(session, 1796);
+  if (wl + dl === 0) return "";
+  return `You have ${wl !== 0 ? `${wl} World Locks` : ""}${dl !== 0 ? `, ${dl} Diamond Lock.` : "."}`;
+}
 function openLockeDialog(ctx, session) {
   const day = (/* @__PURE__ */ new Date()).getDay();
   if (day !== 0 && day !== 1 && day !== 5 && day !== 6) {
     OnTalkBubble(session, session.netId, "`9Locke is on a break! Check later..``", 0, true);
     return;
   }
-  const wl = session.account.inventory.find((s) => s.itemId === 242)?.count || 0;
-  const dl = session.account.inventory.find((s) => s.itemId === 1796)?.count || 0;
-  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`9GTPS Salesman``", 9828).addSpacer("small").addSmalltext("Ho there, friend! Locke's my name, and locks are my game. I Love 'em all, Diamond, Huge.. even Small! If you can part with some locks, I'll give you something special in return. Whaddya say?").addSpacer("small").addSmalltext(
-    wl + dl !== 0 ? `\`9(Hmm, smells like you are carrying ${wl !== 0 ? `${wl} World Locks` : ""}${dl !== 0 ? `${wl !== 0 ? ", and " : ""}${dl} Diamond Lock` : ""})\`\`` : "`9(Hmm, smells like you don't carry any world locks)``"
+  const wl = inventoryTotal(session, 242);
+  const dl = inventoryTotal(session, 1796);
+  const dlg = new DialogBuilder().setDefaultColor("`o").addSpacer("small").addLabelWithIcon("big", "`9GTPS Salesman``", 9828).addSpacer("small").addSmalltext(
+    "Ho there, friend! Locke's my name, and locks are my game. I Love 'em all, Diamond, Huge.. even Small! If you can part with some locks, I'll give you something special in return. Whaddya say?"
+  ).addSpacer("small").addSmalltext(
+    wl + dl !== 0 ? "`9(Hmm, smells like you care carrying " + (wl !== 0 ? `${wl} World Locks` : "") + (dl !== 0 ? `, and and ${dl} Diamond Lock` : "") + ")``" : "`9(Hmm, smells like you don't care any world locks)``"
   ).addSpacer("small");
-  for (const item of GTPS3_LOCKE_ITEMS) {
-    const def = ctx.itemsDb.get(item.itemId);
-    const name = def?.name || `Item #${item.itemId}`;
-    const priceText = item.priceWl > 200 ? `${Math.floor(item.priceWl / 100)} Diamond Lock` : `${item.priceWl} World Locks`;
-    dlg.addButton(`lock_price_${item.itemId}`, `Buy ${name} for ${priceText}`);
+  for (const item of [...GTPS3_LOCKE_ITEMS].sort((a, b) => a.priceWl - b.priceWl || a.itemId - b.itemId)) {
+    const name = ctx.itemsDb.get(item.itemId)?.name || `Item ${item.itemId}`;
+    dlg.raw(`add_button|lock_price_${item.itemId}|Buy ${name} for ${priceLabel(item.priceWl)}|noflags|0|0|`);
   }
-  const dialogStr = dlg.addSpacer("small").addQuickExit().endDialog("locke_menu", "Close", "");
-  OnDialogRequest(session, dialogStr);
+  OnDialogRequest(session, dlg.addButton("chc0", "Close").endDialog("gazette", "", "OK"));
 }
 function openSalesManUntradeableDialog(ctx, session) {
-  const wl = session.account.inventory.find((s) => s.itemId === 242)?.count || 0;
-  const dl = session.account.inventory.find((s) => s.itemId === 1796)?.count || 0;
-  const bgl = session.account.inventory.find((s) => s.itemId === 7188)?.count || 0;
-  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`9Sales-Man Untradeable``", 9528).addSpacer("small").addSmalltext("Damn.. I hate LOCKE!! This guy takes all my diamond locks, i'm hungry so feed me more. The Untradeable Sales-Man").addSpacer("small").addSmalltext(
-    wl + dl !== 0 ? `\`9(Hmm, smells like you are carrying ${wl !== 0 ? `${wl} World Locks` : ""}${dl !== 0 ? `${wl !== 0 ? ", and " : ""}${dl} Diamond Lock` : ""})\`\`` : "`9(Hmm, smells like you don't carry any world locks)``"
+  const wl = inventoryTotal(session, 242);
+  const dl = inventoryTotal(session, 1796);
+  const bgl = inventoryTotal(session, 7188);
+  const dlg = new DialogBuilder().setDefaultColor("`o").addSpacer("small").addLabelWithIcon("big", "`9Sales-Man Untradeable``", 9528).addSpacer("small").addSmalltext("Damn.. I hate LOCKE!! This guy takes all my diamond locks, i'm hungry so feed me more. The Untradeable Sales-Man").addSpacer("small").addSmalltext(
+    wl + dl !== 0 ? "`9(Hmm, smells like you care carrying " + (wl !== 0 ? `${wl} World Locks` : "") + (dl !== 0 ? `, and and ${dl} Diamond Lock` : "") + ")``" : "`9(Hmm, smells like you don't care any world locks)``"
   );
-  if (bgl > 0) {
-    dlg.addSmalltext(`\`9(You are also holding additional ${bgl} Blue Gem Locks)\`\``);
-  }
+  if (bgl !== 0) dlg.addSmalltext(`\`9(You are also holding additional ${bgl} Blue Gem Locks)\`\``);
   dlg.addSpacer("small");
-  const untradeables = [
-    { itemId: 1486, priceWl: 100 },
-    { itemId: 1830, priceWl: 100 },
-    { itemId: 1966, priceWl: 500 },
-    { itemId: 6946, priceWl: 2500 },
-    { itemId: 6948, priceWl: 2500 },
-    { itemId: 5638, priceWl: 3e3 }
-  ];
-  for (const item of untradeables) {
-    const def = ctx.itemsDb.get(item.itemId);
-    const name = def?.name || `Item #${item.itemId}`;
-    const priceText = item.priceWl > 200 ? `${Math.floor(item.priceWl / 100)} Diamond Lock` : `${item.priceWl} World Locks`;
-    dlg.addButton(`lock_price_${item.itemId}`, `Buy ${name} for ${priceText}`);
+  for (const item of [...GTPS3_UNTRADEABLE_ITEMS].sort((a, b) => a.priceWl - b.priceWl || a.itemId - b.itemId)) {
+    const name = ctx.itemsDb.get(item.itemId)?.name || `Item ${item.itemId}`;
+    dlg.raw(`add_button|locm_price_${item.itemId}|Buy ${name} for ${priceLabel(item.priceWl)}|noflags|0|0|`);
   }
-  const dialogStr = dlg.addSpacer("small").addQuickExit().endDialog("locke_menu", "Close", "");
-  OnDialogRequest(session, dialogStr);
+  OnDialogRequest(session, dlg.addButton("chc0", "Close").endDialog("gazette", "", "OK"));
+}
+function sendSalesManMenu(session) {
+  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wSales-Man``", 4358).addTextbox(
+    "It is I, Sales-Man, savior of the wealthy! Let me rescue you from your riches. What would you like to buy today?"
+  ).addButton("chc4_1", "Surgery Items").addButton("chc3_1", "Zombie Defense Items").addButton("chc2_1", "Blue Gem Lock").endDialog("3898", "Hang Up", "");
+  OnDialogRequest(session, dlg);
+}
+function sendZombieDialog(session) {
+  const brains = inventoryTotal(session, 4450);
+  const piles = inventoryTotal(session, 4452);
+  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wSales-Man: Zombie Defense``", 4358).addTextbox("Excellent! I'm happy to sell you Zombie Defense supplies in exchange for Zombie Brains.").addSmalltext(`You currently have ${fmtGems(brains + piles * 100)} Zombie Brains.`).addSpacer("small").raw("text_scaling_string|5,000ZB|");
+  for (const item of [...GTPS3_ZOMBIE_ITEMS].sort((a, b) => a.priceZb - b.priceZb || a.itemId - b.itemId)) {
+    dlg.raw(`add_button_with_icon|zomb_price_${item.itemId}|${fmtGems(item.priceZb)}ZB|noflags|${item.itemId}||`);
+  }
+  dlg.raw("add_button_with_icon||END_LIST|noflags|0||");
+  dlg.addButton("53785", "Back");
+  OnDialogRequest(session, dlg.endDialog("zombie_back", "Hang Up", ""));
+}
+function sendSurgeryDialog(session) {
+  const medals = inventoryTotal(session, 4298);
+  const piles = inventoryTotal(session, 4300);
+  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wSales-Man: Surgery``", 4358).addTextbox("Excellent! I'm happy to sell you rare and precious Surgery prizes in exchange for Caduceus medals.").addSmalltext(`You currently have ${fmtGems(medals + piles * 100)} Caducei.`).addSpacer("small").raw("text_scaling_string|50,000ZB|");
+  for (const item of [...GTPS3_SURGERY_ITEMS].sort((a, b) => a.priceCd - b.priceCd || a.itemId - b.itemId)) {
+    dlg.raw(`add_button_with_icon|zurg_price_${item.itemId}|${fmtGems(item.priceCd)}ZB|noflags|${item.itemId}||`);
+  }
+  dlg.raw("add_button_with_icon||END_LIST|noflags|0||");
+  dlg.addButton("53785", "Back");
+  OnDialogRequest(session, dlg.endDialog("zurgery_back", "Hang Up", ""));
+}
+function sendBlueGemLockDialog(session) {
+  const dl = inventoryTotal(session, 1796);
+  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wBlue Gem Lock``", 7188).addTextbox("Excellent! I'm happy to sell you a Blue Gem Lock in exchange for 100 Diamond Lock..").addSmalltext(`\`6You have ${dl} Diamond Lock.\`\``);
+  if (dl >= 100) dlg.addButton("chc2_2_1", "Thank you!");
+  OnDialogRequest(session, dlg.addButton("53785", "Back").endDialog("3898", "Hang Up", ""));
+}
+function sendPurchaseDialog(ctx, session, itemId, priceWl, untradeable) {
+  const def = ctx.itemsDb.get(itemId);
+  const name = def?.name || `Item ${itemId}`;
+  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", `\`9Buy ${name}?\`\``, itemId).addSmalltext(untradeable ? `\`1Price: ${fmtGems(priceWl)} World Lock\`\`` : `\`1Price: ${priceLabel(priceWl)}\`\``).addSpacer().addTextbox(`How many ${name} do you want to buy, for ${priceLabel(priceWl)} each?`).addTextInput("howmuch", "", "1", 5).addSmalltext(moneyLine(session)).raw("add_button|lock_item_|`9Purchase``|noflags|0|0||small|").addQuickExit().addButton(untradeable ? "lockm" : "locke", "No thanks");
+  OnDialogRequest(session, dlg.endDialog("gazette", "", "OK"));
+}
+function canHold(session, itemId, count) {
+  const inv = session.account.inventory;
+  const slot = inv.find((s) => s.itemId === itemId);
+  const room = slot ? Math.max(0, 200 - slot.count) : 0;
+  const freeSlots = Math.max(0, session.account.backpackSize - inv.length);
+  return room + freeSlots * 200 >= count;
+}
+function buyLockeItem(ctx, session, itemId, count) {
+  const def = ctx.itemsDb.get(itemId);
+  if (!def) return;
+  const entry = GTPS3_LOCKE_ITEMS.find((i) => i.itemId === itemId);
+  const untrade = GTPS3_UNTRADEABLE_ITEMS.find((i) => i.itemId === itemId);
+  const unit = entry?.priceWl ?? untrade?.priceWl ?? 0;
+  if (unit <= 0) return;
+  const price = unit * count;
+  const wl = inventoryTotal(session, 242);
+  const dl = inventoryTotal(session, 1796);
+  const bgl = inventoryTotal(session, 7188);
+  const allwl = wl + dl * 100;
+  const allbgl = bgl * 1e4;
+  if (price <= 2e4) {
+    if (allwl < price) {
+      OnConsoleMessage(session, "`9You don't have enough wls!``");
+      return;
+    }
+  } else if (allwl < price && allbgl < price) {
+    OnConsoleMessage(session, "`9You don't have enough wls!``");
+    return;
+  }
+  if (!canHold(session, itemId, count)) {
+    OnConsoleMessage(session, "No inventory space.");
+    return;
+  }
+  ctx.giveInventoryItem(session, itemId, count, true);
+  if (price <= 2e4) {
+    if (wl >= price) {
+      consumeInventoryTotal(ctx, session, 242, price);
+    } else {
+      consumeInventoryTotal(ctx, session, 242, wl);
+      consumeInventoryTotal(ctx, session, 1796, dl);
+      const change = allwl - price;
+      const giveDl = Math.floor(change / 100);
+      const giveWl = change - giveDl * 100;
+      if (giveWl > 0) giveInventoryTotal(ctx, session, 242, giveWl);
+      if (giveDl > 0) giveInventoryTotal(ctx, session, 1796, giveDl);
+    }
+  } else {
+    const removeBgl = Math.floor(price / 1e4);
+    if (bgl < removeBgl) {
+      OnConsoleMessage(session, "`9You don't have enough wls!``");
+      return;
+    }
+    consumeInventoryTotal(ctx, session, 7188, removeBgl);
+  }
+  const payItem = price > 2e4 ? 7188 : wl >= price ? 242 : 1796;
+  playTelephoneTransfer(session, itemId, payItem);
+  const purchaseLine = `\`9[${session.account.name} bought ${count} ${def.name} for ${price} World Lock]`;
+  if (session.world) {
+    broadcastConsoleMessage(session.world, purchaseLine);
+    broadcastPositionedSfx(session.world, session.netId, "audio/cash_register.wav");
+  } else {
+    OnConsoleMessage(session, purchaseLine);
+  }
+}
+function buyZombieItem(ctx, session, itemId) {
+  const def = ctx.itemsDb.get(itemId);
+  const entry = GTPS3_ZOMBIE_ITEMS.find((i) => i.itemId === itemId);
+  if (!def || !entry) return;
+  const brains = inventoryTotal(session, 4450);
+  const piles = inventoryTotal(session, 4452);
+  if (brains + piles * 100 < entry.priceZb) {
+    OnConsoleMessage(session, "`9You don't have enough Zombie Brains!``");
+    return;
+  }
+  if (!canHold(session, itemId, 1)) {
+    OnConsoleMessage(session, "No inventory space.");
+    return;
+  }
+  ctx.giveInventoryItem(session, itemId, 1, true);
+  if (brains >= entry.priceZb) {
+    consumeInventoryTotal(ctx, session, 4450, entry.priceZb);
+  } else {
+    consumeInventoryTotal(ctx, session, 4450, brains);
+    const need = entry.priceZb - brains;
+    const usedPiles = Math.ceil(need / 100);
+    consumeInventoryTotal(ctx, session, 4452, usedPiles);
+    const change = usedPiles * 100 - need;
+    if (change > 0) giveInventoryTotal(ctx, session, 4450, change);
+  }
+  playTelephoneTransfer(session, itemId, 4450);
+  if (session.world) {
+    broadcastConsoleMessage(session.world, `\`9[${session.account.name} bought 1 ${def.name} for ${entry.priceZb} Zombie Brain]`);
+  }
+}
+function buySurgeryItem(ctx, session, itemId) {
+  const def = ctx.itemsDb.get(itemId);
+  const entry = GTPS3_SURGERY_ITEMS.find((i) => i.itemId === itemId);
+  if (!def || !entry) return;
+  const medals = inventoryTotal(session, 4298);
+  const piles = inventoryTotal(session, 4300);
+  if (medals + piles * 100 < entry.priceCd) {
+    OnConsoleMessage(session, "`9You don't have enough Caducei!``");
+    return;
+  }
+  if (!canHold(session, itemId, 1)) {
+    OnConsoleMessage(session, "No inventory space.");
+    return;
+  }
+  ctx.giveInventoryItem(session, itemId, 1, true);
+  if (medals >= entry.priceCd) {
+    consumeInventoryTotal(ctx, session, 4298, entry.priceCd);
+  } else {
+    consumeInventoryTotal(ctx, session, 4298, medals);
+    const need = entry.priceCd - medals;
+    const usedPiles = Math.ceil(need / 100);
+    consumeInventoryTotal(ctx, session, 4300, usedPiles);
+    const change = usedPiles * 100 - need;
+    if (change > 0) giveInventoryTotal(ctx, session, 4298, change);
+  }
+  playTelephoneTransfer(session, itemId, 4298);
+  if (session.world) {
+    broadcastConsoleMessage(session.world, `\`9[${session.account.name} bought 1 ${def.name} for ${entry.priceCd} Caduceus]`);
+  }
 }
 function handleTelephoneLockeDialogReturn(ctx, session, dlgName, kv) {
   let btn = (kv.buttonClicked || kv.phone_number || "").trim();
+  if (btn === "chc0" || btn === "") return dlgName === "gazette";
+  if (btn === "53785") {
+    sendSalesManMenu(session);
+    return true;
+  }
+  if (btn === "locke") {
+    openLockeDialog(ctx, session);
+    return true;
+  }
+  if (btn === "lockm") {
+    openSalesManUntradeableDialog(ctx, session);
+    return true;
+  }
+  if (btn.startsWith("lock_price_") || btn.startsWith("locm_price_")) {
+    const untradeable = btn.startsWith("locm_price_");
+    const prefix = untradeable ? "locm_price_" : "lock_price_";
+    const itemId = parseInt(btn.slice(prefix.length), 10);
+    const entry = (untradeable ? GTPS3_UNTRADEABLE_ITEMS : GTPS3_LOCKE_ITEMS).find(
+      (i) => i.itemId === itemId
+    );
+    if (!entry || !ctx.itemsDb.get(itemId)) return true;
+    session.lastLockeItem = itemId;
+    sendPurchaseDialog(ctx, session, itemId, entry.priceWl, untradeable);
+    return true;
+  }
+  if (btn === "lock_item_") {
+    const itemId = session.lastLockeItem;
+    if (!itemId) return true;
+    const count = Math.max(1, Math.min(200, parseInt(kv.howmuch || "1", 10) || 1));
+    buyLockeItem(ctx, session, itemId, count);
+    return true;
+  }
+  if (btn.startsWith("zomb_price_")) {
+    buyZombieItem(ctx, session, parseInt(btn.slice("zomb_price_".length), 10));
+    return true;
+  }
+  if (btn.startsWith("zurg_price_")) {
+    buySurgeryItem(ctx, session, parseInt(btn.slice("zurg_price_".length), 10));
+    return true;
+  }
+  if (dlgName === "zombie_back" || dlgName === "zurgery_back") return false;
   if (dlgName === "3898" || dlgName === "phone_dial" || dlgName === "phone_dialog") {
     if (btn === "12345") {
-      const dlg2 = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wCrazy Jim's Quest Emporium``", 3902).addTextbox("HEEEEYYY there Growtopian! I'm Crazy Jim, and my quests are so crazy they're KERRRRAAAAZZY!! And that is clearly very crazy, so please, be cautious around them. What can I do ya for, partner?").addButton("chc1_1", "Daily Quest").addQuickExit().endDialog("3898", "Hang Up", "");
+      const dlg2 = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wCrazy Jim's Quest Emporium``", 3902).addTextbox("HEEEEYYY there Growtopian! I'm Crazy Jim, and my quests are so crazy they're KERRRRAAAAZZY!! And that is clearly very crazy, so please, be cautious around them. What can I do ya for, partner?").addButton("chc1_1", "Daily Quest").endDialog("3898", "Hang Up", "");
       OnDialogRequest(session, dlg2);
       return true;
     }
     if (btn === "chc1_1") {
       const quest = getDailyQuestForDate(/* @__PURE__ */ new Date());
+      const item1Name = ctx.itemsDb.get(quest.item1)?.name || "Dirt";
+      const item2Name = ctx.itemsDb.get(quest.item2)?.name || "Rock";
       if (session.account.lastDailyQuestDay === quest.dayKey) {
-        const dlg3 = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wCrazy Jim's Daily Quest``", 3902).addTextbox("You've already completed my Daily Quest for today! Call me back after midnight to hear about my next cravings.").addButton("12345", "Back").addQuickExit().endDialog("3898", "Hang Up", "");
+        const dlg3 = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wCrazy Jim's Daily Quest``", 3902).addTextbox("You've already completed my Daily Quest for today! Call me back after midnight to hear about my next cravings.").addButton("12345", "Back").endDialog("3898", "Hang Up", "");
         OnDialogRequest(session, dlg3);
         return true;
       }
-      const item1Def = ctx.itemsDb.get(quest.item1);
-      const item2Def = ctx.itemsDb.get(quest.item2);
-      const item1Name = item1Def?.name || "Dirt";
-      const item2Name = item2Def?.name || "Rock";
-      const have1 = session.account.inventory.find((s) => s.itemId === quest.item1 && s.count > 0)?.count || 0;
-      const have2 = session.account.inventory.find((s) => s.itemId === quest.item2 && s.count > 0)?.count || 0;
-      const canTurnIn = have1 >= quest.count1 && have2 >= quest.count2;
-      const dlg2 = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wCrazy Jim's Daily Quest``", 3902).addTextbox("I guess some people call me Crazy Jim because I'm a bit of a hoarder. But I'm very particular about what I want! And today, what I want is this:").addLabelWithIcon("small", `\`2${quest.count1} ${item1Name}\`\``, quest.item1).addSmalltext("and").addLabelWithIcon("small", `\`2${quest.count2} ${item2Name}\`\``, quest.item2).addSpacer("small").addSmalltext("You shove all that through the phone (it works, I've tried it), and I will hand you one of the `2Growtokens`` from my personal collection! But hurry, this offer is only good until midnight, and only one `2Growtoken`` per person!").addSpacer("small").addSmalltext(`\`6(You have ${have1} ${item1Name} and ${have2} ${item2Name})\`\``).addSpacer("small");
-      if (canTurnIn) {
-        dlg2.addButton("turnin", "Turn in items");
-      }
-      const dialogStr = dlg2.addButton("12345", "Back").addQuickExit().endDialog("3898", "Hang Up", "");
-      OnDialogRequest(session, dialogStr);
+      const have1 = inventoryTotal(session, quest.item1);
+      const have2 = inventoryTotal(session, quest.item2);
+      const dlg2 = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wCrazy Jim's Daily Quest``", 3902).addTextbox("I guess some people call me Crazy Jim because I'm a bit of a hoarder. But I'm very particular about what I want! And today, what I want is this:").addLabelWithIcon("small", `\`2${quest.count1} ${item1Name}\`\``, quest.item1).addSmalltext("and").addLabelWithIcon("small", `\`2${quest.count2} ${item2Name}\`\``, quest.item2).addSpacer("small").addSmalltext("You shove all that through the phone (it works, I've tried it), and I will hand you one of the `2Growtokens`` from my personal collection!  But hurry, this offer is only good until midnight, and only one `2Growtoken`` per person!").addSpacer("small").addSmalltext(`\`6(You have ${have1} ${item1Name} and ${have2} ${item2Name})\`\``).addSpacer("small");
+      if (have1 >= quest.count1 && have2 >= quest.count2) dlg2.addButton("turnin", "Turn in items");
+      OnDialogRequest(session, dlg2.addSpacer("small").addButton("12345", "Back").endDialog("3898", "Hang Up", ""));
       return true;
     }
     if (btn === "turnin") {
@@ -37556,169 +38048,64 @@ function handleTelephoneLockeDialogReturn(ctx, session, dlgName, kv) {
         OnConsoleMessage(session, "`4You have already completed today's Daily Quest!``");
         return true;
       }
-      const have1 = session.account.inventory.find((s) => s.itemId === quest.item1 && s.count > 0)?.count || 0;
-      const have2 = session.account.inventory.find((s) => s.itemId === quest.item2 && s.count > 0)?.count || 0;
-      if (have1 < quest.count1 || have2 < quest.count2) {
+      const item1Name = ctx.itemsDb.get(quest.item1)?.name || "Dirt";
+      const item2Name = ctx.itemsDb.get(quest.item2)?.name || "Rock";
+      if (inventoryTotal(session, quest.item1) < quest.count1 || inventoryTotal(session, quest.item2) < quest.count2) {
         OnConsoleMessage(session, "`4You don't have enough items to complete this quest!``");
         return true;
       }
-      ctx.consumeInventoryItem(session, quest.item1, quest.count1, true);
-      ctx.consumeInventoryItem(session, quest.item2, quest.count2, true);
-      const isTasksDay = (/* @__PURE__ */ new Date()).getDay() === 4;
-      const gTokens = isTasksDay ? 3 : 1;
+      consumeInventoryTotal(ctx, session, quest.item1, quest.count1);
+      consumeInventoryTotal(ctx, session, quest.item2, quest.count2);
+      const gTokens = (/* @__PURE__ */ new Date()).getDay() === 4 ? 3 : 1;
       ctx.giveInventoryItem(session, 1486, gTokens, true);
       session.account.lastDailyQuestDay = quest.dayKey;
       ctx.dirty = true;
       ctx.savePlayersNow();
       sendSidebarHudState(ctx, session);
-      const animPkt = buildTankPacket({
-        type: 19,
-        netId: session.netId,
-        x: (session.lastWrenchX ?? 10) * 32 + 16,
-        y: (session.lastWrenchY ?? 10) * 32 + 16,
-        punchX: 1486,
-        punchY: session.netId,
-        value: 500
-      });
-      if (session.world) {
-        for (const p of session.world.peers) p.peer.sendPacket(0, animPkt, true);
-      }
-      const item1Def = ctx.itemsDb.get(quest.item1);
-      const item2Def = ctx.itemsDb.get(quest.item2);
-      const item1Name = item1Def?.name || "Dirt";
-      const item2Name = item2Def?.name || "Rock";
+      sendItemFly(session, 1486);
       OnConsoleMessage(
         session,
         `[\`6You jammed ${quest.count1} ${item1Name} and ${quest.count2} ${item2Name} into the phone, and ${gTokens} \`2Growtoken\`\` popped out!\`\`]`
       );
       return true;
     }
-    if (btn === "53785") {
-      const dlg2 = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wSales-Man``", 4358).addTextbox("It is I, Sales-Man, savior of the wealthy! Let me rescue you from your riches. What would you like to buy today?").addButton("chc4_1", "Surgery Items").addButton("chc3_1", "Zombie Defense Items").addButton("chc2_1", "Blue Gem Lock").addQuickExit().endDialog("3898", "Hang Up", "");
-      OnDialogRequest(session, dlg2);
-      return true;
-    }
     if (btn === "chc2_1") {
-      const dlCount = session.account.inventory.find((s) => s.itemId === 1796)?.count || 0;
-      const dlg2 = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wBlue Gem Lock``", 7188).addTextbox("Excellent! I'm happy to sell you a Blue Gem Lock in exchange for 100 Diamond Lock..").addSmalltext(`\`6You have ${dlCount} Diamond Lock.\`\``);
-      if (dlCount >= 100) {
-        dlg2.addButton("chc2_2_1", "Thank you!");
-      }
-      const dialogStr = dlg2.addButton("53785", "Back").addQuickExit().endDialog("3898", "Hang Up", "");
-      OnDialogRequest(session, dialogStr);
+      sendBlueGemLockDialog(session);
       return true;
     }
     if (btn === "chc2_2_1") {
-      const dlCount = session.account.inventory.find((s) => s.itemId === 1796)?.count || 0;
-      if (dlCount < 100) {
-        OnConsoleMessage(session, "`4You don't have enough Diamond Locks!``");
+      if (inventoryTotal(session, 1796) < 100) return true;
+      if (inventoryTotal(session, 7188) >= 200) {
+        OnTalkBubble(session, session.netId, "You don't have room in your backpack!", 0, true);
+        OnConsoleMessage(session, "You don't have room in your backpack!");
         return true;
       }
-      ctx.consumeInventoryItem(session, 1796, 100, true);
-      ctx.giveInventoryItem(session, 7188, 1, true);
-      const animPkt = buildTankPacket({
-        type: 19,
-        netId: session.netId,
-        x: (session.lastWrenchX ?? 10) * 32 + 16,
-        y: (session.lastWrenchY ?? 10) * 32 + 16,
-        punchX: 7188,
-        punchY: session.netId,
-        value: 500
-      });
-      if (session.world) {
-        for (const p of session.world.peers) p.peer.sendPacket(0, animPkt, true);
+      const freeSlots = Math.max(0, session.account.backpackSize - session.account.inventory.length);
+      if (freeSlots < 2) {
+        OnConsoleMessage(session, "You don't have enough inventory space!");
+        return true;
       }
+      consumeInventoryTotal(ctx, session, 1796, 100);
+      giveInventoryTotal(ctx, session, 7188, 1);
+      playTelephoneTransfer(session, 7188, 1796);
       OnConsoleMessage(session, "[`6You spent 100 Diamond Lock to get 1 Blue Gem Lock``]");
+      sendBlueGemLockDialog(session);
       return true;
     }
     if (btn === "chc3_1") {
-      const dlg2 = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wSales-Man: Zombie Defense``", 4358).addTextbox("Excellent! I'm happy to sell you Zombie Defense supplies in exchange for Diamond Locks.").addButton("lock_price_4450", "Buy Zombie Brain for 1 Diamond Lock").addButton("lock_price_4452", "Buy Zombie Brain Pile for 5 Diamond Lock").addButton("53785", "Back").addQuickExit().endDialog("3898", "Hang Up", "");
-      OnDialogRequest(session, dlg2);
+      sendZombieDialog(session);
       return true;
     }
     if (btn === "chc4_1") {
-      const dlg2 = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wSales-Man: Surgery``", 4358).addTextbox("Excellent! I'm happy to sell you rare and precious Surgery prizes in exchange for Diamond Locks.").addButton("lock_price_4298", "Buy Caduceus for 2 Diamond Lock").addButton("lock_price_4300", "Buy Golden Caduceus for 10 Diamond Lock").addButton("53785", "Back").addQuickExit().endDialog("3898", "Hang Up", "");
-      OnDialogRequest(session, dlg2);
+      sendSurgeryDialog(session);
       return true;
     }
     if (btn === "call_locke") {
       openLockeDialog(ctx, session);
       return true;
     }
-    if (btn === "call_daily") {
-      btn = "12345";
-      return handleTelephoneLockeDialogReturn(ctx, session, "3898", { buttonClicked: "12345" });
-    }
-    const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wDisconnected``", 774).addTextbox("The number you have tried to reach is disconnected. Please check yourself before you wreck yourself.").addQuickExit().endDialog("3898", "Hang Up", "");
+    const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wDisconnected``", 774).addTextbox("The number you have tried to reach is disconnected. Please check yourself before you wreck yourself.").endDialog("3898", "Hang Up", "");
     OnDialogRequest(session, dlg);
-    return true;
-  }
-  if (btn.startsWith("lock_price_")) {
-    const itemId = parseInt(btn.replace("lock_price_", ""), 10);
-    const def = ctx.itemsDb.get(itemId);
-    if (!def) return true;
-    session.lastLockeItem = itemId;
-    const lockeEntry = GTPS3_LOCKE_ITEMS.find((i) => i.itemId === itemId);
-    const priceWl = lockeEntry?.priceWl || (itemId === 4450 ? 100 : itemId === 4452 ? 500 : itemId === 4298 ? 200 : itemId === 4300 ? 1e3 : 100);
-    const priceText = priceWl > 200 ? `${Math.floor(priceWl / 100)} Diamond Lock` : `${priceWl} World Locks`;
-    const wl = session.account.inventory.find((s) => s.itemId === 242)?.count || 0;
-    const dl = session.account.inventory.find((s) => s.itemId === 1796)?.count || 0;
-    const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", `\`9Buy ${def.name}?\`\``, itemId).addSmalltext("`4A rare and precious artifact.`4").addSmalltext(`\`1Price: ${priceText}\`\``).addSpacer("small").addTextbox(`How many ${def.name} do you want to buy, for ${priceText} each?`).addTextInput("howmuch", "", "1", 5).addSmalltext(`You have ${wl} World Locks, ${dl} Diamond Lock.`).addButton("lock_item_", "`9Purchase``").addQuickExit().endDialog("locke_purchase", "No thanks", "");
-    OnDialogRequest(session, dlg);
-    return true;
-  }
-  if (btn === "lock_item_") {
-    const itemId = session.lastLockeItem;
-    if (!itemId) return true;
-    const def = ctx.itemsDb.get(itemId);
-    if (!def) return true;
-    const count = Math.max(1, Math.min(200, parseInt(kv.howmuch || "1", 10) || 1));
-    const lockeEntry = GTPS3_LOCKE_ITEMS.find((i) => i.itemId === itemId);
-    const unitPriceWl = lockeEntry?.priceWl || 100;
-    const totalPriceWl = unitPriceWl * count;
-    const wlSlot = session.account.inventory.find((s) => s.itemId === 242);
-    const dlSlot = session.account.inventory.find((s) => s.itemId === 1796);
-    const bglSlot = session.account.inventory.find((s) => s.itemId === 7188);
-    const wl = wlSlot?.count || 0;
-    const dl = dlSlot?.count || 0;
-    const bgl = bglSlot?.count || 0;
-    const totalAvailableWl = wl + dl * 100 + bgl * 1e4;
-    if (totalAvailableWl < totalPriceWl) {
-      OnConsoleMessage(session, "`4You don't have enough World Locks or Diamond Locks!``");
-      return true;
-    }
-    let remainingToDeduct = totalPriceWl;
-    if (wl >= remainingToDeduct) {
-      ctx.consumeInventoryItem(session, 242, remainingToDeduct, true);
-    } else {
-      if (wl > 0) {
-        remainingToDeduct -= wl;
-        ctx.consumeInventoryItem(session, 242, wl, true);
-      }
-      const dlNeeded = Math.ceil(remainingToDeduct / 100);
-      if (dl >= dlNeeded) {
-        ctx.consumeInventoryItem(session, 1796, dlNeeded, true);
-        const changeWl = dlNeeded * 100 - remainingToDeduct;
-        if (changeWl > 0) {
-          ctx.giveInventoryItem(session, 242, changeWl, true);
-        }
-      } else {
-        const bglNeeded = Math.ceil(remainingToDeduct / 1e4);
-        ctx.consumeInventoryItem(session, 7188, bglNeeded, true);
-        const changeWl = bglNeeded * 1e4 - remainingToDeduct;
-        const changeDl = Math.floor(changeWl / 100);
-        const remWl = changeWl % 100;
-        if (changeDl > 0) ctx.giveInventoryItem(session, 1796, changeDl, true);
-        if (remWl > 0) ctx.giveInventoryItem(session, 242, remWl, true);
-      }
-    }
-    ctx.giveInventoryItem(session, itemId, count, true);
-    if (session.world) {
-      for (const p of session.world.peers) {
-        OnConsoleMessage(p, `\`9[${session.account.name} bought ${count} ${def.name} for ${totalPriceWl} World Lock]`);
-        p.peer.sendPacket(0, buildTankPacket({ type: 17, netId: session.netId }), true);
-      }
-    }
     return true;
   }
   return false;
@@ -46907,23 +47294,6 @@ function showAchievements(s) {
   }
   OnDialogRequest(s, dlg.addQuickExit().endDialog("achievements", "Back", ""));
 }
-
-// server/playmods/wearable-messages.ts
-var WEARABLE_MESSAGES = {
-  98: ["Enhanced Digging", "You can smash bricks more quickly.", "Smash time is over."],
-  4590: ["Dragoscarf", "This dragon's got your back!", "Your neck feels empty."],
-  2976: ["Eye Beam", "Your eyes can reach further.", "Your eyes go back to normal."],
-  1542: ["Fishy", "You hold a very dead fish.", "The fish is gone."],
-  10780: ["Giving Growaxe", "A dark blade is in your hand.", "Your hand is empty again."],
-  818: ["Double Jump", "You can jump once more in mid-air.", "You're back on the ground."],
-  3894: ["Speedy", "You move faster.", "You move at normal speed."],
-  496: ["Speedy", "You move faster.", "You move at normal speed."],
-  10132: ["Speedy Pendant", "You move faster.", "You move at normal speed."],
-  1204: ["Focused Eyes", "Give people the evil eye.", "Your vision is normal."],
-  2388: ["Hammer Time", "Hammer time!", "Hammer time is over."],
-  9058: ["Cursed Blade", "A curse hums in your hand.", "The curse lifts."],
-  4748: ["Extra Reach", "You can build a little farther.", "You can't reach as far."]
-};
 
 // server/action/wrench.ts
 function handleWrenchPlayer(ctx, session, kv) {
@@ -57873,116 +58243,6 @@ function handleRankCommand(ctx, session, cmd, parts, _argStr) {
     return true;
   }
   return false;
-}
-
-// server/gamePacket/item_activate.ts
-function notifyWearableMod(session, itemId, equipped) {
-  const known = WEARABLE_MESSAGES[itemId];
-  if (known) {
-    const text = known[equipped ? 1 : 2];
-    if (text) OnConsoleMessage(session, `${text} (\`$${known[0]}\`\` mod ${equipped ? "added" : "removed"})`);
-    return;
-  }
-  const modMessage = WEARABLE_MOD_MESSAGES[itemId];
-  if (modMessage) {
-    const [added, removed, modName] = modMessage;
-    const text = equipped ? added : removed;
-    if (text && modName) {
-      OnConsoleMessage(session, `${text} (\`$${modName}\`\` mod ${equipped ? "added" : "removed"})`);
-    }
-    return;
-  }
-  for (const modName of WEARABLE_MODS_BY_ITEM[itemId] || []) {
-    OnConsoleMessage(session, `\`$${modName}\`\` mod ${equipped ? "added" : "removed"}`);
-  }
-}
-function wearableHasPlaymod(itemId) {
-  return !!WEARABLE_MOD_LABELS_BY_ITEM[itemId] || !!WEARABLE_MODS_BY_ITEM[itemId]?.length || !!WEARABLE_MESSAGES[itemId];
-}
-function toggleWearableItem(ctx, session, itemId) {
-  const slot = session.account.inventory.find((s) => s.itemId === itemId && s.count > 0);
-  const def = ctx.itemsDb.get(itemId);
-  if (!slot || !def || !def.isClothing) return;
-  const targetSlotIndex = def.actionType === 107 ? 9 : def.clothingType;
-  const equipping = !slot.equipped;
-  const conflicting = equipping ? session.account.inventory.find((other2) => {
-    if (other2 === slot || !other2.equipped || other2.count <= 0) return false;
-    const otherDef = ctx.itemsDb.get(other2.itemId);
-    return !!otherDef?.isClothing && (otherDef.actionType === 107 ? 9 : otherDef.clothingType) === targetSlotIndex;
-  }) : void 0;
-  if (equipping) {
-    for (const other2 of session.account.inventory) {
-      if (other2 !== slot && other2.equipped) {
-        const otherDef = ctx.itemsDb.get(other2.itemId);
-        if (otherDef && otherDef.isClothing && (otherDef.actionType === 107 ? 9 : otherDef.clothingType) === targetSlotIndex) {
-          other2.equipped = false;
-          notifyWearableMod(session, other2.itemId, false);
-        }
-      }
-    }
-  }
-  slot.equipped = equipping;
-  notifyWearableMod(session, itemId, equipping);
-  if (wearableHasPlaymod(itemId) || conflicting && wearableHasPlaymod(conflicting.itemId)) {
-    OnPlayPositioned(session, "audio/dialog_confirm.wav");
-  }
-  ctx.savePlayersNow();
-  notifyRenderWorldDirty(session.world?.name ?? null, session.account.userId);
-  if (session.world) {
-    broadcastSetClothing(session.world, session, ctx.itemsDb, true);
-  } else {
-    OnSetClothing(session, session, ctx.itemsDb, true);
-  }
-  ctx.sendCharacterState(session);
-}
-function handleItemActivateRequest(ctx, session, itemId) {
-  const slot = session.account.inventory.find((s) => s.itemId === itemId && s.count > 0);
-  if (!slot) return;
-  if (itemId === 242 && slot.count >= 100) {
-    if (ctx.giveInventoryItem(session, 1796, 1, true) > 0) {
-      ctx.consumeInventoryItem(session, 242, 100, true);
-      OnPlayPositioned(session, "audio/use_lock.wav");
-      const message = "You compressed 100 `2World Lock`` into a `2Diamond Lock``!";
-      OnTalkBubble(session, session.netId, message, 0, true);
-      OnConsoleMessage(session, message);
-    }
-    return;
-  }
-  if (itemId === 1796) {
-    if (slot.count >= 100) {
-      if (ctx.giveInventoryItem(session, 7188, 1, true) > 0) {
-        ctx.consumeInventoryItem(session, 1796, 100, true);
-        OnPlayPositioned(session, "audio/use_lock.wav");
-        OnConsoleMessage(session, "Compressed `w100 Diamond Locks`` into `e1 Blue Gem Lock``!");
-        return;
-      }
-    }
-    const existingWl = session.account.inventory.find((s) => s.itemId === 242)?.count || 0;
-    if (existingWl <= 100 && (existingWl > 0 || session.account.inventory.length < session.account.backpackSize)) {
-      ctx.consumeInventoryItem(session, 1796, 1, true);
-      ctx.giveInventoryItem(session, 242, 100, true);
-      OnPlayPositioned(session, "audio/use_lock.wav");
-      const message = "You shattered a `2Diamond Lock`` into 100 `2World Lock``!";
-      OnTalkBubble(session, session.netId, message, 0, true);
-      OnConsoleMessage(session, message);
-    } else {
-      OnConsoleMessage(session, "`4You can't hold 100 more World Locks right now!``");
-    }
-    return;
-  }
-  if (itemId === 7188) {
-    const existingDl = session.account.inventory.find((s) => s.itemId === 1796)?.count || 0;
-    if (existingDl <= 100 && (existingDl > 0 || session.account.inventory.length < session.account.backpackSize)) {
-      ctx.consumeInventoryItem(session, 7188, 1, true);
-      ctx.giveInventoryItem(session, 1796, 100, true);
-      OnPlayPositioned(session, "audio/use_lock.wav");
-      OnConsoleMessage(session, "Converted `e1 Blue Gem Lock`` into `w100 Diamond Locks``!");
-    } else {
-      OnConsoleMessage(session, "`4You can't hold 100 more Diamond Locks right now!``");
-    }
-    return;
-  }
-  toggleWearableItem(ctx, session, itemId);
 }
 
 // server/commands/gtps3_admin.ts

@@ -1,10 +1,13 @@
 import {processMovementHazard,tickSessionHazardRegen} from "../action/hazards";
+import { replayOpenTileStates } from "../database/context";
 import { INVIS_STATE_BITS } from "../database/peer";
 import type {ServerContext} from "../database/context";
 import { TANK_FLAG_FACING_LEFT, type TankPacket } from "../proton/packet";
 import type { PlayerSession } from "../database/peer";
 import { broadcastIconState, OnConsoleMessage, OnPlayPositioned, OnSetPos, OnTalkBubble } from "../onVariant";
 import { GTPS3_GEIGER_REWARDS } from "../database/recipes";
+import { notifyRenderWorldDirty } from "../world/render_events";
+import { maybeSteamStep } from "./steam";
 
 export function handlePlayerMoving(
   session: PlayerSession,
@@ -14,6 +17,27 @@ export function handlePlayerMoving(
 ): void {
   const world = session.world;
   if (!world || (session.respawnUntil && Date.now() < session.respawnUntil) || (session.pullUntil && Date.now() < session.pullUntil)) return;
+
+  // First state packet means the client finished loading the world map, so now the open
+  // bit of gates/doors/jammers can be replayed on top of it (the map load itself shows
+  // them shut on this client). Send it twice: right away and after the avatar settles.
+  if (session.pendingOpenTileReplay) {
+    session.pendingOpenTileReplay = false;
+    try {
+      replayOpenTileStates(session, world, Date.now());
+      setTimeout(() => {
+        if (session.world === world) {
+          try {
+            replayOpenTileStates(session, world, Date.now());
+          } catch {
+            // peer gone
+          }
+        }
+      }, 1200);
+    } catch {
+      // peer gone
+    }
+  }
 
   const nx = tank.x ?? session.x;
   const ny = tank.y ?? session.y;
@@ -31,16 +55,29 @@ export function handlePlayerMoving(
   const oldX=session.x, oldY=session.y;
   session.x = nx;
   session.y = ny;
+  if (nx !== oldX || ny !== oldY) {
+    session.activeEmotePoseUntil = 0;
+  }
   if (session.brb && (nx !== oldX || ny !== oldY)) {
     session.brb = false;
     broadcastIconState(world, session, 0, true);
   }
   const flags = tank.flags ?? 0;
-  session.facingLeft = (flags & TANK_FLAG_FACING_LEFT) !== 0;
+  const nextFacingLeft = (flags & TANK_FLAG_FACING_LEFT) !== 0;
+  if (session.facingLeft !== nextFacingLeft) {
+    session.facingLeft = nextFacingLeft;
+    session.account.lastFacingLeft = nextFacingLeft ? true : undefined;
+    if (ctx) ctx.dirty = true;
+    notifyRenderWorldDirty(world.name, session.account.userId);
+  }
   const now = Date.now();
   const diedToHazard = ctx ? processMovementHazard(ctx, session, flags, oldX, oldY, now) : false;
   if (!diedToHazard) {
     tickSessionHazardRegen(session, now);
+    // Steam Stomper / Steam Revolver fire when the avatar touches them, whatever the client
+    // chooses to put in a tile-activate request. The vertical speed tells the stomper apart
+    // from a player who merely walks through it.
+    if (ctx) maybeSteamStep(ctx, session, tank.speedY ?? 0);
   }
 
   // Geiger Counter tracking (LyNnz01 GTPS3 Source.cpp:215-295)

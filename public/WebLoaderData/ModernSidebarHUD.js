@@ -33,6 +33,9 @@
     "PetBattleGUI",
     "mcp_root",
   ];
+  const BLOCKING_MENU_SET = new Set(BLOCKING_MENUS);
+  let pGl = null, pTex = null, pFbo = null, pDepth = null, pPixels = null, pAcc = null;
+  let cachedGemsRightWinW = 0, cachedGemsRightWinH = 0, cachedGemsRightPx = 0;
 
   let moduleRef = null;
   let installed = false;
@@ -170,6 +173,36 @@
     return { data: out, size: side };
   }
 
+  function ensureDirectPortraitGl(gl) {
+    if (pGl === gl && pTex && pFbo && pDepth) return true;
+    pGl = gl;
+    pTex = gl.createTexture();
+    pFbo = gl.createFramebuffer();
+    pDepth = gl.createRenderbuffer();
+    if (!pTex || !pFbo || !pDepth) return false;
+    const prevTex = gl.getParameter(gl.TEXTURE_BINDING_2D);
+    const prevFbo = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+    const prevRb = gl.getParameter(gl.RENDERBUFFER_BINDING);
+    gl.bindTexture(gl.TEXTURE_2D, pTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, pFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pTex, 0);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, pDepth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, 256, 256);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, pDepth);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, prevFbo);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, prevRb);
+    gl.bindTexture(gl.TEXTURE_2D, prevTex);
+    if (!pPixels) pPixels = new Uint8Array(256 * 256 * 4);
+    if (!pAcc) pAcc = new Uint8Array(256 * 48 * 4);
+    return ok;
+  }
+
   function captureDirectPortraitRgba(m, ex, avState) {
     const gl = m.ctx;
     if (!gl || portraitCapturing) return null;
@@ -179,7 +212,7 @@
     const stateBuf = m._malloc(1056);
     const fake = m._malloc(1712);
     const scale = m._malloc(8);
-    let copied = false, texture = null, fbo = null, depth = null;
+    let copied = false;
     const savedResource = m.HEAPU8.slice(resource, resource + 212);
     const saved = {
       frame: gl.getParameter(gl.FRAMEBUFFER_BINDING),
@@ -231,22 +264,8 @@
       m.HEAPF32[scale >> 2] = m.HEAPF32[(scale + 4) >> 2] = 1;
       m.wasmTable.get(1336)(392580, 0);
 
-      texture = gl.createTexture();
-      fbo = gl.createFramebuffer();
-      depth = gl.createRenderbuffer();
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
-      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, 256, 256);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
-      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return null;
-
+      if (!ensureDirectPortraitGl(gl)) return null;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, pFbo);
       gl.bindTexture(gl.TEXTURE_2D, saved.texture);
       gl.disable(gl.SCISSOR_TEST);
       gl.viewport(0, 256 - gl.drawingBufferHeight, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -258,7 +277,7 @@
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       ex.portraitDraw(resource, stateBuf, 0, 0, 0, scale);
       m.wasmTable.get(1336)(392580, 0);
-      const pixels = new Uint8Array(256 * 256 * 4);
+      const pixels = pPixels;
       try { gl.pixelStorei(gl.PACK_ALIGNMENT, 1); } catch (_e) {}
       gl.readPixels(0, 0, 256, 256, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
 
@@ -275,8 +294,8 @@
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       ex.portraitDraw(resource, stateBuf, 0, 0, 0, scale);
       m.wasmTable.get(1336)(392580, 0);
-      const acc = new Uint8Array(256 * 256 * 4);
-      gl.readPixels(0, 0, 256, 256, gl.RGBA, gl.UNSIGNED_BYTE, acc);
+      const acc = pAcc;
+      gl.readPixels(0, 0, 256, 48, gl.RGBA, gl.UNSIGNED_BYTE, acc);
       for (let y = 208; y < 256; y++) {
         for (let x = 0; x < 256; x++) {
           const i = ((255 - y) * 256 + x) * 4;
@@ -301,9 +320,6 @@
       gl.depthFunc(saved.depthFunc);
       if (saved.depthEnabled) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
       if (saved.scissor) gl.enable(gl.SCISSOR_TEST); else gl.disable(gl.SCISSOR_TEST);
-      if (depth) gl.deleteRenderbuffer(depth);
-      if (fbo) gl.deleteFramebuffer(fbo);
-      if (texture) gl.deleteTexture(texture);
       m.HEAPU8.set(savedResource, resource);
       if (copied) ex.portraitDestroy(stateBuf);
       m._free(stateBuf);
@@ -317,7 +333,7 @@
     if (!docInstance || typeof docInstance.setPortraitRgba !== "function") return;
     const now = Date.now();
     if (!force && now < nextPortraitCheckAt) return;
-    nextPortraitCheckAt = now + 400;
+    nextPortraitCheckAt = now + 450;
 
     const wctx = getWasmContext();
     if (!wctx) return;
@@ -329,28 +345,42 @@
     if (!force && !keyChanged && !settleDue && portraitRev > 0) return;
 
     let portrait = null;
-    if (global.NativeChatHeads && typeof global.NativeChatHeads.localPortrait === "function") {
+    if (global.NativeChatHeads) {
       try {
-        const cached = global.NativeChatHeads.localPortrait();
-        if (cached && cached.key === avState.key && cached.canvas) {
-          const cv = cached.canvas, ctx = cv.getContext("2d");
-          const image = ctx && ctx.getImageData(0, 0, cv.width, cv.height);
-          if (image && image.data.length >= 16) portrait = { data: new Uint8Array(image.data), size: cv.width };
+        if (typeof global.NativeChatHeads.localPortraitRgba === "function") {
+          const cachedRgba = global.NativeChatHeads.localPortraitRgba();
+          if (cachedRgba && cachedRgba.key === avState.key && cachedRgba.data && cachedRgba.data.length >= 16) {
+            portrait = { data: cachedRgba.data, size: cachedRgba.size };
+          }
+        }
+        if (!portrait && typeof global.NativeChatHeads.localPortrait === "function") {
+          const cached = global.NativeChatHeads.localPortrait();
+          if (cached && cached.key === avState.key && cached.canvas) {
+            const cv = cached.canvas, ctx = cv.getContext("2d");
+            const image = ctx && ctx.getImageData(0, 0, cv.width, cv.height);
+            if (image && image.data.length >= 16) portrait = { data: new Uint8Array(image.data), size: cv.width };
+          }
         }
       } catch (_) {}
     }
-    if (!portrait) portrait = captureDirectPortraitRgba(wctx.m, wctx.ex, avState);
+    let capturedDirectly = false;
+    if (!portrait) {
+      portrait = captureDirectPortraitRgba(wctx.m, wctx.ex, avState);
+      if (portrait) capturedDirectly = true;
+    }
     if ((!portrait || !portrait.data || portrait.data.length < 16) && global.NativeChatHeads && typeof global.NativeChatHeads.localPortraitFresh === "function") {
-      // Mobile GL readback can fail on the live NetAvatar pass. Reuse the
-      // owned portrait template path used by native chat heads as a fallback.
       try {
         const fresh = global.NativeChatHeads.localPortraitFresh();
-        const cv = fresh && fresh.canvas;
-        if (cv && cv.width > 0 && cv.height > 0) {
-          const ctx2 = cv.getContext("2d");
-          const img = ctx2 && ctx2.getImageData(0, 0, cv.width, cv.height);
-          if (img && img.data && img.data.length >= 16) {
-            portrait = { data: new Uint8Array(img.data), size: cv.width };
+        if (fresh && fresh.rgba && fresh.rgba.data && fresh.rgba.data.length >= 16) {
+          portrait = fresh.rgba;
+        } else {
+          const cv = fresh && fresh.canvas;
+          if (cv && cv.width > 0 && cv.height > 0) {
+            const ctx2 = cv.getContext("2d");
+            const img = ctx2 && ctx2.getImageData(0, 0, cv.width, cv.height);
+            if (img && img.data && img.data.length >= 16) {
+              portrait = { data: new Uint8Array(img.data), size: cv.width };
+            }
           }
         }
       } catch (_e) {}
@@ -359,13 +389,16 @@
       nextPortraitCheckAt = now + 700;
       return;
     }
+    if (capturedDirectly && global.NativeChatHeads && typeof global.NativeChatHeads.setLocalPortraitRgba === "function") {
+      try { global.NativeChatHeads.setLocalPortraitRgba(avState.key, portrait.data, portrait.size); } catch (_) {}
+    }
     let sig = portrait.size;
     for (let i = 3; i < portrait.data.length; i += 64) {
       sig = ((sig * 33) ^ portrait.data[i]) >>> 0;
     }
     if (keyChanged) {
       lastPortraitKey = avState.key;
-      portraitSettleAt = now + 900;
+      portraitSettleAt = 0; // Single clean capture once ready; skip double readback
     } else if (settleDue) {
       portraitSettleAt = 0;
       if (sig === lastPortraitPngLen && portraitRev > 0) return;
@@ -473,11 +506,11 @@
     if (!sdk || !sdk.ready || !sdk._abi) return false;
     const root = sdk._abi.getRootEntityPtr();
     if (!root) return false;
+    if (typeof sdk._abi.findAnyEntityInSetFast === "function") {
+      return !!sdk._abi.findAnyEntityInSetFast(root, BLOCKING_MENU_SET, 4);
+    }
     for (let i = 0; i < BLOCKING_MENUS.length; i++) {
       if (sdk._abi.findEntityPtrByName(root, BLOCKING_MENUS[i])) return true;
-    }
-    if (global.ModernDialogUI && typeof global.ModernDialogUI.isOpen === "function" && global.ModernDialogUI.isOpen()) {
-      return false; // WorldUI stays docked behind RmlUi popups just like official Growtopia
     }
     return false;
   }
@@ -556,6 +589,7 @@
       docInstance = await global.RmlUiEngine.mountDocument(hostEl, "/GameData/UI/WorldUI/WorldUI.rml", {
         modal: false,
         initiallyHidden: true,
+        hasFormInputs: false,
         hideElementIds: ["right_panel"],
         skipTemplates: ["RightMenuPanel.rml", "Console.rml"],
         models,
@@ -757,28 +791,48 @@
 
   let consoleTickCounter = 0;
 
+  const CONSOLE_QUERY_SET = new Set(["ConsoleLogParent", "WorldSpecificGUI", "GameMenu"]);
+
+  function findChildFast(abi, parentPtr, name) {
+    if (!parentPtr) return 0;
+    if (typeof abi.findChildPtrDirect === "function") {
+      return abi.findChildPtrDirect(parentPtr, name);
+    }
+    return abi.findEntityPtrByName(parentPtr, name);
+  }
+
   function syncConsoleSubwidgets(docked) {
     const sdk = global.GameSDK;
     if (!sdk || !sdk.ready || !sdk._abi) return;
     const abi = sdk._abi;
     const root = abi.getRootEntityPtr();
     if (!root) return;
-    const cpPtr = abi.findEntityPtrByName(root, "ConsoleLogParent");
+
+    let cpPtr = 0;
+    let wsgPtr = 0;
+    if (typeof abi.findEntitiesInSetFast === "function") {
+      const top = abi.findEntitiesInSetFast(root, CONSOLE_QUERY_SET, 4, false);
+      cpPtr = top.ConsoleLogParent || 0;
+      wsgPtr = top.WorldSpecificGUI || 0;
+    } else {
+      cpPtr = abi.findEntityPtrByName(root, "ConsoleLogParent");
+      wsgPtr = abi.findEntityPtrByName(root, "WorldSpecificGUI");
+    }
     if (!cpPtr) return;
 
     const cpEnt = new sdk.Entity(cpPtr);
     const screenSz = sdk.screenSize;
     const vw = (screenSz && (screenSz.width || screenSz.x)) || global.innerWidth || 1024;
     const winW = global.innerWidth || vw;
+    const winH = global.innerHeight || 720;
 
     // 1. Right boundary: stop cleanly before MENU / CHAT / FRIENDS buttons
     let rightLimitGui = vw - 141;
-    const wsgPtr = abi.findEntityPtrByName(root, "WorldSpecificGUI");
     if (wsgPtr) {
-      const gmPtr = abi.findEntityPtrByName(wsgPtr, "GameMenu");
+      const gmPtr = findChildFast(abi, wsgPtr, "GameMenu");
       if (gmPtr) {
         for (const btnName of ["CHAT", "MENU", "FRIENDS"]) {
-          const bPtr = abi.findEntityPtrByName(gmPtr, btnName);
+          const bPtr = findChildFast(abi, gmPtr, btnName);
           if (bPtr) {
             const bPos = new sdk.Entity(bPtr).position;
             if (bPos && bPos.x > vw * 0.5) {
@@ -793,14 +847,26 @@
     let targetX = 0;
     if (docked) {
       let gemsRightPx = 0;
-      if (docInstance && typeof docInstance.getElementRect === "function") {
+      if (cachedGemsRightWinW === winW && cachedGemsRightWinH === winH && cachedGemsRightPx > 20) {
+        gemsRightPx = cachedGemsRightPx;
+      } else if (docInstance && typeof docInstance.getElementRect === "function") {
         const r = docInstance.getElementRect("gems_panel");
-        if (r && r.width > 20) gemsRightPx = r.right;
+        if (r && r.width > 20) {
+          gemsRightPx = r.right;
+          cachedGemsRightWinW = winW;
+          cachedGemsRightWinH = winH;
+          cachedGemsRightPx = r.right;
+        }
       } else if (docInstance && docInstance.bodyEl) {
         const gp = docInstance.bodyEl.querySelector("#gems_panel");
         if (gp) {
           const r = gp.getBoundingClientRect();
-          if (r && r.width > 20) gemsRightPx = r.right;
+          if (r && r.width > 20) {
+            gemsRightPx = r.right;
+            cachedGemsRightWinW = winW;
+            cachedGemsRightWinH = winH;
+            cachedGemsRightPx = r.right;
+          }
         }
       }
       if (gemsRightPx > 20) {
@@ -812,30 +878,24 @@
 
     targetX = Math.max(0, Math.min(targetX, Math.max(0, vw - 80)));
     const curCpPos = cpEnt.position;
-    const vh = (screenSz && (screenSz.height || screenSz.y)) || global.innerHeight || 720;
-    // A newly recreated ConsoleLogParent can contain an uninitialized pos2d.y
-    // after exit/re-entry (observed values around 1e25). Preserving that value
-    // moves the entire chat permanently off-screen. Do not disturb normal
-    // collapsed/animated positions, or an intentionally hidden console.
+    const vh = (screenSz && (screenSz.height || screenSz.y)) || winH;
     const badY = cpEnt.visible &&
       (!Number.isFinite(curCpPos.y) || Math.abs(curCpPos.y) > Math.max(2000, vh * 4));
     if (!Number.isFinite(curCpPos.x) || Math.abs(curCpPos.x - targetX) > 1.5 || badY) {
       cpEnt.position = { x: targetX, y: badY ? 0 : curCpPos.y };
     }
 
-    // Never push the log outside a narrow viewport. Keep it usable on mobile
-    // instead of forcing a 220px column beyond the right edge.
     const boxW = Math.max(80, Math.min(vw - targetX, Math.round(rightLimitGui - targetX)));
 
     // 3. Resize LogRectBG + ConsoleLog + Scrollbar widths and recenter ConsoleGrab pull-tab
-    const bgPtr = abi.findEntityPtrByName(cpPtr, "LogRectBG") || abi.findEntityPtrByName(cpPtr, "LogRect");
+    const bgPtr = findChildFast(abi, cpPtr, "LogRectBG") || findChildFast(abi, cpPtr, "LogRect");
     if (bgPtr) {
       const bgEnt = new sdk.Entity(bgPtr);
       const bgSz = bgEnt.size;
       if (bgSz.width > 0 && Math.abs(bgSz.width - boxW) > 1.5) {
         bgEnt.size = { width: boxW, height: bgSz.height };
       }
-      const logPtr = abi.findEntityPtrByName(bgPtr, "ConsoleLog") || abi.findEntityPtrByName(cpPtr, "ConsoleLog");
+      const logPtr = findChildFast(abi, bgPtr, "ConsoleLog") || findChildFast(abi, cpPtr, "ConsoleLog");
       if (logPtr) {
         const logEnt = new sdk.Entity(logPtr);
         const logSz = logEnt.size;
@@ -843,7 +903,7 @@
         if (logSz.width > 0 && Math.abs(logSz.width - innerW) > 1.5) {
           logEnt.size = { width: innerW, height: logSz.height };
         }
-        const sbPtr = abi.findEntityPtrByName(logPtr, "Scrollbar");
+        const sbPtr = findChildFast(abi, logPtr, "Scrollbar");
         if (sbPtr) {
           const sbEnt = new sdk.Entity(sbPtr);
           const sbSz = sbEnt.size;
@@ -854,7 +914,7 @@
       }
     }
 
-    const grabPtr = abi.findEntityPtrByName(cpPtr, "ConsoleGrab");
+    const grabPtr = findChildFast(abi, cpPtr, "ConsoleGrab");
     if (grabPtr) {
       const grabEnt = new sdk.Entity(grabPtr);
       const grabSz = grabEnt.size;
@@ -932,7 +992,7 @@
           lastRenderedGems = liveGems;
           state.gems = liveGems;
           models.PlayerInfoModel.PlayerInfo.gemsCount = Number(liveGems || 0).toLocaleString("en-US");
-          if (docInstance) docInstance.refresh();
+          if (docInstance) docInstance.refresh("PlayerInfoModel", 40);
         }
         syncLocalPortrait(false);
       }

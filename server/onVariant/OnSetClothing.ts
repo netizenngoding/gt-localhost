@@ -4,6 +4,7 @@ import { makeVariantPacket } from "../proton/packet";
 import type { ItemDatabase } from "../database/items";
 import { getClothingVector, type PlayerSession } from "../database/peer";
 import type { WorldInstance } from "../database/world";
+import { notifyRenderWorldDirty } from "../world/render_events";
 
 /**
  * Verified instruction-by-instruction against ReGrowtopia-1.50.wasm Func #4579 @ 2068..2110
@@ -52,6 +53,7 @@ export function broadcastSetClothing(
     if (!canSeePlayer(p, subject)) continue;
     p.peer.sendPacket(0, pkt, true);
   }
+  notifyRenderWorldDirty(world.name, subject.account.userId);
 }
 
 export function applySkinColorUpdate(
@@ -72,4 +74,5 @@ export function applySkinColorUpdate(
   } else {
     subject.peer.sendPacket(0, skinPkt, true);
   }
+  notifyRenderWorldDirty(subject.world?.name ?? null, subject.account.userId);
 }

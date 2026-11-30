@@ -11,13 +11,22 @@ const MAX_ASSETS = 120;
 const assetKeyByHash = new Map<string, string>();
 const pendingByHash = new Map<string, Promise<string | null>>();
 let knownKeys: Set<string> | null = null;
+// Once the app has all 120 asset slots used, every presence refresh would otherwise
+// re-list the assets, hit the limit and log again (that runaway loop wrote gigabytes
+// of warnings and kept the event loop busy). Remember it and stay quiet.
+let assetLimitReached = false;
 
-function headHash(png: Buffer): string {
+export function headHash(png: Buffer): string {
   return crypto.createHash("sha256").update(png).digest("hex");
 }
 
 function assetKeyForHash(hash: string): string {
   return `magnolia_head_${hash.slice(0, 16)}`;
+}
+
+/** True once Discord's 120 asset slots are used up: uploading more can never succeed. */
+export function rpcHeadAssetsExhausted(): boolean {
+  return assetLimitReached;
 }
 
 export function getCachedRpcHeadAsset(png: Buffer | undefined): string | null {
@@ -49,13 +58,15 @@ async function listAssetKeys(): Promise<Set<string>> {
 async function uploadHeadAsset(png: Buffer, hash: string, key: string): Promise<string | null> {
   const cfg = discordConfig();
   if (!cfg.botToken || !cfg.clientId) return null;
+  if (assetLimitReached) return null;
   const keys = await listAssetKeys();
   if (keys.has(key)) {
     assetKeyByHash.set(hash, key);
     return key;
   }
   if (keys.size >= MAX_ASSETS) {
-    console.warn(`[Discord RPC] asset limit reached (${keys.size}); using app logo`);
+    assetLimitReached = true;
+    console.warn(`[Discord RPC] asset limit reached (${keys.size}); using app logo from now on`);
     return null;
   }
 

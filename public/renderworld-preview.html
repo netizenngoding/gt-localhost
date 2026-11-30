@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RenderWorld Realtime — Native</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: #0f1220; color: #eef1ff; }
+  header { padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-bottom: 1px solid #262b45; }
+  h1 { font-size: 18px; margin: 0; }
+  .badge { font-size: 12px; background: #1d7a3a; color: #fff; padding: 3px 8px; border-radius: 999px; }
+  select, button { font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid #39406b; background: #171b33; color: #eef1ff; }
+  button { cursor: pointer; }
+  button:hover { background: #222847; }
+  .meta { font-size: 13px; color: #aab1d6; }
+  main { padding: 16px; }
+  .frame { max-width: 1100px; margin: 0 auto; }
+  img { width: 100%; height: auto; display: block; border-radius: 10px; border: 1px solid #262b45; background: #5ecbe8; image-rendering: auto; }
+  .note { max-width: 1100px; margin: 12px auto 0; font-size: 13px; color: #aab1d6; line-height: 1.5; }
+  code { background: #171b33; padding: 1px 6px; border-radius: 6px; color: #ffd7f5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RenderWorld Realtime</h1>
+  <span class="badge">NATIVE • LIVE</span>
+  <label>World
+    <select id="world"><option>STARTDSS</option></select>
+  </label>
+  <button id="refresh" type="button">Refresh sekarang</button>
+  <label><input type="checkbox" id="auto" checked> realtime auto-refresh</label>
+  <span class="meta" id="meta">memuat…</span>
+</header>
+<main>
+  <div class="frame">
+    <img id="shot" alt="RenderWorld realtime">
+  </div>
+  <p class="note">
+    Gambar ini dirender ulang setiap request langsung dari state world di server
+    (<code>GET /renderworld/&lt;WORLD&gt;.png</code>) memakai sprite sheet client asli
+    (items.dat <code>tx/ty</code> + <code>spread_type</code>), backdrop weather native,
+    tanpa avatar manual, tanpa awan manual, tanpa grid icon.
+    Buka game, pasang tile di world, lalu lihat gambar ini berubah sendiri.
+    Daftar world: <code>GET /api/renderworld/worlds</code>
+  </p>
+</main>
+<script>
+  const sel = document.getElementById('world');
+  const img = document.getElementById('shot');
+  const meta = document.getElementById('meta');
+  const auto = document.getElementById('auto');
+  let timer = null;
+  let es = null;
+  let activeController = null;
+  let latestReqId = 0;
+  let lastAppliedSeq = -1;
+  let currentBlobUrl = null;
+
+  const queryWorld = new URLSearchParams(location.search).get('world');
+  async function loadWorlds() {
+    try {
+      const r = await fetch('/api/renderworld/worlds', { cache: 'no-store' });
+      const names = await r.json();
+      const cur = sel.value;
+      sel.innerHTML = '';
+      for (const n of names) {
+        const o = document.createElement('option');
+        o.value = n; o.textContent = n;
+        sel.appendChild(o);
+      }
+      if (queryWorld && names.includes(queryWorld.toUpperCase())) sel.value = queryWorld.toUpperCase();
+      else if (queryWorld && names.includes(queryWorld)) sel.value = queryWorld;
+      else if (names.includes(cur)) sel.value = cur;
+      else if (names.includes('STARTDSS')) sel.value = 'STARTDSS';
+      else if (names.includes('STARTDS')) sel.value = 'STARTDS';
+    } catch (e) { /* server belum siap */ }
+  }
+
+  async function render(eventSeq) {
+    const reqId = ++latestReqId;
+    if (activeController) {
+      activeController.abort();
+      activeController = null;
+    }
+    const controller = new AbortController();
+    activeController = controller;
+
+    const w = sel.value || 'STARTDSS';
+    const t0 = performance.now();
+    meta.textContent = 'render ' + w + ' …';
+    try {
+      const qs = (eventSeq != null ? '?seq=' + encodeURIComponent(eventSeq) + '&t=' : '?t=') + Date.now();
+      const r = await fetch('/renderworld/' + encodeURIComponent(w) + '.png' + qs, {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      if (!r.ok || reqId !== latestReqId) return;
+      const serverSeq = Number(r.headers.get('X-Render-Seq') || 0);
+      if (serverSeq > 0 && serverSeq < lastAppliedSeq && reqId !== latestReqId) return;
+      const blob = await r.blob();
+      if (reqId !== latestReqId) return;
+      const url = URL.createObjectURL(blob);
+      img.onload = () => {
+        if (reqId !== latestReqId) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        if (serverSeq > lastAppliedSeq) lastAppliedSeq = serverSeq;
+        if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+        currentBlobUrl = url;
+        meta.textContent = 'render ' + w + ' • ' + img.naturalWidth + '×' + img.naturalHeight +
+          ' • ' + Math.round(performance.now() - t0) + ' ms • ' + new Date().toLocaleTimeString('id-ID');
+      };
+      img.src = url;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    } finally {
+      if (activeController === controller) activeController = null;
+    }
+  }
+
+  function arm() {
+    clearInterval(timer);
+    timer = null;
+    if (es) { es.close(); es = null; }
+    if (!auto.checked) return;
+    const w = sel.value || 'STARTDSS';
+    es = new EventSource('/api/renderworld/events?world=' + encodeURIComponent(w));
+    es.onmessage = (ev) => {
+      let seq = null;
+      try {
+        const data = JSON.parse(ev.data);
+        if (typeof data?.seq === 'number') seq = data.seq;
+      } catch {}
+      render(seq);
+    };
+    timer = setInterval(() => {
+      if (!es || es.readyState !== EventSource.OPEN) render();
+    }, 3000);
+  }
+
+  sel.addEventListener('change', () => { lastAppliedSeq = -1; render(); arm(); });
+  document.getElementById('refresh').addEventListener('click', () => render());
+  auto.addEventListener('change', arm);
+
+  loadWorlds().then(() => { render(); arm(); });
+</script>
+</body>
+</html>

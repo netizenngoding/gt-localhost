@@ -343,6 +343,11 @@ export function handlePlayerDialogsReturn(
     return true;
   }
 
+  if (dlgName === "world_render_share") {
+    // View / Tweet it / Facebook it open in the browser; Back just closes.
+    return true;
+  }
+
   if (dlgName === "world_render_not_linked") {
     console.log("[WorldRender] not-linked dialog button=" + JSON.stringify(btn));
     if (!/cancel/i.test(btn)) sendDiscordLinkDialog(session);

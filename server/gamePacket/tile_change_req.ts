@@ -5,6 +5,8 @@ import { infectByPunch, useConsumable } from "../playmods/service";
 import { recordProgress } from "../progression/service";
 import { farmingXp } from "../progression/model";
 import { staffInteractionReach } from "../ranks/interaction";
+import { recordPlayerEmoteAction } from "../world/avatar_emotes";
+import { notifyRenderWorldDirty } from "../world/render_events";
 import {
   buildTankPacket,
   defaultMannequinExpression,
@@ -81,8 +83,10 @@ import { DialogBuilder } from "../tools/create_dialog";
 import { nameColorOf } from "../ranks";
 import { stripGtColors } from "../tools/string";
 import {
+  openAdventureGatewayDialog,
   openDoorSettingsDialog,
   openLockSettingsDialog,
+  openPathMarkerDialog,
   openSignEditDialog,
   openWeatherPickerDialog,
   openXenoniteDialog,
@@ -93,6 +97,14 @@ import { openSuckerDialog } from "../action/dialog_return/sucker";
 import { openLockeDialog, openSalesManUntradeableDialog } from "../action/dialog_return/telephone_locke";
 import { getActiveTileAuction, openAuctionBlockDialog } from "../auction/service";
 import { handleItemActivateObject } from "./item_activate_object";
+import {
+  handleSteamActivate,
+  handleSteamEngine,
+  handleSteamPunch,
+  openSteamOrganDialog,
+  STEAM_DOOR,
+  STEAM_ORGAN,
+} from "./steam";
 import {
   AUTO_ACTION_IDS,
   BOOMBOX_IDS,
@@ -131,7 +143,13 @@ import { toggleWearableItem } from "./item_activate";
 
 const GEM_ITEM_ID = 112;
 const AREA_LOCK_IDS = new Set([202, 204, 206, 4994]);
-const WORLD_LOCK_TIER_IDS = new Set([242, 1796, 5260, 7188, 10410, 11550, 11586, 11902, 12654]);
+// Gates that open and shut when punched. They are actionType 31, the same type as
+// Adventure Item pickups and traps, so the gates are listed by id instead.
+const PUNCH_GATE_IDS = new Set([598, 4352, 4710, 4744, 6104, 10060]);
+const WORLD_LOCK_TIER_IDS = new Set([
+  242, 1796, 2408, 2950, 4428, 4802, 5260, 5814, 5980, 7188, 8470, 9640,
+  10410, 11550, 11586, 11902, 12654, 13200, 13636, 14296, 14536, 14538, 16014,
+]);
 // GTPS3 World.h: only these weather machines carry tile extras.
 const WEATHER_BG_SPECIAL_IDS = new Set([3694, 5000]);
 const WEATHER_STUFF_SPECIAL_IDS = new Set([3832]);
@@ -332,7 +350,8 @@ function useDyeItem(
   if (!ctx.consumeInventoryItem(session, itemId, 1, true)) return true;
   if (kind === "hair") {
     session.account.hairColor = nextColor;
-    broadcastPositionedSfx(world, session.netId, "audio/water_splash.wav");
+    recordPlayerEmoteAction(ctx, session, "/shower", false);
+    broadcastPositionedSfx(world, session.netId, "audio/splash.wav");
     const actPkt = makeVariantPacket(["OnAction", "/shower"], session.netId);
     for (const p of world.peers) p.peer.sendPacket(0, actPkt, true);
     OnTalkBubble(session, session.netId, isCleaner ? "Your hair got cleaner!" : "You dyed your hair!", 0, true);
@@ -373,6 +392,7 @@ function broadcastTileUpdate(ctx: ServerContext, world: WorldInstance, tx: numbe
   const pkt = makeTileUpdatePacket(tx, ty, tile, Date.now());
   for (const p of world.peers) p.peer.sendPacket(0, pkt, true);
   ctx.dirty = true;
+  notifyRenderWorldDirty(world.name);
 }
 
 /** ReuGT type-19 item-use animation used by glue/water/lighter placement. */
@@ -453,7 +473,9 @@ function useUtilityTileItem(
     tile.flags &= ~TILE_FLAG_WATER;
     tile.flags |= TILE_FLAG_BURNT;
     OnTalkBubble(session, session.netId, "`4Fire! Fire!``", 0, true);
-    broadcastPositionedSfx(world, session.netId, "audio/spray.wav");
+    // AstroSource WorldInfo.h:26605: lighting something up plays audio/burn.wav, not the
+    // pressure-spray hiss used by the water bucket / growing sprays.
+    broadcastPositionedSfx(world, session.netId, "audio/burn.wav");
     recordProgress(ctx, session, undefined, 1, 1);
   } else if (itemId === 1866) {
     // Glue belongs to the tile. Removing it does not consume a second Glue.
@@ -474,7 +496,7 @@ function useUtilityTileItem(
       if (!ctx.consumeInventoryItem(session, itemId, 1, true)) return true;
       tile.flags |= TILE_FLAG_WATER;
     }
-    broadcastPositionedSfx(world, session.netId, "audio/water_splash.wav");
+    broadcastPositionedSfx(world, session.netId, "audio/splash.wav");
   }
 
   broadcastTileUpdate(ctx, world, tx, ty, tile);
@@ -536,6 +558,85 @@ function usePaintBucket(
   return true;
 }
 
+const lastDoorUseAt = new WeakMap<PlayerSession, number>();
+const DOOR_USE_COOLDOWN_MS = 700;
+
+/**
+ * AstroVerse replies to a Password Door / Gateway punch with
+ *   OnSetFreezeState(netID, 250, 1) -> OnZoomCamera(250) -> OnSetFreezeState(netID, 250, 0)
+ * (server_pool.h:1169-1171 and 1186-1188): the short door zoom while the dialog opens.
+ */
+function doorDialogZoom(session: PlayerSession): void {
+  const netId = session.netId;
+  session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", { type: "i32", value: 1 }], netId, 250), true);
+  session.peer.sendPacket(0, makeVariantPacket(["OnZoomCamera", { type: "f32", value: 10000 }, { type: "i32", value: 1000 }], -1, 250), true);
+  session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", { type: "i32", value: 0 }], netId, 250), true);
+}
+
+/**
+ * Doors 1:1 with AstroVerse (Server/server_pool.h:991-1210):
+ *  - a locked door (not public and no build access) only prints "The door is locked.";
+ *  - the Password Door (762) asks for its password instead of teleporting;
+ *  - the destination is "WORLD" or "WORLD:ID", ":ID" stays in this world and an empty
+ *    destination re-enters this world at the white door.
+ */
+export function useDoorTile(
+  ctx: ServerContext,
+  session: PlayerSession,
+  world: WorldInstance,
+  tile: WorldTile,
+  tx: number,
+  ty: number
+): boolean {
+  const now = Date.now();
+  if (now - (lastDoorUseAt.get(session) ?? 0) < DOOR_USE_COOLDOWN_MS) return true;
+  lastDoorUseAt.set(session, now);
+
+  // The white door always exits to the world select menu.
+  if (tile.fg === 6) {
+    OnPlayPositioned(session, "audio/door_open.wav");
+    ctx.exitToWorldSelect(session);
+    return true;
+  }
+
+  const door = tile.extra?.kind === "door" ? tile.extra : undefined;
+  const isPublic = (tile.flags & TILE_FLAG_PUBLIC) !== 0;
+  const hasAccess = canModifyWorldTile(session, world, tile, tx, ty, "wrench");
+  if (!isPublic && !hasAccess) {
+    OnTalkBubble(session, session.netId, "The door is locked.", 0, true);
+    OnPlayPositioned(session, "audio/punch_locked.wav");
+    return true;
+  }
+
+  // The Gateway To Adventure opens its story dialog instead of a destination.
+  if (tile.fg === 1682) {
+    openAdventureGatewayDialog(session, tx, ty);
+    doorDialogZoom(session);
+    return true;
+  }
+
+  if (tile.fg === 762) {
+    if (!String(door?.id || "").trim()) {
+      OnTalkBubble(session, session.netId, "No password has been set yet!", 0, true);
+      return true;
+    }
+    session.pendingDoorTile = { x: tx, y: ty };
+    const dlg = new DialogBuilder()
+      .setDefaultColor("`o")
+      .addLabelWithIcon("big", "`wPassword Door``", 762)
+      .addTextbox("The door requires a password.")
+      .addTextInput("password", "Password", "", 24)
+      .endDialog("password_reply", "Cancel", "OK");
+    OnDialogRequest(session, dlg);
+    doorDialogZoom(session);
+    return true;
+  }
+
+  OnPlayPositioned(session, "audio/door_open.wav");
+  ctx.travelThroughDoor(session, String(door?.destination || ""));
+  return true;
+}
+
 export function handleTileActivateRequest(
   ctx: ServerContext,
   session: PlayerSession,
@@ -550,39 +651,47 @@ export function handleTileActivateRequest(
   const tile = world.tiles[ty * world.width + tx];
   const def = tile.fg ? ctx.itemsDb.get(tile.fg) : ctx.itemsDb.get(tile.bg);
 
+  // A Steam Door (3286) is never a travel door. Real Growtopia opens it with a punch or
+  // with steam; the client also sends this activate request while the avatar merely walks
+  // through the tile, and treating that as "enter the door" teleported the player to the
+  // world's white door - which is exactly the "respawn" that happened when crossing one.
+  if (tile.fg === STEAM_DOOR) return;
+
   if (tile.fg === 6 || def?.isDoor) {
     if (tile.fg === 6) {
       // A white door is activated only while the avatar's center is in its tile.
       if (Math.floor((session.x + 10) / 32) !== tx || Math.floor((session.y + 15) / 32) !== ty) return;
     } else if (Math.abs(session.x + 10 - (tx * 32 + 16)) > 48 || Math.abs(session.y + 15 - (ty * 32 + 16)) > 64) return;
-    const extra = tile.extra;
-    // A Main Door exits regardless of stale/malicious destination metadata.
-    if (tile.fg === 6) {
-      OnPlayPositioned(session, "audio/door_open.wav");
-      ctx.exitToWorldSelect(session);
-    } else if (extra?.kind === "door" && extra.destination) {
-      OnPlayPositioned(session, "audio/door_open.wav");
-      ctx.joinWorld(session, extra.destination);
-    } else if (canModifyWorldTile(session, world, tile, tx, ty, "wrench")) {
-      openDoorSettingsDialog(session, tx, ty);
-    } else {
-      OnPlayPositioned(session, "audio/punch_locked.wav");
-      OnConsoleMessage(session, "`4This door is not linked!``");
-    }
+    useDoorTile(ctx, session, world, tile, tx, ty);
     return;
   }
 
   // Non-door tile activation must also be local; never accept a remote checkpoint.
   if (Math.abs(session.x + 10 - (tx * 32 + 16)) > 48 || Math.abs(session.y + 15 - (ty * 32 + 16)) > 64) return;
-  if (tile.fg === 23) {
+  // Checkpoints (actionType 27: Checkpoint, Adventure Checkpoint, Towel Rack Checkpoint,
+  // every event checkpoint, ...) save the respawn point while standing on them.
+  // AstroVerse server_pool.h:927-946 (PACKET_TILE_ACTIVATE_REQUEST, BlockTypes::CHECKPOINT).
+  if (def?.isCheckpoint) {
+    if (session.invis) return;
     session.account.spawnWorld = world.name;
     session.account.spawnX = tx * 32;
     session.account.spawnY = ty * 32;
     ctx.savePlayersNow();
-    OnPlayPositioned(session, "audio/switch.wav");
+    // AstroVerse keeps c_x/c_y on the peer and answers SetRespawnPos(netID, tileIndex, 0).
+    session.peer.sendPacket(
+      0,
+      makeVariantPacket(["SetRespawnPos", { type: "i32", value: tx + ty * world.width }], session.netId),
+      true
+    );
     OnConsoleMessage(session, "`2Checkpoint saved!``");
     return;
   }
+
+  // Steam machinery (AstroVerse server_pool.h:1213-1372, PACKET_TILE_ACTIVATE_REQUEST):
+  // stepping on a Steam Stomper (3270, "Jump on this to shoot steam below it!") or running
+  // through a Steam Revolver (3496) pushes steam through the connected Steam Tubes (3260)
+  // to the first Steam Door (3286) or Spirit Storage Unit (3724). No punch needed.
+  if (handleSteamActivate(ctx, session, world, tile, tx, ty)) return;
 
   if (def?.isWeather && canModifyWorldTile(session, world, tile, tx, ty, "wrench")) {
     OnPlayPositioned(session, "audio/switch.wav");
@@ -701,7 +810,7 @@ export function handleTileChangeRequest(
         OnTalkBubble(session, session.netId, lockedMessage(ctx, world, tile, tx, ty, "wrench", session.account.userId), 0, true);
         return;
       }
-      openDoorSettingsDialog(session, tx, ty);
+      openDoorSettingsDialog(ctx, session, tx, ty);
       return;
     }
     if (tile.extra?.kind === "sign") {
@@ -709,7 +818,11 @@ export function handleTileChangeRequest(
         OnTalkBubble(session, session.netId, lockedMessage(ctx, world, tile, tx, ty, "wrench", session.account.userId), 0, true);
         return;
       }
-      openSignEditDialog(session, tx, ty);
+      // Path Marker / Objective Marker / Gruesome Marker / Carnival Landing: the wrench
+      // dialog stores a Door ID (AstroVerse DialogReturn.h:27508 path_marker -> door_id),
+      // never visible sign text.
+      if (ctx.itemsDb.get(tile.fg)?.isPathMarker) openPathMarkerDialog(ctx, session, tx, ty);
+      else openSignEditDialog(session, tx, ty);
       return;
     }
     if (tile.fg && tile.extra?.kind === "lock") {
@@ -784,6 +897,8 @@ export function handleTileChangeRequest(
     if (AUTO_ACTION_IDS.has(tile.fg)) { openAutoActionBlockDialog(ctx, session, world, tile, tx, ty); return; }
     if (GRINDER_IDS.has(tile.fg)) { openGrinderDialog(ctx, session, tile); return; }
     if (CRYSTAL_IDS.has(tile.fg)) { openCrystalExchangeDialog(ctx, session, world, tile, tx, ty); return; }
+    // Steam Organ (3282): "Use your wrench to adjust what note comes out."
+    if (tile.fg === STEAM_ORGAN) { openSteamOrganDialog(ctx, session, world, tile, tx, ty); return; }
     const wrenchTargetDef = tile.fg ? ctx.itemsDb.get(tile.fg) : undefined;
     if (BOOMBOX_IDS.has(tile.fg) || wrenchTargetDef?.actionType === 9 || wrenchTargetDef?.actionType === 12 || wrenchTargetDef?.actionType === 31 || wrenchTargetDef?.actionType === 36) {
       openToggleableDialog(ctx, session, world, tile, tx, ty);
@@ -791,7 +906,7 @@ export function handleTileChangeRequest(
     }
     // GrowScan 9000 wrench (GTPS3 World.h:20478)
     if (tile.fg === 6016) {
-      openGrowScanDialog(session, world);
+      openGrowScanDialog(ctx, session, world);
       return;
     }
     // Magplant 5000, Heart of Gaia, & Unstable Tesseract wrench (GTPS3 World.h:20700)
@@ -845,8 +960,15 @@ export function handleTileChangeRequest(
     return;
   }
 
+  // Steam Crank (3768) rotates on a punch; the Steam Engine (3558) takes Nuclear Fuel.
+  if (handleSteamPunch(ctx, session, world, tile, tx, ty)) return;
+  if (handleSteamEngine(ctx, session, world, tile, tx, ty, itemId)) return;
+
   // 2. Fist / Punch (id 18)
   if (itemId === 18) {
+    // Note: Path Marker / Objective Marker / Gruesome Marker / Carnival Landing are plain
+    // blocks when punched - the punch follows the normal break rules below. Only the wrench
+    // dialog treats them specially (it stores a Door ID, AstroVerse BaseServer.h:3868).
     if ((tile.fg === 15546 || tile.fg === 15610) && getActiveTileAuction(world.name, tx, ty)) {
       OnTalkBubble(session, session.netId, "Can't break an Auction Block while an auction is active!", 0, true);
       return;
@@ -935,12 +1057,63 @@ export function handleTileChangeRequest(
         ctx.dirty = true;
         const upd = makeTileUpdatePacket(tx, ty, tile, now);
         for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+        notifyRenderWorldDirty(world.name);
         broadcastPositionedSfx(world, session.netId, "audio/switch.wav");
         if (tile.fg === 4992) {
           for (const p of world.peers) ctx.sendCharacterState(p);
         }
       }
     }
+
+    // Steam Door (3286): a punch no longer toggles it - only steam opens and closes it, and a
+    // punch simply damages it like any other block, so 15 hits break it. Punches on the Steam
+    // Stomper / Steam Revolver do nothing but damage them too: those blocks only fire when
+    // they are stomped or run through.
+
+    // Punch-toggled gates and switches: Dragon Gate (598), Wolf Gate (4352), Adventure
+    // gates and every actionType 9 block (Portcullis, Ancient Stone Gate, House
+    // Entrance, ...). The open bit lives on the tile, so worlds.json keeps the gate open
+    // or shut across restarts. The Steam Door (3286) is not in this set: steam alone
+    // operates it, a punch only damages it.
+    const toggleDef = tile.fg ? ctx.itemsDb.get(tile.fg) : undefined;
+    if (toggleDef && (toggleDef.actionType === 9 || PUNCH_GATE_IDS.has(tile.fg))) {
+      const isPublic = (tile.flags & TILE_FLAG_PUBLIC) !== 0;
+      if (isPublic || canModifyWorldTile(session, world, tile, tx, ty, "wrench")) {
+        const opening = (tile.flags & TILE_FLAG_OPEN) === 0;
+        if (opening) tile.flags |= TILE_FLAG_OPEN;
+        else tile.flags &= ~TILE_FLAG_OPEN;
+        ctx.dirty = true;
+        // Save the world right away, not on the 15s autosave: players close the client
+        // right after toggling a gate and expect it to still be open next login.
+        try {
+          ctx.savePersistentState();
+        } catch {
+          ctx.dirty = true;
+        }
+        broadcastTileUpdate(ctx, world, tx, ty, tile);
+        notifyRenderWorldDirty(world.name);
+        // The puncher's client is still playing its own punch animation for this gate and can
+        // swallow the tile update that lands mid-animation, leaving the sprite on the old frame.
+        // Re-send the same (idempotent) tile state after the animation settles.
+        const resendIdx = ty * world.width + tx;
+        for (const delayMs of [250, 800]) {
+          const timer = setTimeout(() => {
+            if (session.world !== world) return;
+            const live = world.tiles[resendIdx];
+            if (!live || live.fg !== tile.fg) return;
+            for (const p of world.peers) {
+              p.peer.sendPacket(0, makeTileUpdatePacket(tx, ty, live, Date.now()), true);
+            }
+          }, delayMs);
+          if (timer.unref) timer.unref();
+        }
+      } else {
+        // The client paints the open frame the moment it punches, so resend the real tile
+        // state to the puncher when the gate belongs to somebody else.
+        session.peer.sendPacket(0, makeTileUpdatePacket(tx, ty, tile, now), true);
+      }
+    }
+
 
     // Magplant 5000 (5638) punch toggle magnetron mode when item is configured (GTPS3 World.h:18807-18928)
     if (tile.fg === 5638 && tile.extra?.kind === "sucker" && tile.extra.itemId > 0 && canModifyWorldTile(session, world, tile, tx, ty, "wrench")) {
@@ -971,6 +1144,7 @@ export function handleTileChangeRequest(
       ctx.dirty = true;
       const upd = makeTileUpdatePacket(tx, ty, tile, now);
       for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+      notifyRenderWorldDirty(world.name);
       broadcastPositionedSfx(world, session.netId, "audio/switch.wav");
       return;
     }
@@ -999,13 +1173,11 @@ export function handleTileChangeRequest(
       spinCasinoTile(world, session, tx, ty, tile, itemId);
       return;
     }
+    // A punch is never a door activation: doors are entered through the tile activate
+    // request (walking into them) exactly like AstroVerse, whose punch handler has no
+    // DOOR/PORTAL branch (Server/server_pool.h:991 lives in PACKET_TILE_ACTIVATE_REQUEST).
+    // Punching a door therefore keeps the normal damage/break rules below.
     infectByPunch(ctx,session,tx,ty);
-    if (tile.fg === 6 && !hasPermission(session.account, "debug")) {
-      // Punch requests are not activation requests. The client sends type 7
-      // when entering the door; remote punches must never exit the world.
-      OnTalkBubble(session, session.netId, "(stand over and punch to use)", 0, true);
-      return;
-    }
     const doBreak = (bx: number, by: number): boolean => {
       if (bx < 0 || bx >= world.width || by < 0 || by >= world.height) return false;
       const bt = world.tiles[by * world.width + bx];
@@ -1231,6 +1403,7 @@ export function handleTileChangeRequest(
       for (const p of world.peers) {
         p.peer.sendPacket(0, updMag, true);
       }
+      notifyRenderWorldDirty(world.name);
     }
     return;
   }
@@ -1262,6 +1435,17 @@ export function handleTileChangeRequest(
   // 3. Placing an item / seed / background / wearable
   const invSlot = session.account.inventory.find((s) => s.itemId === itemId && s.count > 0);
   if (!invSlot || !def) return;
+
+  // Display Block (2946) stores whatever item the player uses on it. Glue, water and the
+  // pocket lighter are just consumables in this context, so the display handler has to run
+  // before the tile-tool handlers (otherwise glue glues the block instead of going inside).
+  // A paint bucket still paints when a Paintbrush is equipped.
+  if (tile.fg === 2946) {
+    const painting =
+      PAINT_BUCKET_BITS[itemId] !== undefined &&
+      session.account.inventory.some((s) => s.equipped && s.count > 0 && PAINTBRUSH_IDS.has(s.itemId));
+    if (!painting && useItemOnDisplayBlock(ctx, session, world, tile, tx, ty, itemId)) return;
+  }
 
   // Water bucket / glue / pocket lighter are direct tile tools (GTPS3 World.h 22313).
   if (useUtilityTileItem(ctx, session, world, tile, tx, ty, itemId)) return;
@@ -1383,6 +1567,7 @@ export function handleTileChangeRequest(
 
         const upd = makeTileUpdatePacket(tx, ty, tile, now);
         for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+        notifyRenderWorldDirty(world.name);
         OnTalkBubble(
           session,
           session.netId,
@@ -1512,6 +1697,12 @@ export function handleTileChangeRequest(
       broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
     } else if (def.isDoor) {
       extra = { kind: "door", label: "", destination: "" };
+      // AstroVerse WorldBlock defaults a new door to open (WorldInfo.h:257 `open = 1`).
+      tile.flags |= TILE_FLAG_PUBLIC;
+      needsFullTileUpdate = true;
+    } else if (def.isPathMarker) {
+      // Path markers show no sign text; their wrench dialog stores a Door ID instead.
+      extra = { kind: "sign", label: "", id: "" };
       needsFullTileUpdate = true;
     } else if (def.isSign) {
       extra = { kind: "sign", label: "Edit me with Wrench!" };
@@ -1544,7 +1735,7 @@ export function handleTileChangeRequest(
       needsFullTileUpdate = true;
       for (const p of world.peers) ctx.sendCharacterState(p);
     } else if (itemId === 6016) {
-      extra = { kind: "growscan", mode: 0 };
+      extra = { kind: "growscan", mode: 0, startedAtMs: now };
       needsFullTileUpdate = true;
     } else if (itemId === 10058) {
       extra = { kind: "weatherInf", cycleSec: 0, weatherIds: [] };
@@ -1634,6 +1825,7 @@ export function handleTileChangeRequest(
       for (const p of world.peers) p.peer.sendPacket(0, lPkt, true);
     }
   }
+  notifyRenderWorldDirty(world.name);
 }
 
 function harvestWorldTree(
@@ -1676,6 +1868,7 @@ function harvestWorldTree(
   // Tree-state invokes avatar SFX/effects; it does not serialize the cleared tile.
   const clearedTile = makeTileUpdatePacket(tx, ty, tile, Date.now());
   for (const p of world.peers) p.peer.sendPacket(0, clearedTile, true);
+  notifyRenderWorldDirty(world.name);
 
   if (blockDef && !blockDef.name.startsWith("null_")) {
     spawnOrMergeWorldDrop(world, blockId, fruitCnt, tx * 32 + 6, ty * 32 + 6, -1);
@@ -1777,6 +1970,7 @@ function finalizeTileBreak(
     const broken = makeTileChangePacket(session.netId, tx, ty, 18);
     const update = makeTileUpdatePacket(tx, ty, tile, Date.now());
     for (const p of world.peers) { p.peer.sendPacket(0, broken, true); p.peer.sendPacket(0, update, true); }
+    notifyRenderWorldDirty(world.name);
     return;
   }
 
@@ -1786,6 +1980,7 @@ function finalizeTileBreak(
     const gluedUpdate = makeTileUpdatePacket(tx, ty, tile, Date.now());
     for (const p of world.peers) p.peer.sendPacket(0, gluedUpdate, true);
   }
+  notifyRenderWorldDirty(world.name);
 
   if (isAutoPickupBlock(targetId, def)) {
     // Return block directly to inventory with native flying drop collect effect & sfx

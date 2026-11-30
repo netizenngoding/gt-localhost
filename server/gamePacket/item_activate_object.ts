@@ -7,6 +7,7 @@ import type { ServerContext } from "../database/context";
 import type { PlayerSession } from "../database/peer";
 import { OnConsoleMessage, OnPlayPositioned, OnSetBux } from "../onVariant";
 import { stripGtColors } from "../tools/string";
+import { notifyRenderWorldDirty } from "../world/render_events";
 
 const GEM_ITEM_ID = 112;
 
@@ -47,6 +48,7 @@ export function handleItemActivateObject(
 
     const collectPkt = makeItemCollectPacket(session.netId, obj.uid);
     for (const p of world.peers) p.peer.sendPacket(0, collectPkt, true);
+    notifyRenderWorldDirty(world.name);
     OnSetBux(session);
     return;
   }
@@ -79,6 +81,7 @@ export function handleItemActivateObject(
       obj.flags
     );
     for (const p of world.peers) p.peer.sendPacket(0, shrinkPkt, true);
+    notifyRenderWorldDirty(world.name);
     OnPlayPositioned(session, "audio/object_collect.wav");
     OnConsoleMessage(session, `Collected \`w${canTake} ${itemName}\`\`.`);
     return;
@@ -101,6 +104,7 @@ export function handleItemActivateObject(
 
   const collectPkt = makeItemCollectPacket(session.netId, obj.uid);
   for (const p of world.peers) p.peer.sendPacket(0, collectPkt, true);
+  notifyRenderWorldDirty(world.name);
   logCctvEvent(world, session, "took", `${taken} ${itemName}`);
   OnConsoleMessage(session, `Collected \`w${taken} ${itemName}\`\`.`);
 }

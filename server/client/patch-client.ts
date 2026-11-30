@@ -317,6 +317,78 @@ export function patchDisplayForegroundPass(wasm: Buffer): Buffer {
 // Both replacements are signature-pinned to the audited upstream revision.
 function patchMannequinExpression(wasm: Buffer): Buffer {
   const patches: Array<{ fid: number; old: Buffer; replacement: Buffer }> = [
+    // Per-tone shading table in func 1513; it keys on the exact palette colors, so it must
+    // follow the 7/7 swatch palette patched below or every tone falls back to the default branch.
+    {
+      fid: 1513,
+      old: Buffer.from("200241fff1f18205470d", "hex"),
+      replacement: Buffer.from("200241fff1f18a05470d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ffadcaa306460d", "hex"),
+      replacement: Buffer.from("200241ffafca9b06460d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ffe9aac407460d", "hex"),
+      replacement: Buffer.from("200241ffebaacc07460d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ff87d79478460d", "hex"),
+      replacement: Buffer.from("200241ff89d79478460d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ffc3b3b579460d", "hex"),
+      replacement: Buffer.from("200241ffc3afbd79460d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ffff8fd67a460d", "hex"),
+      replacement: Buffer.from("200241ffff93d67a460d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ffffbba67b470d", "hex"),
+      replacement: Buffer.from("200241fffdbb9e7b470d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ffff97c77c470d", "hex"),
+      replacement: Buffer.from("200241ffff9bc77c470d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ff83a9d402460d", "hex"),
+      replacement: Buffer.from("200241ffe5f69e7a460d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ffafa99603470d", "hex"),
+      replacement: Buffer.from("200241ff8389b67c470d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ffe3f69e7a470d", "hex"),
+      replacement: Buffer.from("200241ffafafd202470d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ffafafda02460d", "hex"),
+      replacement: Buffer.from("200241ff83a5d402460d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ffffcb8105460d", "hex"),
+      replacement: Buffer.from("200241ffd3c6aa7d460d", "hex"),
+    },
+    {
+      fid: 1513,
+      old: Buffer.from("200241ff8389ae7c460d", "hex"),
+      replacement: Buffer.from("200241ffe1c3877f460d", "hex"),
+    },
     {
       fid: 2458,
       old: Buffer.from(
@@ -364,13 +436,76 @@ function patchMannequinExpression(wasm: Buffer): Buffer {
     },
     {
       fid: 2569,
-      old: Buffer.from(
-        "41ff8389ae7c2001200220032004200b10352007280200200741003602004101470d180b",
-        "hex"
-      ),
+      old: Buffer.from("41fff1f182052000", "hex"),
+      replacement: Buffer.from("41fff1f18a052000", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ffadcaa306200120022003200420", "hex"),
+      replacement: Buffer.from("41ffafca9b06200120022003200420", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ffe9aac407200120022003200420", "hex"),
+      replacement: Buffer.from("41ffebaacc07200120022003200420", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ff87d79478200120022003200420", "hex"),
+      replacement: Buffer.from("41ff89d79478200120022003200420", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ffc3b3b579200120022003200420", "hex"),
+      replacement: Buffer.from("41ffc3afbd79200120022003200420", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ffff8fd67a200120022003200420", "hex"),
+      replacement: Buffer.from("41ffff93d67a200120022003200420", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ffffbba67b200120022003200420", "hex"),
+      replacement: Buffer.from("41fffdbb9e7b200120022003200420", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ffff97c77c200120022003200420", "hex"),
+      replacement: Buffer.from("41ffff9bc77c200120022003200420", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ff83a9d402200120022003200420", "hex"),
+      replacement: Buffer.from("41ffe5f69e7a200120022003200420", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ffafa99603200120022003200420", "hex"),
+      replacement: Buffer.from("41ff8389b67c200120022003200420", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ffe3f69e7a200120022003200420", "hex"),
+      replacement: Buffer.from("41ffafafd202200120022003200420", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ffafafda02200120022003200420", "hex"),
+      replacement: Buffer.from("41ff83a5d402200120022003200420", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ffffcb8105200120022003200420", "hex"),
+      replacement: Buffer.from("41ffd3c6aa7d200120022003200420", "hex"),
+    },
+    {
+      fid: 2569,
+      old: Buffer.from("41ff8389ae7c2001200220032004200b10352007280200200741003602004101470d180b", "hex"),
       replacement: Buffer.from(
-        // Append the 4 Super Supporter skin colors (Royal Blue, Ice Blue, Bright Orange, Translucent Ruby Red) to the native Options "Tap to set skin color:" palette.
-        "41ff8389ae7c2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541fff1b0a37d2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffe5a2f67e2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffffa3042001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b41120054190fdd2b8032001200220032004200b10352007280200200741003602004101470d180b",
+        // Native Options "Tap to set skin color:" palette: replace the 14 stock swatch colors with the
+        // exact 7/7 Growtopian + supporter tones and append the 4 Super Supporter tones (7/7/4 grid).
+        "41ffe1c3877f2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541fffbe89b7d2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffe3aefe7e2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffffd3dc002001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffc7ae89042001200220032004200b10352007280200200741003602004101470d180b",
         "hex"
       ),
     },

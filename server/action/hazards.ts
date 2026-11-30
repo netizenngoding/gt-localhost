@@ -2,6 +2,7 @@ import type {ServerContext} from '../database/context';
 import type {PlayerSession} from '../database/peer';
 import {activeMods} from '../playmods/model';
 import {makeVariantPacket} from '../proton/packet';
+import {isSpikeRaised, isVentHot} from '../gamePacket/steam_state';
 
 // Verified against upstream.wasm NetAvatar hazard handlers & RenderNameAndBar (Func #1802):
 // - Func #1209 (OnLavaCollide, actionType 16): sets state flag 0x40, subtracts 10 (if hand=250 or back=4812) else 20 from avatar[356] (HP 0..100).
@@ -72,6 +73,10 @@ export function hazardKindAt(ctx:ServerContext,s:PlayerSession,oldX?:number,oldY
   if(cx>=0&&y>=0&&cx<w.width&&y<w.height){
    const item=ctx.itemsDb.get(w.tiles[y*w.width+cx]?.fg);
    if(item?.isHazard)return classifyHazardItem(item.actionType);
+   // Steam Spikes (3772) only cut when steam has powered them up, and a Steam Vent
+   // (3284) burns anything standing in its 3 second steam blast.
+   if(isSpikeRaised(w,cx,y))return 'spike';
+   if(isVentHot(w,cx,y))return 'lava';
   }
  }
  if(oldX!==undefined && oldY!==undefined){
@@ -156,10 +161,12 @@ export function processMovementHazard(
  now=Date.now()
 ):boolean {
  if(isFrozen(s) || (s.pullImmuneUntil && now<s.pullImmuneUntil))return false;
- if((flags & TANK_FLAG_SPIKE_HIT)!==0)return applyHazardHit(ctx,s,'spike',now);
- if((flags & TANK_FLAG_ACID_HIT)!==0)return applyHazardHit(ctx,s,'acid',now);
- if((flags & TANK_FLAG_PAIN_HIT)!==0)return applyHazardHit(ctx,s,'pain',now);
- if((flags & TANK_FLAG_LAVA_HIT)!==0)return applyHazardHit(ctx,s,'lava',now);
+ // The client still reports its own spike/pain/lava hits, but the world is authoritative:
+ // a desynced client (or one that walked into a tile the server considers solid) used to
+ // be able to teleport itself back to the white door from a perfectly safe tile just by
+ // setting a hazard bit in the movement packet. That is what made walking through a Steam
+ // Door look like a respawn. The flags are only used to decide *what* the player touched -
+ // never *whether* they are allowed to be hurt.
  const tileKind=hazardKindAt(ctx,s,oldX,oldY);
  if(tileKind)return applyHazardHit(ctx,s,tileKind,now);
  return false;

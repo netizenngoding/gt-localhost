@@ -17,7 +17,10 @@ const BEDROCK_ID = 8;
 const EDIT_RADIUS_TILES = 12;
 const MAX_EDIT_COUNT = 1000;
 const AREA_LOCK_IDS = new Set([202, 204, 206, 4994]);
-const WORLD_LOCK_TIER_IDS = new Set([242, 1796, 5260, 7188, 10410, 11550, 11586, 11902, 12654]);
+const WORLD_LOCK_TIER_IDS = new Set([
+  242, 1796, 2408, 2950, 4428, 4802, 5260, 5814, 5980, 7188, 8470, 9640,
+  10410, 11550, 11586, 11902, 12654, 13200, 13636, 14296, 14536, 14538, 16014,
+]);
 
 function protectedTile(ctx: ServerContext, tile: WorldTile): boolean {
   const id = tile.fg || tile.bg;
@@ -129,6 +132,9 @@ function placeBlock(session: PlayerSession, world: WorldInstance, cand: Candidat
       broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
     } else if (def.isDoor) {
       tile.extra = { kind: "door", label: "", destination: "" };
+      tile.flags |= TILE_FLAG_PUBLIC;
+    } else if (def.isPathMarker) {
+      tile.extra = { kind: "sign", label: "", id: "" };
     } else if (def.isSign) {
       tile.extra = { kind: "sign", label: "Edit me with Wrench!" };
     }

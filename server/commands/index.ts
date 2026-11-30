@@ -6,6 +6,7 @@ import { OnConsoleMessage } from "../onVariant";
 import { handleAdminCommand } from "./admin_commands";
 import { handlePlayerCommand } from "./player_commands";
 import { handleWorldCommand } from "./world_commands";
+import { handleDirtFarmCommand } from "./dirt_farm";
 import { handleBroadcastCommand } from "./broadcast";
 import { handleRankCommand } from "./ranks_cmd";
 import { handleGtps3Admin } from "./gtps3_admin";
@@ -66,6 +67,7 @@ export function dispatchCommand(
   if (handleBroadcastCommand(ctx, session, cmd, argStr)) return;
   if (handleGtps3Admin(ctx, session, cmd, parts, argStr)) return;
   if (handlePlayerCommand(ctx, session, cmd, parts, argStr)) return;
+  if (handleDirtFarmCommand(ctx, session, cmd)) return;
   if (handleWorldCommand(ctx, session, cmd, argStr)) return;
   if (handleAdminCommand(ctx, session, cmd, parts, argStr)) return;
 

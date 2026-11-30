@@ -5,6 +5,7 @@ import { getClothingVector, type PlayerSession } from "../../database/peer";
 import { GTPS3_CRYSTAL_RECIPES, GTPS3_GRINDER_RECIPES } from "../../database/recipes";
 import { canModifyWorldTile, getWorldLockTile, spawnOrMergeWorldDrop, type WorldInstance } from "../../database/world";
 import { PORTRAIT_IDS } from "../../database/portrait";
+import { notifyRenderWorldDirty } from "../../world/render_events";
 import {
   buildTankPacket,
   defaultMannequinExpression,
@@ -55,6 +56,7 @@ function getStorageBoxCapacity(itemId: number): number {
 function broadcastTileUpdate(world: WorldInstance, tx: number, ty: number, tile: WorldTile): void {
   const pkt = makeTileUpdatePacket(tx, ty, tile, Date.now());
   for (const p of world.peers) p.peer.sendPacket(0, pkt, true);
+  notifyRenderWorldDirty(world.name);
 }
 
 function sendFlyEffect(target: PlayerSession, world: WorldInstance, tx: number, ty: number, itemId: number, broadcast = false): void {
@@ -72,6 +74,22 @@ function sendFlyEffect(target: PlayerSession, world: WorldInstance, tx: number, 
   } else {
     target.peer.sendPacket(0, pkt, true);
   }
+}
+
+/** ReuGT type-19 native item-use animation, the same effect glue/water/lighter placement plays. */
+function broadcastTileUseEffect(world: WorldInstance, session: PlayerSession, tx: number, ty: number, itemId: number): void {
+  const pkt = buildTankPacket({
+    type: PACKET_ITEM_EFFECT,
+    count2: 4,
+    netId: 0,
+    targetNetId: session.netId,
+    value: 0,
+    punchX: itemId,
+    punchY: 1,
+    x: tx * 32 + 16,
+    y: ty * 32 + 16,
+  });
+  for (const p of world.peers) p.peer.sendPacket(0, pkt, true);
 }
 
 function hasOwnerAccess(session: PlayerSession, world: WorldInstance, tile: WorldTile): boolean {
@@ -143,6 +161,7 @@ export function useItemOnDisplayBlock(
   ctx.dirty = true;
   broadcastPositionedSfx(world, session.netId, "audio/blorb.wav");
   sendFlyEffect(session, world, tx, ty, itemId, true);
+  broadcastTileUseEffect(world, session, tx, ty, itemId);
   broadcastTileUpdate(world, tx, ty, tile);
   return true;
 }

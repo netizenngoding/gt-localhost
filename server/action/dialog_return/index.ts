@@ -9,12 +9,17 @@ import { handleGrowIdApplyReturn } from "./growid_apply";
 import { handleGrowScanDialogReturn } from "./growscan";
 import { handlePlayerDialogsReturn } from "./player_dialogs";
 import { handleSuckerDialogReturn } from "./sucker";
-import { handleTileEditDialogReturn } from "./tile_edit";
+import {
+  handleAdventureGatewayReturn,
+  handlePasswordDoorReturn,
+  handleTileEditDialogReturn,
+} from "./tile_edit";
 import { handleAcceptAccessDialog } from "./tile_edit";
 import { handleTrashItemReturn } from "./trash_item";
 import { handleVendingDialogReturn } from "./vending";
 import { handleTelephoneLockeDialogReturn } from "./telephone_locke";
 import { handleWorldBlockDialogReturn } from "./world_blocks";
+import { handleSteamOrganDialogReturn } from "../../gamePacket/steam";
 import { handleSidebarDialogReturn } from "../../sidebar/service";
 import { handleAuctionDialogReturn } from "../../auction/service";
 
@@ -123,8 +128,22 @@ export function handleDialogReturn(
     return;
   }
 
+  // Steam Organ (3282) instrument / note picker.
+  if (handleSteamOrganDialogReturn(ctx, session, dlg, kv)) {
+    return;
+  }
+
   if (handleWorldBlockDialogReturn(ctx, session, dlg, kv)) {
     return;
+  }
+
+  if (dlg.toLowerCase() === "password_reply") {
+    handlePasswordDoorReturn(ctx, session, kv);
+    return;
+  }
+
+  if (dlg.toLowerCase() === "adventure_join") {
+    if (handleAdventureGatewayReturn(ctx, session, kv)) return;
   }
 
   if (handleTileEditDialogReturn(ctx, session, dlg, kv)) {

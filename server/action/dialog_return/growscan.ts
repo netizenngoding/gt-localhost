@@ -1,6 +1,9 @@
 /**
- * GrowScan 9000 (6016) Dialog & Stats
- * Directly reverse engineered from LyNnz01/GTPS3/SERVER/World.h (lines 5705, 5806, 20478)
+ * GrowScan 9000 (6016) - World Stats.
+ *
+ * Placing the machine starts a full-world scan; the stats buttons only answer
+ * once it finished, and until then they report the progress. Wrenching the
+ * block always opens the stats menu.
  */
 
 import type { ServerContext } from "../../database/context";
@@ -10,10 +13,75 @@ import { OnDialogRequest } from "../../onVariant";
 import { DialogBuilder } from "../../tools/create_dialog";
 import { stripGtColors } from "../../tools/string";
 
-export function openGrowScanDialog(session: PlayerSession, world: WorldInstance): void {
+export const GROWSCAN_ITEM_ID = 6016;
+
+/** Time the machine spends on each tile of the world (fast: ~12 s per world). */
+const SCAN_MS_PER_TILE = 2;
+const SCAN_MIN_MS = 3_000;
+const SCAN_MAX_MS = 30_000;
+
+export interface GrowScanMachine {
+  x: number;
+  y: number;
+  startedAtMs: number | undefined;
+}
+
+export function growScanDurationMs(world: WorldInstance): number {
+  const tiles = Math.max(1, world.width * world.height);
+  return Math.max(SCAN_MIN_MS, Math.min(SCAN_MAX_MS, tiles * SCAN_MS_PER_TILE));
+}
+
+export function findGrowScanMachine(world: WorldInstance): GrowScanMachine | undefined {
+  for (let i = 0; i < world.tiles.length; i++) {
+    const tile = world.tiles[i];
+    if (tile.fg !== GROWSCAN_ITEM_ID || tile.extra?.kind !== "growscan") continue;
+    return { x: i % world.width, y: Math.floor(i / world.width), startedAtMs: tile.extra.startedAtMs };
+  }
+  return undefined;
+}
+
+/** 0..100; saturates once the machine's scan window has elapsed. */
+export function growScanProgress(world: WorldInstance, machine: GrowScanMachine, now = Date.now()): number {
+  if (!machine.startedAtMs) return 100;
+  const elapsed = now - machine.startedAtMs;
+  if (elapsed <= 0) return 0;
+  const pct = Math.floor((elapsed / growScanDurationMs(world)) * 100);
+  return Math.max(0, Math.min(100, pct));
+}
+
+/** First machine of the world that is still walking the tiles, if any. */
+export function findScanningGrowScan(world: WorldInstance, now = Date.now()): GrowScanMachine | undefined {
+  for (let i = 0; i < world.tiles.length; i++) {
+    const tile = world.tiles[i];
+    if (tile.fg !== GROWSCAN_ITEM_ID || tile.extra?.kind !== "growscan") continue;
+    const machine = { x: i % world.width, y: Math.floor(i / world.width), startedAtMs: tile.extra.startedAtMs };
+    if (growScanProgress(world, machine, now) < 100) return machine;
+  }
+  return undefined;
+}
+
+function sendScanningDialog(session: PlayerSession, progress: number): void {
+  // Same styling as the rest of the dialog, except the percentage: it stays
+  // plain white instead of being painted green.
   const dlg = new DialogBuilder()
     .setDefaultColor("`o")
-    .addLabelWithIcon("big", "`wWorld Stats``", 6016)
+    .addLabelWithIcon("big", "`wWorld Stats``", GROWSCAN_ITEM_ID)
+    .addSpacer("small")
+    .addTextbox("`wThis machine is scanning all the tiles in the world.|left")
+    .addTextbox(`\`wCurrent progress is approximately ${progress}%.|left`)
+    .addTextbox("`wPlease do not modify the tiles right now. Wait for a while and try again.|left")
+    .addSpacer("small")
+    .addButton("statsblock_scan_back", "Back")
+    .addQuickExit()
+    .endDialog("statsblock", "", "");
+
+  OnDialogRequest(session, dlg);
+}
+
+export function openGrowScanDialog(ctx: ServerContext, session: PlayerSession, world: WorldInstance): void {
+  const dlg = new DialogBuilder()
+    .setDefaultColor("`o")
+    .addLabelWithIcon("big", "`wWorld Stats``", GROWSCAN_ITEM_ID)
     .addSpacer("small")
     .addTextbox("`wThis amazing block can show the stats for the whole world!|left")
     .addSpacer("small")
@@ -36,6 +104,18 @@ export function handleGrowScanDialogReturn(
   if (!world) return false;
   const btn = kv.buttonClicked || "";
 
+  if (btn === "statsblock_scan_back") return true;
+
+  // Stats stay locked while the machine is still scanning: only the two stats
+  // buttons run into this, the wrench dialog itself always shows the menu.
+  if (btn === "worldBlocks" || btn === "floatingItems") {
+    const scanning = findScanningGrowScan(world);
+    if (scanning) {
+      sendScanningDialog(session, growScanProgress(world, scanning));
+      return true;
+    }
+  }
+
   if (btn === "worldBlocks") {
     let totalBlocks = 0;
     let totalBg = 0;
@@ -51,7 +131,7 @@ export function handleGrowScanDialogReturn(
 
     const dlgStr = new DialogBuilder()
       .setDefaultColor("`o")
-      .addLabelWithIcon("big", "`wWorld Blocks``", 6016)
+      .addLabelWithIcon("big", "`wWorld Blocks``", GROWSCAN_ITEM_ID)
       .addSpacer("small")
       .addTextbox(`\`wTotal Foreground Blocks: \`2${totalBlocks}\`\`|left`)
       .addTextbox(`\`wTotal Backgrounds: \`2${totalBg}\`\`|left`)
@@ -80,7 +160,7 @@ export function handleGrowScanDialogReturn(
 
     const dlg = new DialogBuilder()
       .setDefaultColor("`o")
-      .addLabelWithIcon("big", "`wFloating Items``", 6016)
+      .addLabelWithIcon("big", "`wFloating Items``", GROWSCAN_ITEM_ID)
       .addSpacer("small")
       .addTextbox(`\`wTotal Floating Item Stacks: \`2${totalFloating}\`\`|left`)
       .addTextbox(`\`wTotal Items Dropped: \`2${totalItemsCount}\`\`|left`)
@@ -110,7 +190,7 @@ export function handleGrowScanDialogReturn(
   }
 
   if (btn === "statsblock_back") {
-    openGrowScanDialog(session, world);
+    openGrowScanDialog(ctx, session, world);
     return true;
   }
 

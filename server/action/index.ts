@@ -23,6 +23,7 @@ import { handleStore } from "./store";
 import { handleTrash } from "./trash";
 import { handleTradeStart, handleWrenchPlayer } from "./wrench";
 import { handleSidebarHudAction } from "../sidebar/service";
+import { notifyRenderWorldDirty } from "../world/render_events";
 
 export function handleActionText(
   ctx: ServerContext,
@@ -127,6 +128,7 @@ export function handleActionText(
       if (/^[A-Z]{2,4}$/.test(cc)) {
         session.account.flag = cc.toLowerCase();
         ctx.savePlayersNow();
+        notifyRenderWorldDirty(session.world?.name ?? null, session.account.userId);
         if (session.world) {
           broadcastTextOverlay(
             session.world,

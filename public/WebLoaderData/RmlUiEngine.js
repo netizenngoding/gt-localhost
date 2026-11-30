@@ -176,7 +176,6 @@
 
       const preloadUrls = [
         SPRITE_ROOT + "_rects/button-bg.png",
-        SPRITE_ROOT + "_rects/border-frame.png",
         SPRITE_ROOT + "_rects/progress-border.png",
         SPRITE_ROOT + "_rects/progress-fill-border.png",
         SPRITE_ROOT + "game/gui_box_upwhite.png",
@@ -185,8 +184,6 @@
         SPRITE_ROOT + "interface/large/gui_event_health_bar_fg.png",
         SPRITE_ROOT + "interface/large/gui_event_progress_bar_bg.png",
         SPRITE_ROOT + "interface/large/gui_event_progress_bar_fg.png",
-        SPRITE_ROOT + "_rects/accordion_arrow.png",
-        SPRITE_ROOT + "_rects/dropdown_arrow.png",
       ];
       const loaded = await Promise.all(preloadUrls.map((u) => loadImageElement(u)));
       for (let i = 0; i < preloadUrls.length; i++) {
@@ -2461,6 +2458,7 @@
   }
 
   setInterval(() => {
+    if (activeTimers.size === 0 && activePortraits.size === 0) return;
     for (const el of activeTimers) {
       tickTimerElement(el, null);
     }

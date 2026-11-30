@@ -1,4 +1,5 @@
 import { SessionGuard } from "../security/session-guard";
+import { tracePacket } from "../debug/packet_trace";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -500,6 +501,7 @@ export class ENetServerPeer {
     // Reliable state (and all incoming actions) stay intact, so punching/pull
     // still work and the resume path refreshes positions.
     if (this.activity.background && !reliable) return;
+    tracePacket("S", this.remotePeerId, payload);
     const ch = channelId & 0x0f;
     if (!reliable && payload.length <= 1200) {
       const rSeq = this.outgoingReliableSeq[ch];

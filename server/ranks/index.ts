@@ -1,6 +1,7 @@
 import type { PlayerAccount, PlayerSession } from "../database/peer";
 import { RANKS, isRank, type Permission, type RankId } from "./definitions";
 import { allRanks, rankDef, setAssignment, assignmentOf } from "./registry";
+import { notifyRenderWorldDirty } from "../world/render_events";
 export { RANKS, type RankId } from "./definitions";
 export type { Permission, RankDefinition } from "./registry";
 export { allRanks, rankDef, ALL_PERMISSIONS, createRank, deleteRank, updateRank, setAssignment, assignmentOf, reloadRanks, saveRanks, rankExists } from "./registry";
@@ -34,6 +35,7 @@ export function applyRank(account: PlayerAccount, rankId: string): void {
   account.rank = rankId;
   account.moderator = rankId !== "player";
   setAssignment(account.userId, rankId);
+  notifyRenderWorldDirty(null, account.userId);
 }
 
 const WORLD_LOCK_ITEM_IDS = [242, 1796, 7188, 11550];

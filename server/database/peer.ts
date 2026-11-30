@@ -135,6 +135,10 @@ export interface PlayerAccount {
   discordLinkMessageId?: string;
   /** One-time Discord first-link reward already granted. */
   discordFirstLinkRewarded?: boolean;
+  /** Last active pose / chat-expression / facing direction for /renderworld owner bar. */
+  lastEmotePose?: number;
+  lastEmoteChatExpr?: number;
+  lastFacingLeft?: boolean;
 }
 
 /** Every live session on the server; names are broadcast through this so a
@@ -169,6 +173,7 @@ export interface PlayerSession {
   lastFriendEdit?: number;
   lastFindItemIds?: number[];
   findSelectedItemIds?: number[];
+  activeEmotePoseUntil?: number;
   account: PlayerAccount;
   netId: number;
   world: WorldInstance | null;
@@ -189,12 +194,16 @@ export interface PlayerSession {
     fly: boolean;
   };
   pendingEditTile: { x: number; y: number } | null;
+  /** Tile of the open Password Door (762) password dialog. */
+  pendingDoorTile?: { x: number; y: number } | null;
   /** Target of an open /grole dialog. */
   pendingRoleTarget?: number;
   pendingTradeOffer: PendingTradeOffer | null;
   lastItemSearchQuery: string;
   fishing?: { baitId: number; tx: number; ty: number; startedAt: number; biteAt: number } | null;
   lastGeigerPingAt?: number;
+  /** Set on world join; the first movement packet replays every open tile (gates, doors, jammers). */
+  pendingOpenTileReplay?: boolean;
   magplantRemote?: { x: number; y: number; itemId: number } | null;
   lastLockeItem?: number;
   lastWrenchX?: number;
@@ -355,6 +364,15 @@ export function normalizeAccount(raw: Partial<PlayerAccount> & { userId: number;
     discordLastIp: typeof raw.discordLastIp === "string" ? raw.discordLastIp.slice(0, 80) : undefined,
     discordLastVerifiedAt: typeof raw.discordLastVerifiedAt === "number" && Number.isFinite(raw.discordLastVerifiedAt) ? raw.discordLastVerifiedAt : undefined,
     discordFirstLinkRewarded: raw.discordFirstLinkRewarded === true ? true : undefined,
+    lastEmotePose:
+      typeof raw.lastEmotePose === "number" && Number.isInteger(raw.lastEmotePose) && raw.lastEmotePose > 0 && raw.lastEmotePose <= 64
+        ? raw.lastEmotePose
+        : undefined,
+    lastEmoteChatExpr:
+      typeof raw.lastEmoteChatExpr === "number" && Number.isInteger(raw.lastEmoteChatExpr) && raw.lastEmoteChatExpr > 0 && raw.lastEmoteChatExpr <= 255
+        ? raw.lastEmoteChatExpr
+        : undefined,
+    lastFacingLeft: raw.lastFacingLeft === true ? true : undefined,
     magplantLinks:
       raw.magplantLinks && typeof raw.magplantLinks === "object"
         ? Object.fromEntries(

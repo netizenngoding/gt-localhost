@@ -10,6 +10,7 @@ import { sanitizeChatText } from "../tools/string";
 import { canSeeInvisChat } from "../ranks/visibility";
 import { dispatchCommand } from "../commands";
 import { activeMods } from "../playmods/model";
+import { recordPlayerChatSmiley } from "../world/avatar_emotes";
 
 export function handleInput(
   ctx: ServerContext,
@@ -24,8 +25,8 @@ export function handleInput(
   const now = Date.now();
   const timestamps = (session.chatTimestamps || []).filter(t => now - t < 5000 && now >= t);
   timestamps.push(now);
-  session.chatTimestamps = timestamps.slice(-5);
-  if (timestamps.length >= 5) {
+  session.chatTimestamps = timestamps.slice(-6);
+  if (timestamps.length > 5) {
     OnConsoleMessage(session, "`6>>`4Spam detected! ``Please wait a bit before typing anything else.  Please note, any form of bot/macro/auto-paste will get all your accounts banned, so don't do it!");
     return;
   }
@@ -53,6 +54,7 @@ export function handleInput(
 
   const clean = sanitizeChatText(trimmed, 120);
   if (!clean) return;
+  recordPlayerChatSmiley(ctx, session, trimmed, true);
   if (session.brb || session.iconState === 1) {
     session.brb = false;
     broadcastIconState(world, session, 0, true);

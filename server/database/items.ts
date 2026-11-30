@@ -32,6 +32,9 @@ export interface ItemDef {
   isLock: boolean;
   isDoor: boolean;
   isSign: boolean;
+  /** Path Marker / Objective Marker / Gruesome Marker / Carnival Landing: sign tiles
+   *  whose wrench text is a Door ID (AstroVerse BaseServer.h:3868 `path_marker`). */
+  isPathMarker: boolean;
   isWeather: boolean;
   isHazard: boolean;
   isBouncy: boolean;
@@ -58,7 +61,7 @@ const SECRET_KEY = "PBG892FXX982ABC*";
 export const DISCORD_ICON_ITEM_ID = 12226;
 const DISCORD_ICON_TEXTURE = "discord_logo.rttex";
 
-// Exact Growtopia client weather IDs corresponding to Weather Machine items (matches GTPS3 World.h + WASM #960)
+// Exact Growtopia client weather IDs corresponding to Weather Machine items (matches WeatherTypes.yaml + WASM #960)
 export const WEATHER_BY_ITEM_ID: Record<number, number> = {
   932: 4,     // Weather Machine - Sunny
   934: 2,     // Weather Machine - Night
@@ -94,10 +97,21 @@ export const WEATHER_BY_ITEM_ID: Record<number, number> = {
   11880: 59,  // Weather Machine - Plaza
   12054: 60,  // Weather Machine - Nebula
   12056: 61,  // Weather Machine - Protostar Landing
-  12408: 64,  // Weather Machine - Dark Mountains
-  12844: 65,  // Weather Machine - Mt. Growmore
-  13004: 66,  // Weather Machine - Crack in Reality
-  13070: 68,  // Weather Machine - Nian's Mountains
+  12408: 62,  // Weather Machine - Dark Mountains
+  12844: 64,  // Weather Machine - Mt. Growmore
+  13004: 65,  // Weather Machine - Crack in Reality
+  13070: 66,  // Weather Machine - Nian's Mountains
+  13640: 69,  // Weather Machine - Realm of Spirits
+  13690: 70,  // Weather Machine - Black Hole
+  14032: 71,  // Weather Machine - Rainin' Gems
+  14094: 72,  // Weather Machine - Holiday Haven
+  14598: 76,  // Neptune's Weather Machine - Atlantis
+  14802: 77,  // Weather Machine - Pinuski's Petal Purrfect Haven
+  15150: 79,  // Draconic Weather Machine - Dragon's Keep
+  15240: 80,  // Weather Machine - Emerald City
+  15764: 81,  // Weather Machine - Ancestral Plane
+  15802: 82,  // Weather Machine - Black Digital Rain
+  15860: 83,  // Weather Machine - South Pole WinterFest
 };
 
 /** One row of the verified ancestral colour table. */
@@ -226,6 +240,9 @@ export class ItemDatabase {
         id === 11550;
       const isDoor = actionType === 2 || actionType === 13 || actionType === 26;
       const isSign = actionType === 10;
+      // AstroVerse BaseServer.h:3868 marks these four sign items as path markers: their
+      // wrench text is stored as a Door ID instead of visible sign text.
+      const isPathMarker = id === 1684 || id === 1912 || id === 4446 || id === 4482;
       const isWeather =
         actionType === 41 ||
         actionType === 81 ||
@@ -266,6 +283,7 @@ export class ItemDatabase {
         isLock,
         isDoor,
         isSign,
+        isPathMarker,
         isWeather,
         isHazard,
         isBouncy,

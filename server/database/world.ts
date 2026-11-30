@@ -15,6 +15,7 @@ import {
 } from "../proton/packet";
 import type { ItemDatabase } from "./items";
 import type { PlayerSession } from "./peer";
+import { notifyRenderWorldDirty } from "../world/render_events";
 
 export interface XenoniteState {
   enabled: boolean;
@@ -137,8 +138,9 @@ export function generateFreshWorld(name: string, width = 100, height = 60): Worl
 
   // Keep the main door inside tiny custom world sizes instead of writing
   // negative or out-of-range tile indexes.
+  // Match official Growtopia 100x60 depth: surface at row 24 (30 ground rows 24..53 above 6 bedrock rows).
   const doorX = Math.max(0, Math.min(width - 1, Math.floor(width / 2) - 2));
-  const doorY = Math.max(0, Math.min(height - 1, height - 24));
+  const doorY = Math.max(0, Math.min(height - 1, height - 37));
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -150,7 +152,7 @@ export function generateFreshWorld(name: string, width = 100, height = 60): Worl
       } else if (y >= height - 10) {
         fg = Math.random() < 0.2 ? 4 : 2; // Lava + Dirt
         bg = 14;
-      } else if (y >= height - 23) {
+      } else if (y >= height - 36) {
         fg = Math.random() < 0.06 ? 10 : 2; // Rock + Dirt
         bg = 14;
       }
@@ -188,9 +190,9 @@ export function generateFreshWorld(name: string, width = 100, height = 60): Worl
     };
   } else if (big && name === "FARM") {
     const now = Date.now();
-    for (const rowY of [36, 32, 28]) {
+    for (const rowY of [doorY, doorY - 4, doorY - 8]) {
       for (let x = 15; x < 85; x++) {
-        if (rowY < 36) tiles[(rowY + 1) * width + x].fg = 100;
+        if (rowY < doorY) tiles[(rowY + 1) * width + x].fg = 100;
         if (x !== doorX && x !== doorX + 2 && x % 2 === 0) {
           tiles[rowY * width + x].fg = x % 4 === 0 ? 17 : 101;
           tiles[rowY * width + x].extra = {
@@ -203,7 +205,7 @@ export function generateFreshWorld(name: string, width = 100, height = 60): Worl
     }
   } else if (big && name === "PARKOUR") {
     let px = 44;
-    let py = 34;
+    let py = doorY - 2;
     for (let step = 0; step < 22; step++) {
       tiles[py * width + px].fg = 100;
       tiles[py * width + px + 1].fg = 100;
@@ -463,7 +465,10 @@ export function canModifyTile(
 
 export const canModifyWorldTile = canModifyTile;
 
-const WORLD_LOCK_IDS = new Set([242, 1796, 5260, 7188, 10410, 11550, 11586, 11902, 12654]);
+const WORLD_LOCK_IDS = new Set([
+  242, 1796, 2408, 2950, 4428, 4802, 5260, 5814, 5980, 7188, 8470, 9640,
+  10410, 11550, 11586, 11902, 12654, 13200, 13636, 14296, 14536, 14538, 16014,
+]);
 
 export function getWorldLockTile(world: WorldInstance): WorldTile | undefined {
   return world.tiles.find((t) => WORLD_LOCK_IDS.has(t.fg) && t.extra?.kind === "lock");
@@ -633,7 +638,10 @@ export function spawnOrMergeWorldDrop(
                 );
               }
             }
-            if (totalCount <= 0) return;
+            if (totalCount <= 0) {
+              notifyRenderWorldDirty(world.name);
+              return;
+            }
           }
         }
       }
@@ -657,6 +665,7 @@ export function spawnOrMergeWorldDrop(
         for (const p of world.peers) p.peer.sendPacket(0, pkt, true);
       }
     }
+    if (spawnedGems > 0) notifyRenderWorldDirty(world.name);
     return undefined;
   }
 
@@ -711,5 +720,6 @@ export function spawnOrMergeWorldDrop(
     const dropPkt = makeItemDropPacket(itemId, chunk, sx, sy, DROPPED_ITEM_FOREGROUND_FLAG, throwerNetId);
     for (const p of world.peers) p.peer.sendPacket(0, dropPkt, true);
   }
+  if (lastAffected) notifyRenderWorldDirty(world.name);
   return lastAffected;
 }

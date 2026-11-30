@@ -11,6 +11,7 @@ import { makeTileUpdatePacket, makeVariantPacket, type WorldTile } from "../../p
 import { OnConsoleMessage, OnDialogRequest, OnPlayPositioned, OnTalkBubble } from "../../onVariant";
 import { DialogBuilder } from "../../tools/create_dialog";
 import { stripGtColors } from "../../tools/string";
+import { notifyRenderWorldDirty } from "../../world/render_events";
 
 export function openSuckerDialog(
   ctx: ServerContext,
@@ -125,6 +126,7 @@ export function handleSuckerDialogReturn(
     ctx.dirty = true;
     const upd = makeTileUpdatePacket(tx, ty, tile, Date.now());
     for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+    notifyRenderWorldDirty(world.name);
     setSessionMagplantLink(session, world.name, tx, ty, extra.itemId);
     OnTalkBubble(session, session.netId, "You received a Magplant 5000 Remote.", 0, true);
     OnConsoleMessage(session, "You received a Magplant 5000 Remote.");
@@ -155,6 +157,7 @@ export function handleSuckerDialogReturn(
     ctx.dirty = true;
     const upd = makeTileUpdatePacket(tx, ty, tile, Date.now());
     for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+    notifyRenderWorldDirty(world.name);
     openSuckerDialog(ctx, session, world, tile, tx, ty);
     return true;
   }
@@ -174,6 +177,7 @@ export function handleSuckerDialogReturn(
         ctx.dirty = true;
         const upd = makeTileUpdatePacket(tx, ty, tile, Date.now());
         for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+        notifyRenderWorldDirty(world.name);
         openSuckerDialog(ctx, session, world, tile, tx, ty);
       }
     }
@@ -189,6 +193,7 @@ export function handleSuckerDialogReturn(
       ctx.dirty = true;
       const upd = makeTileUpdatePacket(tx, ty, tile, Date.now());
       for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+      notifyRenderWorldDirty(world.name);
       openSuckerDialog(ctx, session, world, tile, tx, ty);
     } else {
       OnTalkBubble(session, session.netId, "You don't have room in your backpack!", 0, true);
@@ -209,6 +214,7 @@ export function handleSuckerDialogReturn(
     ctx.dirty = true;
     const upd = makeTileUpdatePacket(tx, ty, tile, Date.now());
     for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+    notifyRenderWorldDirty(world.name);
     openSuckerDialog(ctx, session, world, tile, tx, ty);
     return true;
   }
@@ -219,6 +225,7 @@ export function handleSuckerDialogReturn(
     ctx.dirty = true;
     const upd = makeTileUpdatePacket(tx, ty, tile, Date.now());
     for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+    notifyRenderWorldDirty(world.name);
     return true;
   }
 

@@ -23,6 +23,7 @@ import { openItemFinderDialog } from "../action/dialog_return/find_item";
 import { openCheatsMenu, openBackpackMenu } from "../action/dialog_return/player_dialogs";
 import { progression } from "../progression/service";
 import { togglePermanentMod } from "../playmods/service";
+import { notifyRenderWorldDirty } from "../world/render_events";
 import { isHiddenStaff } from "../ranks/staff_hidden";
 import { showGrowIdApplyModal } from "../action/growid";
 import { sendLoginEventMessages } from "../action/enter_game";
@@ -141,6 +142,7 @@ export function handlePlayerCommand(
     }
     session.account.flag = cc.toLowerCase();
     ctx.savePlayersNow();
+    notifyRenderWorldDirty(session.world?.name ?? null, session.account.userId);
     if (session.world) {
       broadcastTextOverlay(
         session.world,

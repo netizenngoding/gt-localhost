@@ -306,21 +306,47 @@
     return scratchPtr;
   }
 
-  // TextDecoder rejects SharedArrayBuffer views; slice copies bytes into a normal buffer.
+  var strScratch = new Uint8Array(512);
+
+  function decodeHeapUtf8(u8, start, len) {
+    if (len <= 0) return "";
+    if (len <= 64) {
+      var ascii = true;
+      for (var i = 0; i < len; i++) {
+        if (u8[start + i] >= 0x80) {
+          ascii = false;
+          break;
+        }
+      }
+      if (ascii) {
+        var s = "";
+        for (var j = 0; j < len; j++) s += String.fromCharCode(u8[start + j]);
+        return s;
+      }
+    }
+    if (len > strScratch.length) {
+      strScratch = new Uint8Array(Math.max(len, strScratch.length * 2));
+    }
+    strScratch.set(u8.subarray(start, start + len));
+    return utf8Dec.decode(strScratch.subarray(0, len));
+  }
+
+  // TextDecoder rejects SharedArrayBuffer views; decodeHeapUtf8 avoids shared views without per-call heap slicing.
   function readStdString(sPtr) {
     if (!sPtr || !isWasmReady()) return "";
     var u8 = global.Module.HEAPU8;
     var u32 = global.Module.HEAPU32;
+    if (sPtr + 12 > u8.length) return "";
     var tag = u8[sPtr + 11];
     if ((tag & 0x80) === 0) {
       var len = tag & 0x7f;
       if (len > 11) return "";
-      return utf8Dec.decode(u8.slice(sPtr, sPtr + len));
+      return decodeHeapUtf8(u8, sPtr, len);
     }
     var dataPtr = u32[sPtr >> 2];
     var longLen = u32[(sPtr + 4) >> 2];
     if (!dataPtr || longLen > 262144 || dataPtr + longLen > u8.length) return "";
-    return utf8Dec.decode(u8.slice(dataPtr, dataPtr + longLen));
+    return decodeHeapUtf8(u8, dataPtr, longLen);
   }
 
   function writeStdString(sPtr, str) {
@@ -455,6 +481,73 @@
     return out;
   }
 
+  function findEntitiesInSetFast(rootPtr, nameSet, maxDepth, stopOnFirst) {
+    var found = stopOnFirst ? 0 : Object.create(null);
+    if (!rootPtr || !isWasmReady() || !nameSet || !nameSet.size) return found;
+    var u32 = global.Module.HEAPU32;
+    var u8 = global.Module.HEAPU8;
+    var depthLimit = maxDepth > 0 ? maxDepth : 8;
+    var remaining = nameSet.size;
+    var queuePtr = [rootPtr];
+    var queueDepth = [0];
+    var head = 0;
+    var visited = 0;
+
+    while (head < queuePtr.length && visited < 512) {
+      var entPtr = queuePtr[head];
+      var depth = queueDepth[head];
+      head++;
+      visited++;
+      if (!entPtr || u8[entPtr + 128] !== 0) continue;
+
+      if (depth > 0) {
+        var nm = readStdString(entPtr + 40);
+        if (nm && nameSet.has(nm)) {
+          if (stopOnFirst) return entPtr;
+          if (!found[nm]) {
+            found[nm] = entPtr;
+            if (--remaining <= 0) return found;
+          }
+        }
+      }
+
+      if (depth >= depthLimit) continue;
+      var sentinel = entPtr + 52;
+      var node = u32[(entPtr + 56) >> 2];
+      var guard = 0;
+      while (node && node !== sentinel && guard++ < 256) {
+        var childPtr = u32[(node + 8) >> 2];
+        if (childPtr && u8[childPtr + 128] === 0) {
+          queuePtr.push(childPtr);
+          queueDepth.push(depth + 1);
+        }
+        node = u32[(node + 4) >> 2];
+      }
+    }
+    return found;
+  }
+
+  function findAnyEntityInSetFast(rootPtr, nameSet, maxDepth) {
+    return findEntitiesInSetFast(rootPtr, nameSet, maxDepth, true);
+  }
+
+  function findChildPtrDirect(parentPtr, name) {
+    if (!parentPtr || !name || !isWasmReady()) return 0;
+    var u32 = global.Module.HEAPU32;
+    var u8 = global.Module.HEAPU8;
+    var sentinel = parentPtr + 52;
+    var node = u32[(parentPtr + 56) >> 2];
+    var guard = 0;
+    while (node && node !== sentinel && guard++ < 256) {
+      var childPtr = u32[(node + 8) >> 2];
+      if (childPtr && u8[childPtr + 128] === 0 && readStdString(childPtr + 40) === name) {
+        return childPtr;
+      }
+      node = u32[(node + 4) >> 2];
+    }
+    return 0;
+  }
+
   // --------------------------------------------------------------------------
   // 3. Persistent Entity Rules & Menu Watcher (Auto-applies edits across menus!)
   // --------------------------------------------------------------------------
@@ -492,39 +585,45 @@
 
   function tickSceneObserver() {
     if (isWasmReady()) {
-      var root = getRootEntityPtr();
-      if (root) {
-        // 1. Re-apply persistent GameEntity property rules whenever a matching Entity spawns
-        var ruleNames = Object.keys(entityRules);
-        for (var i = 0; i < ruleNames.length; i++) {
-          var rName = ruleNames[i];
-          var ptr = findEntityPtrByName(root, rName);
-          if (ptr && appliedPtrCache[rName] !== ptr) {
-            appliedPtrCache[rName] = ptr;
-            applyRuleToEntity(new GameEntity(ptr), entityRules[rName]);
-          } else if (!ptr) {
-            appliedPtrCache[rName] = 0;
-          }
-        }
+      var ruleNames = Object.keys(entityRules);
+      var watchedMenus = Object.keys(menuHooks);
+      if (ruleNames.length > 0 || watchedMenus.length > 0) {
+        var root = getRootEntityPtr();
+        if (root) {
+          var wanted = new Set();
+          for (var i = 0; i < ruleNames.length; i++) wanted.add(ruleNames[i]);
+          for (var j = 0; j < watchedMenus.length; j++) wanted.add(watchedMenus[j]);
+          // Single zero-allocation JS tree walk instead of 9+ WASM malloc/free calls per rAF.
+          var matches = findEntitiesInSetFast(root, wanted, 6, false);
 
-        // 2. Fire GameSDK.onMenu(menuName, cb) listeners whenever a menu Entity enters the tree
-        var watchedMenus = Object.keys(menuHooks);
-        for (var j = 0; j < watchedMenus.length; j++) {
-          var mName = watchedMenus[j];
-          var mPtr = findEntityPtrByName(root, mName);
-          if (mPtr && activeMenuPtrs[mName] !== mPtr) {
-            activeMenuPtrs[mName] = mPtr;
-            var cbs = menuHooks[mName];
-            var menuEnt = new GameEntity(mPtr);
-            for (var k = 0; k < cbs.length; k++) {
-              try {
-                cbs[k](menuEnt);
-              } catch (err) {
-                console.warn("[GameSDK] onMenu('" + mName + "') callback error:", err);
-              }
+          for (var i = 0; i < ruleNames.length; i++) {
+            var rName = ruleNames[i];
+            var ptr = matches[rName] || 0;
+            if (ptr && appliedPtrCache[rName] !== ptr) {
+              appliedPtrCache[rName] = ptr;
+              applyRuleToEntity(new GameEntity(ptr), entityRules[rName]);
+            } else if (!ptr) {
+              appliedPtrCache[rName] = 0;
             }
-          } else if (!mPtr) {
-            activeMenuPtrs[mName] = 0;
+          }
+
+          for (var j = 0; j < watchedMenus.length; j++) {
+            var mName = watchedMenus[j];
+            var mPtr = matches[mName] || 0;
+            if (mPtr && activeMenuPtrs[mName] !== mPtr) {
+              activeMenuPtrs[mName] = mPtr;
+              var cbs = menuHooks[mName];
+              var menuEnt = new GameEntity(mPtr);
+              for (var k = 0; k < cbs.length; k++) {
+                try {
+                  cbs[k](menuEnt);
+                } catch (err) {
+                  console.warn("[GameSDK] onMenu('" + mName + "') callback error:", err);
+                }
+              }
+            } else if (!mPtr) {
+              activeMenuPtrs[mName] = 0;
+            }
           }
         }
       }
@@ -1306,6 +1405,9 @@
       freeStdString: freeStdString,
       getRootEntityPtr: getRootEntityPtr,
       findEntityPtrByName: findEntityPtrByName,
+      findEntitiesInSetFast: findEntitiesInSetFast,
+      findAnyEntityInSetFast: findAnyEntityInSetFast,
+      findChildPtrDirect: findChildPtrDirect,
       getVarPtr: getVarPtr,
       notifyVariantChanged: notifyVariantChanged,
       connectEntitySelectSignal: connectEntitySelectSignal

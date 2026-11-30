@@ -8,6 +8,7 @@ import { GTPS3_CONSUME_RECIPES } from './gtps3-recipes';
 import { OnConsoleMessage, OnPlayPositioned, applySkinColorUpdate } from '../onVariant';
 import { buildTankPacket, makeVariantPacket, makeParticleEffectPacket, makeTileUpdatePacket, makeTextPacket, NET_MESSAGE_GAME_MESSAGE } from '../proton/packet';
 import { recordProgress } from '../progression/service';
+import { recordPlayerEmoteAction } from '../world/avatar_emotes';
 
 
 function bubble(s:PlayerSession, text:string, viewers:Iterable<PlayerSession>=[s]):void {
@@ -214,6 +215,9 @@ function rollPlaymodDrop(ctx:ServerContext,s:PlayerSession,itemId:number,tx:numb
  const sound=consumableAudio(id);
  const text=coin ? (Math.random()<0.5 ? 'HEADS!' : 'TAILS!') : food?.text || mod?.text;
  if(text&&target)bubble(target,text,world.peers);
+ if(popcorn && target){
+  recordPlayerEmoteAction(ctx,target,'/popcorn',true);
+ }
  for(const viewer of world.peers){
   viewer.peer.sendPacket(0,itemEffect,true);
   if(popcorn && target)viewer.peer.sendPacket(0,makeVariantPacket(['OnAction','/popcorn'],target.netId),true);

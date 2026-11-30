@@ -155,9 +155,31 @@ export function parseKvText(text: string): Record<string, string> {
 
 // Growtopia MAKE_RGBA(r, g, b, a) = (b << 24) | (g << 16) | (r << 8) | a  (0xBBGGRRAA)
 // Verified against ReGrowtopia-1.50.wasm Func #2569 @ 9508..9828 & Func #1513.
-export const DEFAULT_SKIN_COLOR = 0x8295c3ff >>> 0; // 2190853119 (natural Growtopia skin tone)
+export const DEFAULT_SKIN_COLOR = 0x8295c4ff >>> 0; // 2190853119 (natural Growtopia skin tone, palette swatch 4)
 
+// Exact Options "skin color" palette shipped by the patched client (func 2569 swatch list,
+// 7 Growtopian tones + 7 supporter tones + 4 Super Supporter tones). Keep this list in sync
+// with the palette patch in server/client/patch-client.ts or taps get rejected.
 export const ALLOWLISTED_SKIN_COLORS: readonly number[] = [
+  0x515c78ff >>> 0,
+  0x637297ff >>> 0,
+  0x798ab5ff >>> 0,
+  0x8295c4ff >>> 0,
+  0x97abe1ff >>> 0,
+  0xaac4ffff >>> 0,
+  0xb3cefeff >>> 0,
+  0xc8e6ffff >>> 0,
+  0xa3ddb2ff >>> 0,
+  0xc6c241ff >>> 0,
+  0x2a4bd7ff >>> 0,
+  0x2a8941ff >>> 0,
+  0xd551a9ff >>> 0,
+  0xf0f0f0ff >>> 0,
+  0xd37a3dff >>> 0,
+  0xefcbb1ff >>> 0,
+  0x0b94ffff >>> 0,
+  0x412ba3ff >>> 0,
+  // Legacy palette values still saved on older accounts; accepted so re-picking keeps working.
   0x505c74ff >>> 0,
   0x647292ff >>> 0,
   0x788aa8ff >>> 0,
@@ -172,7 +194,6 @@ export const ALLOWLISTED_SKIN_COLORS: readonly number[] = [
   0x2b4bdfff >>> 0,
   0x50330fff >>> 0,
   0xc5c2ffff >>> 0,
-  // Super Supporter skin colors (Royal Blue, Ice Blue, Bright Orange, Translucent Ruby Red)
   0xd46c38ff >>> 0,
   0xeec8b2ff >>> 0,
   0x0088ffff >>> 0,
@@ -541,8 +562,20 @@ export interface DonationEntry {
 }
 
 export type TileExtra =
-  | { kind: "door"; label: string; destination: string; id?: string; locked?: boolean }
-  | { kind: "sign"; label: string }
+  | {
+      kind: "door";
+      label: string;
+      destination: string;
+      id?: string;
+      locked?: boolean;
+      /** Entry Booth (10358) entry price in World Locks. */
+      price?: number;
+      /** Gateway To Adventure (1682): 5 story lines, 5 buttons and their door targets. */
+      stories?: string[];
+      buttons?: string[];
+      buttonDests?: string[];
+    }
+  | { kind: "sign"; label: string; /** Path/Objective marker Door ID (uppercased, invisible). */ id?: string }
   | { kind: "lock"; ownerUserId: number; ownerName?: string; adminIds: number[]; settings: number; emptyAir?: boolean; buildOnly?: boolean; limitAdmins?: boolean }
   | { kind: "vending"; itemId: number; price: number; count: number; wl: number }
   | { kind: "sucker"; itemId: number; count: number; enabled: boolean; magnetron?: boolean }
@@ -550,7 +583,7 @@ export type TileExtra =
   | { kind: "weatherBg"; itemId: number; r?: number; g?: number; b?: number }
   | { kind: "weatherStuff"; itemId: number; gravity?: number; spin?: boolean; invert?: boolean }
   | { kind: "weatherInf"; cycleSec?: number; weatherIds?: number[] }
-  | { kind: "growscan"; mode?: number }
+  | { kind: "growscan"; mode?: number; startedAtMs?: number }
   | { kind: "xenonite"; powers?: [number, number, number, number] }
   | { kind: "display"; itemId: number }
   | { kind: "displayShelf"; s1: number; s2: number; s3: number; s4: number }
@@ -563,6 +596,9 @@ export type TileExtra =
   | { kind: "autoAction"; fuel: number; targetItemId: number; enabled: boolean }
   | { kind: "camera" }
   | { kind: "paintingEasel"; itemId: number; label: string }
+  // Steam Organ (3282): the wrench stores the instrument and the note on the tile so it
+  // survives a restart. Nothing reaches the wire - the web client has no organ extra.
+  | { kind: "steamOrgan"; instrument: string; note: number }
   | { kind: "portrait"; label: string; expression?: number; skinColor?: number; hairColor?: number; hair: number; shirt: number; pants: number; feet: number; face: number; hand: number; back: number; mask: number; neck: number };
 
 export interface SeedExtra {
@@ -635,25 +671,39 @@ export function serializeSingleTile(tile: WorldTile, nowMs: number): Buffer {
     (tile.extra?.kind === "weatherStuff" && tile.fg !== 3832);
   if (tile.extra && !badWeatherExtra) {
     if (tile.extra.kind === "door") {
-      const lb = Buffer.from(tile.extra.label, "utf8");
+      // AstroVerse WorldInfo.h:14020: the client shows the label text on the door, falling
+      // back to the destination world ("WORLD..." when the destination carries an ID).
+      const destination = String(tile.extra.destination || "").toUpperCase();
+      const fallback = destination
+        ? destination.includes(":")
+          ? `${destination.split(":")[0]}...`
+          : destination
+        : "";
+      const lb = Buffer.from(String(tile.extra.label || fallback), "utf8");
       extraBuf = Buffer.allocUnsafe(1 + 2 + lb.length + 1);
       extraBuf[0] = 1;
       extraBuf.writeUInt16LE(lb.length, 1);
       lb.copy(extraBuf, 3);
-      extraBuf[3 + lb.length] = tile.extra.locked ? 0x08 : 0x00;
+      // 0x08 is the client's "locked to visitors" bit: white doors and public doors are open.
+      extraBuf[3 + lb.length] =
+        tile.fg === 6 || (tile.flags & TILE_FLAG_PUBLIC) !== 0 ? 0x00 : 0x08;
     } else if (tile.extra.kind === "sign") {
+      // AstroVerse WorldInfo.h:14032-14040 writes type 2 + u16 length + text + a zeroed 4-byte
+      // trailer (it advances 7 + len and stores int16 0 at the end). The trailer is the client's
+      // sign id; -1 made the 1.50 client trap "memory access out of bounds" every frame while it
+      // drew the sign label, which froze the whole world.
       const lb = Buffer.from(tile.extra.label, "utf8");
-      extraBuf = Buffer.allocUnsafe(1 + 2 + lb.length + 4);
+      extraBuf = Buffer.alloc(1 + 2 + lb.length + 4);
       extraBuf[0] = 2;
       extraBuf.writeUInt16LE(lb.length, 1);
       lb.copy(extraBuf, 3);
-      extraBuf.writeInt32LE(-1, 3 + lb.length);
+      extraBuf.writeUInt32LE(0, 3 + lb.length);
     } else if (tile.extra.kind === "lock") {
       flags &= ~TILE_FLAG_LOCKED;
       const admins = tile.extra.adminIds;
       extraBuf = Buffer.allocUnsafe(1 + 1 + 4 + 4 + admins.length * 4);
       extraBuf[0] = 3;
-      extraBuf[1] = tile.extra.settings & 0xff;
+      extraBuf[1] = (tile.extra.settings | (tile.extra.buildOnly ? 0x40 : 0)) & 0xff;
       extraBuf.writeUInt32LE(tile.extra.ownerUserId >>> 0, 2);
       extraBuf.writeUInt32LE(admins.length, 6);
       for (let i = 0; i < admins.length; i++) {
@@ -808,7 +858,15 @@ export function serializeSingleTile(tile: WorldTile, nowMs: number): Buffer {
 
   // Fallbacks for tiles that require extra data in upstream.wasm (#689 / VA 317184 / #2458) even if extra was uninitialized
   if (!extraBuf && tile.fg !== 0) {
-    if (tile.fg === 2978 || tile.fg === 9268) {
+    if (tile.fg === 3724) {
+      // 3724 Spirit Storage Unit has actionType 82 -> the 1.50 client parses it as
+      // BlockTypes::Spirit_Storage and ALWAYS reads a 5 byte extra: type 41 + u16 charge +
+      // 2 pad bytes (AstroVerse WorldInfo.h:16407-16412). Sending no extra shifted every
+      // following tile by 5 bytes, so the whole map decoded as garbage and the client
+      // eventually trapped "memory access out of bounds" (place SSU -> leave -> re-enter).
+      extraBuf = Buffer.alloc(5);
+      extraBuf[0] = 41;
+    } else if (tile.fg === 2978 || tile.fg === 9268) {
       flags &= ~(TILE_FLAG_EXTRA_VISUAL | TILE_FLAG_HAS_WLS);
       extraBuf = Buffer.alloc(9);
       extraBuf[0] = 24;
@@ -868,9 +926,10 @@ export function serializeSingleTile(tile: WorldTile, nowMs: number): Buffer {
     } else if (tile.fg === 6 || tile.fg === 12) {
       extraBuf = Buffer.from([1, 0, 0, 0]);
     } else if (tile.fg === 20) {
+      // Same layout as a labelled sign (AstroVerse WorldInfo.h:14032): the trailer is the client's
+      // sign id and must be 0, never -1, or the client traps while drawing the empty label.
       extraBuf = Buffer.alloc(7);
       extraBuf[0] = 2;
-      extraBuf.writeInt32LE(-1, 3);
     } else if (PORTRAIT_IDS.has(tile.fg)) {
       // Portrait (actionType=88): extraType=48, 25 bytes total
       extraBuf = Buffer.alloc(25);
@@ -893,7 +952,17 @@ export function serializeSingleTile(tile: WorldTile, nowMs: number): Buffer {
   out.writeUInt16LE(tile.fg & 0xffff, 0);
   out.writeUInt16LE(tile.bg & 0xffff, 2);
   out.writeUInt16LE(tile.parentIndex & 0xffff, 4);
-  out.writeUInt16LE(flags & 0xffff, 6);
+  // Steam Door (3286): AstroVerse keeps its open state on 0x00400000 (server_pool.h:1220), a
+  // bit that cannot survive the u16 write below. The client reads this u16 as the HIGH half of
+  // its 32-bit tile flags (form_visual writes fg u16, bg u16 then flags u32 at offset 4), so
+  // bit 6 of what we send is the client's 0x00400000. Map the stored bit down, otherwise the
+  // door is always delivered closed: solid, and the client respawns anyone inside it.
+  let wireFlags = flags & 0xffff;
+  if (tile.fg === 3286) {
+    wireFlags = (wireFlags & ~TILE_FLAG_OPEN) |
+      ((flags & 0x00400000) !== 0 ? TILE_FLAG_OPEN : 0);
+  }
+  out.writeUInt16LE(wireFlags, 6);
   if (isChildLocked) {
     out.writeUInt16LE(tile.parentIndex & 0xffff, 8);
   }

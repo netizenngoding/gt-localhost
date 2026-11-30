@@ -2050,7 +2050,7 @@ window.addEventListener("unhandledrejection", function (event) {
     var status = await response.json();
     if (!response.ok || !status.ready) { showClientStartupError((status.issues || ["Pemeriksaan client gagal."]).join("\n")); return; }
     var script = document.createElement("script");
-    script.src = appName + "-" + gameVersion + ".js?v=2705";
+    script.src = appName + "-" + gameVersion + ".js?v=2706";
     script.onerror = function () { showClientStartupError("Loader client gagal dimuat. Pastikan file patch lengkap dan refresh."); };
     document.body.appendChild(script);
   } catch (err) {

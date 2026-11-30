@@ -7,10 +7,10 @@ import path from 'node:path';
 loadRanks(fs.mkdtempSync(path.join(os.tmpdir(), 'glue-ranks-')));
 import { handleTileChangeRequest } from '../server/gamePacket/tile_change_req';
 import { generateFreshWorld, serializeWorldForDisk, hydrateWorldFromDisk } from '../server/database/world';
-import { TILE_FLAG_GLUE, TILE_FLAG_OPEN, serializeSingleTile, PACKET_SEND_TILE_UPDATE_DATA } from '../server/proton/packet';
+import { TILE_FLAG_GLUE, TILE_FLAG_OPEN, serializeSingleTile, PACKET_SEND_TILE_UPDATE_DATA, PACKET_ITEM_EFFECT } from '../server/proton/packet';
 
 const world = generateFreshWorld('GLUETEST');
-const x = 50, y = 30, tile = world.tiles[y * world.width + x];
+const x = 50, y = 20, tile = world.tiles[y * world.width + x];
 const sent: Buffer[][] = [[], []];
 const s: any = { x: x * 32, y: y * 32, netId: 1, facingLeft: false, world,
   account: { userId: 1, name: 'Tester', rank: 'player', backpackSize: 20, gems: 0, inventory: [{itemId: 1866, count: 3}, {itemId: 2, count: 3}, {itemId: 14, count: 3}] },
@@ -70,7 +70,15 @@ assert.ok(tile.flags & TILE_FLAG_GLUE, 'background breaking preserves glue');
 tile.flags &= ~TILE_FLAG_GLUE;
 tile.fg = 2946;
 tile.extra = { kind: 'display', itemId: 0 };
+world.ownerUserId = 1;
 use(1866);
-assert.ok(tile.flags & TILE_FLAG_GLUE, 'glue takes priority over display-item interaction');
-assert.equal((tile.extra as any).itemId, 0);
+assert.equal(tile.flags & TILE_FLAG_GLUE, 0, 'glue is stored on a display block, it does not glue it');
+assert.equal((tile.extra as any).itemId, 1866, 'glue goes inside the display block');
+assert.equal(s.account.inventory[0].count, 0, 'storing the glue consumes one');
+const useEffect = sent[0].filter((p) => p[4] === PACKET_ITEM_EFFECT);
+assert.ok(useEffect.length > 0, 'display block plays the native type-19 item-use effect');
+assert.ok(
+  useEffect.some((p) => p.includes(Buffer.from([0x4a, 0x07]))),
+  'item-use effect carries the stored item id (1866)'
+);
 console.log('PASS: glue toggle, inventory, permissions, full-tile broadcast, persistence, foreground/background placement and break, display');

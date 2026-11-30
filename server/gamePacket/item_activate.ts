@@ -7,6 +7,7 @@ import {
   WEARABLE_MODS_BY_ITEM,
 } from "../playmods/wearable-mod-catalog";
 import { broadcastSetClothing, OnConsoleMessage, OnTalkBubble, OnPlayPositioned, OnSetClothing } from "../onVariant";
+import { notifyRenderWorldDirty } from "../world/render_events";
 
 /**
  * Verified against ReGrowtopia-1.50.wasm:
@@ -84,6 +85,7 @@ export function toggleWearableItem(
     OnPlayPositioned(session, "audio/dialog_confirm.wav");
   }
   ctx.savePlayersNow();
+  notifyRenderWorldDirty(session.world?.name ?? null, session.account.userId);
 
   if (session.world) {
     broadcastSetClothing(session.world, session, ctx.itemsDb, true);

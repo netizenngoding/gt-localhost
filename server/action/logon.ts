@@ -118,7 +118,7 @@ function createSessionForAccount(
   // Disconnect any stale duplicate session using the exact same account
   for (const existingSession of Array.from(ctx.sessions)) {
     if (existingSession.account.userId === account.userId && existingSession.peer !== peer) {
-      ctx.leaveCurrentWorld(existingSession, false);
+      ctx.leaveCurrentWorld(existingSession);
       ctx.sessions.delete(existingSession);
       liveSessions.delete(existingSession);
       existingSession.peer.userData = null;
@@ -133,10 +133,11 @@ function createSessionForAccount(
     world: null,
     x: 48 * 32,
     y: 36 * 32,
-    facingLeft: false,
+    facingLeft: !!account.lastFacingLeft,
     ...protocolFlags(account),
     cheats: { noclip: false, speed: false, fly: false },
     pendingEditTile: null,
+    pendingDoorTile: null,
     pendingTradeOffer: null,
     lastItemSearchQuery: "",
   };

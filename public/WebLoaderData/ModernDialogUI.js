@@ -76,6 +76,13 @@
     }
   }
 
+  function syncModalAnimState(opts) {
+    const nat = global.RmlUiEngine && typeof global.RmlUiEngine.getNative === "function" ? global.RmlUiEngine.getNative() : null;
+    if (nat && typeof nat.setModalAnimationState === "function") {
+      nat.setModalAnimationState(opts || { timerHz: false, spinner: false });
+    }
+  }
+
   function closeDialog() {
     openSeq += 1;
     if (activeDoc) {
@@ -83,6 +90,7 @@
       activeDoc = null;
     }
     activeSpec = null;
+    syncModalAnimState({ timerHz: false, spinner: false });
     if (backdropEl) backdropEl.style.display = "none";
     if (global.RmlUiEngine) global.RmlUiEngine.wasm.setModalOpen(false);
   }
@@ -174,7 +182,6 @@
     }));
 
     const models = {
-      PopupModel: { PopupId: "mailbox" },
       MailBoxModel: {
         UnreadTotal: header && typeof header.unreadCount === "number" ? header.unreadCount : 0,
         Messages: messages,
@@ -184,6 +191,8 @@
 
     return global.RmlUiEngine.mountDocument(hostEl, "/GameData/UI/Windows/MailBox.rml", {
       models,
+      reuseCached: true,
+      hasFormInputs: false,
       extraCss: `
         .rml-body { display: flex; align-items: center; justify-content: center; }
         #window.window { position: relative; margin: auto; }
@@ -227,7 +236,6 @@
     }));
 
     const models = {
-      PopupModel: { PopupId: "mailmessage" },
       MailMessageModel: {
         Icon: (spec.title && spec.title.itemId) || 660,
         Title: (spec.title && spec.title.text) || "Mail",
@@ -240,6 +248,8 @@
 
     return global.RmlUiEngine.mountDocument(hostEl, "/GameData/UI/Windows/MailMessage.rml", {
       models,
+      reuseCached: true,
+      hasFormInputs: false,
       extraCss: `
         .rml-body { display: flex; align-items: center; justify-content: center; }
         #window.window { position: relative; margin: auto; min-width: calc(640 * var(--rml-dp)); }
@@ -294,7 +304,6 @@
     }));
 
     const models = {
-      PopupModel: { PopupId: "dungeonstartui" },
       DungeonStartUiModel: {
         EnterCost: Number((startBtn && startBtn.button && startBtn.button.rightText) || 5),
         DisableStart: !!(startBtn && startBtn.button && startBtn.button.disabled),
@@ -311,8 +320,15 @@
       },
     };
 
+    syncModalAnimState({
+      timerHz: models.DungeonStartUiModel.ScrollTimer > 0 || !!models.DungeonStartUiModel.HasDungeonPass || models.DungeonStartUiModel.WarningType === 2,
+      spinner: false,
+    });
+
     return global.RmlUiEngine.mountDocument(hostEl, "/GameData/UI/Windows/Dungeon/DungeonStartUi.rml", {
       models,
+      reuseCached: true,
+      hasFormInputs: false,
       extraCss: `
         .rml-body { display: flex; align-items: center; justify-content: center; }
         #window.window { position: relative; margin: auto; width: calc(830 * var(--rml-dp)); }
@@ -374,7 +390,6 @@
     }));
 
     const models = {
-      PopupModel: { PopupId: "dungeonleaderboard" },
       DungeonLeaderboardModel: {
         Title: (spec.title && spec.title.text) || "League Standings",
         BannerPath: rankBannerPathForTier(summary && summary.rank),
@@ -396,8 +411,15 @@
       },
     };
 
+    syncModalAnimState({
+      timerHz: models.DungeonLeaderboardModel.EndTime > 0,
+      spinner: false,
+    });
+
     return global.RmlUiEngine.mountDocument(hostEl, "/GameData/UI/Windows/Dungeon/Leaderboard.rml", {
       models,
+      reuseCached: true,
+      hasFormInputs: false,
       extraCss: `
         .rml-body { display: flex; align-items: center; justify-content: center; }
         #window.window { position: relative; margin: auto; width: calc(890 * var(--rml-dp)); }
@@ -429,7 +451,6 @@
     const pickerItems = itemControl.pickerItems || [];
 
     const models = {
-      PopupModel: { PopupId: "auctionblock" },
       AuctionBlockModel: {
         Icon: 15546,
         EnableSetup: true,
@@ -443,6 +464,8 @@
 
     const inst = await global.RmlUiEngine.mountDocument(hostEl, "/GameData/UI/Windows/Auction/AuctionBlockSetup.rml", {
       models,
+      reuseCached: false,
+      hasFormInputs: true,
       extraCss: `
         .rml-body { display: flex; align-items: center; justify-content: center; }
         #window.window { position: relative; margin: auto; width: calc(700 * var(--rml-dp)); }
@@ -552,7 +575,6 @@
     const anyEnabledBid = (bidControl.buttons || []).some((b) => !b.disabled);
 
     const models = {
-      PopupModel: { PopupId: "auctionblockbid" },
       AuctionBlockModel: {
         Icon: 15546,
         ItemId: itemControl.itemId || 0,
@@ -570,8 +592,15 @@
       },
     };
 
+    syncModalAnimState({
+      timerHz: !!models.AuctionBlockModel.IsActive,
+      spinner: !models.AuctionBlockModel.CanBid,
+    });
+
     return global.RmlUiEngine.mountDocument(hostEl, "/GameData/UI/Windows/Auction/AuctionBlockBid.rml", {
       models,
+      reuseCached: false,
+      hasFormInputs: false,
       extraCss: `
         .rml-body { display: flex; align-items: center; justify-content: center; }
         #window.window { position: relative; margin: auto; width: calc(700 * var(--rml-dp)); }
@@ -724,9 +753,12 @@
 
     const rawWidth = spec.widthDp || spec.width || 700;
     const widthDp = Math.max(420, Math.min(960, rawWidth));
+    const hasFormInputs = collectFormRows(spec.blocks).some((r) => r.control && r.control.kind === "input");
 
     const inst = await global.RmlUiEngine.mountDocument(hostEl, "/GameData/UI/Windows/GenericPopup.rml", {
       models,
+      reuseCached: !hasFormInputs,
+      hasFormInputs,
       hideElementIds: spec.hideCloseButton ? ["popup-close-button"] : undefined,
       extraCss: `
         .rml-body { display: flex; align-items: center; justify-content: center; }
@@ -1093,6 +1125,7 @@
       if (spec.rmlDocument) {
         mounted = await global.RmlUiEngine.mountDocument(hostEl, spec.rmlDocument, {
           models: spec.rmlModels || {},
+          reuseCached: true,
           extraCss: `.rml-body { display: flex; align-items: center; justify-content: center; } #window.window { position: relative; margin: auto; }`,
           onEvent(action) {
             if (mySeq !== openSeq) return;
@@ -1101,18 +1134,22 @@
           },
         });
       } else if (dlgName === "sidebar_mailbox") {
+        syncModalAnimState({ timerHz: false, spinner: false });
         mounted = await mountMailBoxRml(spec, mySeq);
       } else if (dlgName === "sidebar_mailbox_view") {
+        syncModalAnimState({ timerHz: false, spinner: false });
         mounted = await mountMailMessageRml(spec, mySeq);
       } else if (dlgName === "sidebar_dungeon") {
         mounted = await mountDungeonStartRml(spec, mySeq);
       } else if (dlgName === "sidebar_dungeon_league") {
         mounted = await mountDungeonLeaderboardRml(spec, mySeq);
       } else if (dlgName === "modern_auction_setup") {
+        syncModalAnimState({ timerHz: false, spinner: false });
         mounted = await mountAuctionSetupRml(spec, mySeq);
       } else if (dlgName === "modern_auction_bid") {
         mounted = await mountAuctionBidRml(spec, mySeq);
       } else {
+        syncModalAnimState({ timerHz: false, spinner: false });
         mounted = await mountGenericModernDialogRml(spec, mySeq);
       }
 
@@ -1163,13 +1200,58 @@
     if (!global.RmlUiEngine) return;
     ensureHostOverlay();
     const docs = [
-      ["/GameData/UI/Windows/MailBox.rml", { PopupModel: { PopupId: "mailbox" }, MailBoxModel: { UnreadTotal: 0, Messages: [], NewPageRequested: 0 } }],
-      ["/GameData/UI/Windows/MailMessage.rml", { PopupModel: { PopupId: "mailmessage" }, MailMessageModel: { Icon: 660, Title: "Mail", Descr: "", Reward: [], Status: 1 } }],
-      ["/GameData/UI/Windows/Dungeon/DungeonStartUi.rml", { PopupModel: { PopupId: "dungeonstartui" }, DungeonStartUiModel: { Challenges: [] } }],
-      ["/GameData/UI/Windows/Dungeon/Leaderboard.rml", { PopupModel: { PopupId: "dungeonleaderboard" }, DungeonLeaderboardModel: { Entries: [] } }],
-      ["/GameData/UI/Windows/Auction/AuctionBlockSetup.rml", { PopupModel: { PopupId: "auctionblock" }, AuctionBlockModel: { PossibleDurations: [1, 3, 12] } }],
-      ["/GameData/UI/Windows/Auction/AuctionBlockBid.rml", { PopupModel: { PopupId: "auctionblockbid" }, AuctionBlockModel: { PossibleBids: [1, 5, 10] } }],
-      ["/GameData/UI/Windows/GenericPopup.rml", { PopupModel: { PopupId: "generic", Text: "", RmlContent: "", ButtonCancel: { Text: "", Style: "" }, Button1: { Text: "", Style: "" }, Button2: { Text: "", Style: "" } } }],
+      ["/GameData/UI/Windows/MailBox.rml", {
+        MailBoxModel: {
+          UnreadTotal: 0,
+          Messages: [{
+            _id: "", _viewBtn: "", _claimBtn: "",
+            Status: 0, Icon: 660, Title: "", TitleParams: "",
+            DescrShort: "", DescriptionParams: "",
+            Reward: [{ ItemId: 112, Count: 1 }], Duration: 0,
+          }],
+          NewPageRequested: 0,
+        },
+      }],
+      ["/GameData/UI/Windows/MailMessage.rml", {
+        MailMessageModel: {
+          Icon: 660, Title: "Mail", Descr: "", MessageBodyParams: "",
+          Reward: [{ ItemId: 112, Count: 1 }], Status: 1,
+        },
+      }],
+      ["/GameData/UI/Windows/Dungeon/DungeonStartUi.rml", {
+        DungeonStartUiModel: {
+          EnterCost: 5, DisableStart: false,
+          PiggyProgress: 20, PiggyTarget: 20, ScrollTimer: 0,
+          HasDungeonPass: false, PassTimeRemaining: 0,
+          WarningType: 0, CooldownTimeLeft: 0,
+          BannerPath: "/branding/modern-ui/rank_gold.png", LeagueTier: 1,
+          Challenges: [{
+            Id: "", Title: "", Description: "", Icon: 14734,
+            Progress: 0, Target: 1, Points: 0, IsOptional: false, State: 1,
+            Rewards: [{ Id: 112, Count: 1 }],
+          }],
+        },
+      }],
+      ["/GameData/UI/Windows/Dungeon/Leaderboard.rml", {
+        DungeonLeaderboardModel: {
+          Title: "League Standings", BannerPath: "/branding/modern-ui/rank_gold.png",
+          LeagueTier: 1, EndTime: 86400, PromotionPerc: 30, DemotionPerc: 10,
+          LeagueDescription1: "", LeagueDescription2: "",
+          Position: 1, PositionInfo: "#1", PromotionPosition: 1, DemotionPosition: 1,
+          PromotionInfo: 0, Points: 0, PlayerCount: 1, RequestState: 2,
+          Entries: [{ Position: 1, PlayerName: "", Points: 0, Rewards: [{ ItemID: 112, Number: 1 }] }],
+        },
+      }],
+      ["/GameData/UI/Windows/GenericPopup.rml", {
+        PopupModel: {
+          PopupId: "generic",
+          Title: { Icon: "", IconPath: "", IconSprite: "", IconItemId: 0, Text: "" },
+          Text: "", RmlContent: "",
+          ButtonCancel: { Text: "", Style: "" },
+          Button1: { Text: "", Style: "" },
+          Button2: { Text: "", Style: "" },
+        },
+      }],
     ];
     for (const [url, models] of docs) {
       if ((options.signal && options.signal.aborted) || activeSpec) break;
@@ -1178,6 +1260,7 @@
         inst = await global.RmlUiEngine.mountDocument(hostEl, url, {
           modal: false,
           initiallyHidden: true,
+          reuseCached: true,
           models,
           extraCss: ".rml-body { display: flex; align-items: center; justify-content: center; } #window.window { position: relative; margin: auto; }",
         });

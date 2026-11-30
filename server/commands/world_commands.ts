@@ -20,6 +20,7 @@ import {
 import { openBillboardDialog } from "../action/dialog_return/player_dialogs";
 import { sanitizeChatText } from "../tools/string";
 import { convertPlacedLock, openDoorSettingsDialog } from "../action/dialog_return/tile_edit";
+import { recordPlayerChatSmiley, recordPlayerEmoteAction } from "../world/avatar_emotes";
 
 export function handleWorldCommand(
   ctx: ServerContext,
@@ -65,6 +66,7 @@ export function handleWorldCommand(
     if (!world) return true;
     if (!argStr) { OnConsoleMessage(session, "Usage: /me <action>"); return true; }
     const msg = sanitizeChatText(argStr, 100);
+    recordPlayerChatSmiley(ctx, session, msg, true);
     const action = `\`6<${displayName(session)} \`#${msg}\`\`\`6>\`\``;
     // C++ variants include player_chat=, but this client displays it literally.
     broadcastTalkBubble(world, session.netId, action, 0);
@@ -76,16 +78,24 @@ export function handleWorldCommand(
     middle:"fuckyou", wave:"wave", dance:"dance", love:"love", sleep:"sleep", facepalm:"fp", fp:"fp",
     smh:"smh", yes:"yes", no:"no", omg:"omg", idk:"idk", shrug:"idk",
     furious:"furious", rolleyes:"rolleyes", foldarms:"fold", fa:"fold", stubborn:"fold",
-    fold:"fold", dab:"dab", sassy:"sassy", dance2:"dance2", march:"march", grumpy:"grumpy", shy:"shy", troll:"troll",
-    cheer:"cheer", wink:"wink", shower:"shower", mad:"mad", lol:"lol", laugh:"laugh", favrm:"favrm"
+    fold:"fold", dab:"dab", sassy:"sassy", dance2:"dance2", floss:"floss", march:"march",
+    grumpy:"grumpy", shy:"shy", troll:"troll", cheer:"cheer", wink:"wink", shower:"shower",
+    mad:"mad", lol:"lol", laugh:"laugh", smile:"smile", backflip:"backflip",
+    bestmates:"bestmates", squish:"squish", creativedance:"creativedance",
+    confused:"confused", beg:"beg", favrm:"favrm"
   };
   if (cmd === "cry" || cmd === "sad") {
-    if (world) broadcastTalkBubble(world, session.netId, ":'(", 0);
+    if (world) {
+      recordPlayerEmoteAction(ctx, session, "/cry", true);
+      broadcastTalkBubble(world, session.netId, ":'(", 0);
+    }
     return true;
   }
   if (Object.hasOwn(emotes, cmd)) {
     if (world) {
-      const packet = makeVariantPacket(["OnAction", "/" + emotes[cmd]], session.netId);
+      const action = "/" + emotes[cmd];
+      recordPlayerEmoteAction(ctx, session, action, true);
+      const packet = makeVariantPacket(["OnAction", action], session.netId);
       for (const p of world.peers) {
         if (!p.account.ignoredIds?.includes(session.account.userId)) p.peer.sendPacket(0, packet, true);
       }
@@ -110,7 +120,7 @@ export function handleWorldCommand(
     const ty = Math.floor((session.y + 15) / 32);
     const tile = world.tiles[ty * world.width + tx];
     if (tile && tile.extra?.kind === "door" && canModifyWorldTile(session, world, tile)) {
-      openDoorSettingsDialog(session, tx, ty);
+      openDoorSettingsDialog(ctx, session, tx, ty);
     } else {
       OnConsoleMessage(session, "Stand on a door you own to edit its destination.");
     }

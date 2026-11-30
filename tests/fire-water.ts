@@ -36,6 +36,7 @@ function count(id: number) { return s.account.inventory.find((i: any) => i.itemI
 use(822);
 assert.ok(tile.flags & TILE_FLAG_WATER, 'water bucket places water');
 assert.equal(count(822), 2);
+assert.ok(sent.some(p => p.toString('latin1').includes('audio/splash.wav')), 'water bucket plays audio/splash.wav');
 use(822);
 assert.equal(tile.flags & TILE_FLAG_WATER, 0, 'water bucket picks water back up');
 assert.equal(count(822), 2);
@@ -47,6 +48,9 @@ assert.ok(tile.flags & TILE_FLAG_BURNT, 'lighter sets the fire flag');
 assert.equal(tile.flags & TILE_FLAG_WATER, 0, 'lighter evaporates water');
 assert.equal(count(3062), 2);
 assert.equal(effectPackets(), beforeLighterEffects, 'lighter sends no item-placement effect');
+const lighterSfx = sent.map((p) => p.toString('latin1')).join('|');
+assert.ok(lighterSfx.includes('audio/burn.wav'), 'lighter plays audio/burn.wav (AstroSource 26605)');
+assert.ok(!lighterSfx.includes('audio/spray.wav'), 'lighter does not play the spray hiss');
 
 // Water Bucket douses the fire and does NOT leave a water tile.
 use(822);

@@ -1,4 +1,3 @@
-import { worldDestination } from "../../database/world-policy";
 import { hasPermission } from "../../ranks";
 import { makeSendLockPacket, makeTileUpdatePacket, TILE_FLAG_PUBLIC } from "../../proton/packet";
 import type { ServerContext } from "../../database/context";
@@ -23,6 +22,7 @@ import {
 import { DialogBuilder } from "../../tools/create_dialog";
 import { stripGtColors } from "../../tools/string";
 import type { ItemDatabase } from "../../database/items";
+import { notifyRenderWorldDirty } from "../../world/render_events";
 
 export const LOCK_CONVERT_CHAIN: number[] = [242, 1796, 7188, 11550];
 
@@ -60,6 +60,7 @@ export function convertPlacedLock(
   ctx.dirty = true;
   const upd = makeTileUpdatePacket(tx, ty, tile, Date.now());
   for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+  notifyRenderWorldDirty(world.name);
   broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
   OnConsoleMessage(
     session,
@@ -67,22 +68,205 @@ export function convertPlacedLock(
   );
 }
 
-export function openDoorSettingsDialog(session: PlayerSession, tx: number, ty: number): void {
+/** Gateway To Adventure (1682) is a door block, but it opens a story dialog instead. */
+const ADVENTURE_GATEWAY_ID = 1682;
+/** Adventure Item letters used by the story/button prefixes (server_pool.h:1044). */
+const ADVENTURE_ITEM_IDS: Record<string, number> = {
+  I: 1698,
+  R: 1694,
+  T: 1702,
+  B: 1700,
+  K: 1696,
+  G: 4738,
+  P: 4716,
+};
+
+function hasAdventureItem(session: PlayerSession, itemId: number): boolean {
+  const inventory = session.account.inventory;
+  if (!Array.isArray(inventory)) return false;
+  return inventory.some((slot) => slot && slot.itemId === itemId && slot.count > 0);
+}
+
+/**
+ * AstroVerse server_pool.h:1053: "+X" / "#X" show a line only while the player carries
+ * Adventure Item X, "-X" shows it only while they do not, plain text always shows.
+ */
+export function adventureGatewayLine(session: PlayerSession, raw: string): string | null {
+  const text = String(raw || "");
+  if (!text) return null;
+  const letter = text[1];
+  const itemId = ADVENTURE_ITEM_IDS[letter];
+  if (itemId && (text[0] === "+" || text[0] === "#" || text[0] === "-")) {
+    const has = hasAdventureItem(session, itemId);
+    if (text[0] === "-") return has ? null : text.slice(2);
+    return has ? text.slice(2) : null;
+  }
+  return text;
+}
+
+/** AstroVerse WorldInfo.h:26501: the 5 story lines / 5 buttons / 5 door targets editor. */
+function openAdventureGatewayEditDialog(session: PlayerSession, tx: number, ty: number): void {
+  if (!session.world) return;
+  const tile = session.world.tiles[ty * session.world.width + tx];
+  const door = tile?.extra?.kind === "door" ? tile.extra : undefined;
+  const clean = (value: string | undefined, max: number) => String(value || "").replace(/\|/g, "").slice(0, max);
+  const dlg = new DialogBuilder()
+    .setDefaultColor("`o")
+    .addLabelWithIcon("big", "`wGateway To Adventure``", ADVENTURE_GATEWAY_ID)
+    .embedData("tilex", tx)
+    .embedData("tiley", ty)
+    .addSmallText("Enter up to 5 lines of story text for players to read.", "left");
+  for (let i = 0; i < 5; i++) dlg.addTextInput("story" + i, "", clean(door?.stories?.[i], 128), 128);
+  dlg.addSmallText("Add up to 5 buttons the player can push, and what Door ID they lead to.", "left");
+  for (let i = 0; i < 5; i++) {
+    dlg.addTextInput("button" + i, "Button " + (i + 1) + ":", clean(door?.buttons?.[i], 128), 128);
+    dlg.addTextInput("doorid" + i, "- Target:", clean(door?.buttonDests?.[i], 64), 64);
+  }
+  dlg.addSpacer("small")
+    .addButton("clear", "`4Clear All Text``", "noflags")
+    .addSpacer("small")
+    .addButton("advdocs", "How To Use Adventure Items", "noflags");
+  OnDialogRequest(session, dlg.endDialog("adventure_edit", "Cancel", "OK"));
+}
+
+/** AstroVerse server_pool.h:1041: the Gateway To Adventure punch dialog. */
+export function openAdventureGatewayDialog(session: PlayerSession, tx: number, ty: number): void {
+  if (!session.world) return;
+  const tile = session.world.tiles[ty * session.world.width + tx];
+  const door = tile?.extra?.kind === "door" ? tile.extra : undefined;
+  const dlg = new DialogBuilder()
+    .setDefaultColor("`o")
+    .addLabelWithIcon("big", "`wGateway to Adventure``", ADVENTURE_GATEWAY_ID)
+    .embedData("tilex", tx)
+    .embedData("tiley", ty)
+    .addSpacer("small");
+  for (let i = 0; i < 5; i++) {
+    const line = adventureGatewayLine(session, door?.stories?.[i] ?? "");
+    if (line) dlg.addTextbox(line, "left");
+  }
+  for (let i = 0; i < 5; i++) {
+    const label = adventureGatewayLine(session, door?.buttons?.[i] ?? "");
+    if (label) dlg.addButton("button" + i, label);
+  }
+  OnDialogRequest(session, dlg.endDialog("adventure_join", "Cancel", ""));
+}
+
+/** AstroVerse dialog_return.h:15797: an adventure button teleports to its door target. */
+export function handleAdventureGatewayReturn(
+  ctx: ServerContext,
+  session: PlayerSession,
+  kv: Record<string, string>
+): boolean {
+  if (!session.world) return false;
+  const button = String(kv.buttonClicked || "");
+  if (!button.startsWith("button")) return false;
+  const index = parseInt(button.slice(6), 10);
+  if (!Number.isFinite(index) || index < 0 || index > 4) return false;
+  const tx = parseInt(String(kv.tilex ?? ""), 10);
+  const ty = parseInt(String(kv.tiley ?? ""), 10);
+  if (!Number.isFinite(tx) || !Number.isFinite(ty)) return false;
+  const world = session.world;
+  if (tx < 0 || tx >= world.width || ty < 0 || ty >= world.height) return false;
+  const tile = world.tiles[ty * world.width + tx];
+  if (!tile || tile.fg !== ADVENTURE_GATEWAY_ID || tile.extra?.kind !== "door") return false;
+  const target = String(tile.extra.buttonDests?.[index] ?? "").trim();
+  console.log(`[door] gateway button ${session.account.name} @${world.name} btn${index} target="${target}"`);
+  ctx.travelThroughDoor(session, target);
+  return true;
+}
+/**
+ * AstroVerse door wrench dialog (WorldInfo.h:26504). `door_name` is the label,
+ * `door_target` the "WORLDNAME:ID" destination, `door_id` the door ID (the password on
+ * item 762) and `checkbox_locked` the "Is open to public" flag of owned worlds.
+ */
+export function openDoorSettingsDialog(
+  ctx: ServerContext,
+  session: PlayerSession,
+  tx: number,
+  ty: number
+): void {
   if (!session.world) return;
   session.pendingEditTile = { x: tx, y: ty };
-  const tile = session.world.tiles[ty * session.world.width + tx];
-  if (tile.fg === 6) { session.pendingEditTile = null; OnConsoleMessage(session, "The Main Door always exits the world."); return; }
-  const dest = tile.extra?.kind === "door" ? tile.extra.destination : "";
-  const label = tile.extra?.kind === "door" ? tile.extra.label : "";
+  const world = session.world;
+  const tile = world.tiles[ty * world.width + tx];
+  if (tile.fg === 6) {
+    session.pendingEditTile = null;
+    OnConsoleMessage(session, "The Main Door always exits the world.");
+    return;
+  }
+  if (tile.fg === ADVENTURE_GATEWAY_ID) {
+    openAdventureGatewayEditDialog(session, tx, ty);
+    return;
+  }
+  const door = tile.extra?.kind === "door" ? tile.extra : undefined;
+  const clean = (value: string, max: number) => String(value || "").replace(/\|/g, "").slice(0, max);
+  const isPassword = tile.fg === 762;
+  const isEntryBooth = tile.fg === 10358;
+  const itemName = ctx.itemsDb.get(tile.fg)?.name || "Door";
 
   const dlg = new DialogBuilder()
     .setDefaultColor("`o")
-    .addLabelWithIcon("big", "`wEdit Door``", tile.fg || 6)
-    .addTextInput("door_dest", "Destination World:", dest, 24)
-    .addTextInput("door_label", "Label:", label, 60)
-    .endDialog("door_settings", "Cancel", "Apply");
+    .addLabelWithIcon("big", `\`wEdit ${itemName}\`\``, tile.fg);
+  if (isEntryBooth) {
+    dlg.addTextInput("door_name", "Price", String((door as { price?: number } | undefined)?.price ?? 0), 5);
+    dlg.addSmallText(
+      "Set a entry `2PRICE`` and the player must pay one time per entry! If you set `50`` it will be FREE. Maximum price is `2200`` World Locks!"
+    );
+  } else {
+    dlg.addTextInput("door_name", "Label", clean(door?.label ?? "", 100), 100);
+  }
+  dlg.addTextInput("door_target", "Destination", clean(door?.destination ?? "", 24), 24);
+  dlg.addSmallText("Enter a Destination in this format: `2WORLDNAME:ID``");
+  dlg.addSmallText("Leave `2WORLDNAME`` blank (:ID) to go to the door with `2ID`` in the `2Current World``.");
+  dlg.addTextInput("door_id", isPassword ? "Password" : "ID", clean(door?.id ?? "", 11), 11);
+  if (!isPassword) {
+    dlg.addSmallText("Set a unique `2ID`` to target this door as a Destination from another!");
+  }
+  // AstroVerse only shows the checkbox for owned (lock-protected) worlds.
+  if (world.ownerUserId) {
+    dlg.addCheckbox("checkbox_locked", "Is open to public", (tile.flags & TILE_FLAG_PUBLIC) !== 0);
+  }
+  dlg.embedData("tilex", tx).embedData("tiley", ty);
+  OnDialogRequest(session, dlg.endDialog("door_edit", "Cancel", "OK"));
+}
 
-  OnDialogRequest(session, dlg);
+/** AstroVerse password_reply (Dialog\dialog_return.h:19688) for the Password Door (762). */
+export function handlePasswordDoorReturn(
+  ctx: ServerContext,
+  session: PlayerSession,
+  kv: Record<string, string>
+): void {
+  const pending = session.pendingDoorTile;
+  session.pendingDoorTile = null;
+  if (!pending || !session.world) return;
+  if (kv.buttonClicked === "Cancel") return;
+  const world = session.world;
+  const { x, y } = pending;
+  if (x < 0 || x >= world.width || y < 0 || y >= world.height) return;
+  const tile = world.tiles[y * world.width + x];
+  if (!tile || tile.fg !== 762 || tile.extra?.kind !== "door") return;
+  const stored = String(tile.extra.id || "").trim().toUpperCase();
+  const entered = String(kv.password || "").trim().toUpperCase();
+  if (!stored) {
+    OnTalkBubble(session, session.netId, "No password has been set yet!", 0, true);
+    return;
+  }
+  if (!entered || entered !== stored) {
+    console.log(`[door] password wrong ${session.account.name} @${world.name} ${x},${y}`);
+    OnTalkBubble(session, session.netId, "`4Wrong password!``", 0, true);
+    return;
+  }
+  console.log(`[door] password ok ${session.account.name} @${world.name} ${x},${y}`);
+  const destination = String(tile.extra.destination || "").trim();
+  OnTalkBubble(
+    session,
+    session.netId,
+    "`2The door opens!``" + (destination ? "" : " But nothing is behind it."),
+    0,
+    true
+  );
+  OnPlayPositioned(session, "audio/door_open.wav");
+  if (destination) ctx.travelThroughDoor(session, destination);
 }
 
 export function openSignEditDialog(session: PlayerSession, tx: number, ty: number): void {
@@ -96,6 +280,29 @@ export function openSignEditDialog(session: PlayerSession, tx: number, ty: numbe
     .addLabelWithIcon("big", "`wEdit Sign``", tile.fg || 20)
     .addTextInput("tile_label", "Sign Text:", label.replace(/\|/g, ""), 100)
     .endDialog("save_tile_label", "Cancel", "Apply");
+
+  OnDialogRequest(session, dlg);
+}
+
+/**
+ * Path Marker / Objective Marker / Gruesome Marker / Carnival Landing (AstroVerse
+ * BaseServer.h:3868 path_marker items). Their wrench text is a Door ID: the dialog
+ * saves it uppercased and the tile keeps showing no readable sign text, so doors can
+ * lead to it with WORLD:ID while punching the marker does nothing.
+ */
+export function openPathMarkerDialog(ctx: ServerContext, session: PlayerSession, tx: number, ty: number): void {
+  if (!session.world) return;
+  session.pendingEditTile = { x: tx, y: ty };
+  const tile = session.world.tiles[ty * session.world.width + tx];
+  const def = ctx.itemsDb.get(tile.fg);
+  const current = tile.extra?.kind === "sign" ? String(tile.extra.id || "") : "";
+
+  const dlg = new DialogBuilder()
+    .setDefaultColor("`o")
+    .addLabelWithIcon("big", "`w" + stripGtColors(def?.name || "Marker") + "``", tile.fg || 1684)
+    .addTextbox("Doors can lead here with `wWORLD:" + (current || "ID") + "``.")
+    .addTextInput("marker_id", "Door ID:", current.replace(/\|/g, ""), 64)
+    .endDialog("save_marker_id", "Cancel", "Apply");
 
   OnDialogRequest(session, dlg);
 }
@@ -442,6 +649,7 @@ export function grantPendingAccess(ctx: ServerContext, session: PlayerSession): 
   refreshWorldNames(world);
   const upd = makeTileUpdatePacket(offer.x, offer.y, tile, Date.now());
   for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+  notifyRenderWorldDirty(world.name);
   return true;
 }
 
@@ -475,7 +683,10 @@ export function handleTileEditDialogReturn(
 
   if (
     dlgName !== "save_tile_label" &&
-    dlgName !== "door_settings" &&
+    dlgName !== "save_marker_id" &&
+    dlgName !== "door_edit" &&
+    dlgName !== "adventure_edit" &&
+    dlgName !== "password_reply" &&
     dlgName !== "weather_picker" &&
     dlgName !== "weatherspcl" &&
     dlgName !== "xenonite_edit" &&
@@ -508,23 +719,66 @@ export function handleTileEditDialogReturn(
     return true;
   }
 
-  if (dlgName === "door_settings") {
-    if (tile.extra?.kind === "door" && canModifyWorldTile(session, world, tile, x, y, "wrench")) {
-      if (tile.fg === 6) { OnConsoleMessage(session, "The Main Door always exits the world."); return true; }
-      const dest = worldDestination(kv.door_dest || "");
-      if (dest.kind === "invalid") { OnConsoleMessage(session, dest.reason); return true; }
-      tile.extra.destination = dest.kind === "exit" ? "EXIT" : dest.name;
-      if (kv.door_label !== undefined) {
-        tile.extra.label = kv.door_label.replace(/\|/g, "").slice(0, 60);
+  if (dlgName === "save_marker_id") {
+    if (tile.extra?.kind === "sign" && ctx.itemsDb.get(tile.fg)?.isPathMarker && canModifyWorldTile(session, world, tile, x, y, "wrench")) {
+      const next = (kv.marker_id || "").replace(/\|/g, "").trim().toUpperCase().slice(0, 64);
+      tile.extra.id = next;
+      ctx.dirty = true;
+      OnTalkBubble(session, session.netId, next ? `Marker ID set to ${next}.` : "Marker ID cleared.", 0, true);
+    }
+    return true;
+  }
+
+  if (dlgName === "door_edit" || dlgName === "adventure_edit") {
+    if (tile.extra?.kind !== "door" || !canModifyWorldTile(session, world, tile, x, y, "wrench")) return true;
+    if (tile.fg === 6) {
+      OnConsoleMessage(session, "The Main Door always exits the world.");
+      return true;
+    }
+    if (tile.fg === ADVENTURE_GATEWAY_ID) {
+      // AstroVerse dialog_return.h:15913: clear wipes every story/button/target.
+      const clean = (value: string | undefined, max: number) =>
+        String(value || "").replace(/\|/g, "").trim().slice(0, max);
+      if (kv.buttonClicked === "clear") {
+        tile.extra.stories = ["", "", "", "", ""];
+        tile.extra.buttons = ["", "", "", "", ""];
+        tile.extra.buttonDests = ["", "", "", "", ""];
+      } else if (kv.buttonClicked === "advdocs") {
+        // AstroVerse shows the button but ships no handler for it.
+        return true;
+      } else {
+        tile.extra.stories = [0, 1, 2, 3, 4].map((i) => clean(kv["story" + i], 128));
+        tile.extra.buttons = [0, 1, 2, 3, 4].map((i) => clean(kv["button" + i], 128));
+        tile.extra.buttonDests = [0, 1, 2, 3, 4].map((i) => clean(kv["doorid" + i], 64).toUpperCase());
       }
       ctx.dirty = true;
       const upd = makeTileUpdatePacket(x, y, tile, Date.now());
       for (const p of world.peers) p.peer.sendPacket(0, upd, true);
-      OnConsoleMessage(
-        session,
-        `\`2Door destination set to \`w${tile.extra.destination || "(EXIT)"}\`\`!`
-      );
+      notifyRenderWorldDirty(world.name);
+      OnTalkBubble(session, session.netId, "`2Adventure Update!", 0, true);
+      return true;
     }
+    const clean = (value: string, max: number) =>
+      String(value || "").replace(/\|/g, "").trim().slice(0, max);
+    // AstroVerse Handle/DialogReturn.h:1311-1323: label <= 100, destination/id <= 24/11,
+    // destination and ID are stored uppercased, and only owners get the public checkbox.
+    if (kv.door_name !== undefined && tile.fg !== 10358) {
+      tile.extra.label = String(kv.door_name || "").replace(/\|/g, "").slice(0, 100);
+    }
+    if (kv.door_target !== undefined) {
+      tile.extra.destination = clean(kv.door_target, 24).toUpperCase();
+    }
+    if (kv.door_id !== undefined) {
+      tile.extra.id = clean(kv.door_id, 11).toUpperCase();
+    }
+    if (kv.checkbox_locked !== undefined && world.ownerUserId) {
+      if (kv.checkbox_locked === "1") tile.flags |= TILE_FLAG_PUBLIC;
+      else tile.flags &= ~TILE_FLAG_PUBLIC;
+    }
+    ctx.dirty = true;
+    const upd = makeTileUpdatePacket(x, y, tile, Date.now());
+    for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+    notifyRenderWorldDirty(world.name);
     return true;
   }
 
@@ -559,6 +813,7 @@ export function handleTileEditDialogReturn(
     ctx.dirty = true;
     const upd = makeTileUpdatePacket(x, y, tile, Date.now());
     for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+    notifyRenderWorldDirty(world.name);
     broadcastPositionedSfx(world, session.netId, "audio/switch.wav");
     return true;
   }
@@ -644,6 +899,7 @@ export function handleTileEditDialogReturn(
         broadcastNameChanged(session);
         const upd = makeTileUpdatePacket(x, y, tile, Date.now());
         for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+        notifyRenderWorldDirty(world.name);
       }
       return true;
     }
@@ -698,7 +954,10 @@ export function handleTileEditDialogReturn(
         lock.emptyAir = kv.checkbox_ignore === "1";
       }
       if (tile.fg === 4994) {
-        if (kv.checkbox_buildonly !== undefined) lock.buildOnly = kv.checkbox_buildonly === "1";
+        if (kv.checkbox_buildonly !== undefined) {
+          lock.buildOnly = kv.checkbox_buildonly === "1";
+          lock.settings = lock.buildOnly ? lock.settings | 0x40 : lock.settings & ~0x40;
+        }
         if (kv.checkbox_admins !== undefined) lock.limitAdmins = kv.checkbox_admins === "1";
       } else if (tile.fg !== 202 && tile.fg !== 204 && tile.fg !== 206) {
         if (kv.checkbox_vending !== undefined) {
@@ -787,6 +1046,7 @@ export function handleTileEditDialogReturn(
       refreshWorldNames(world);
       const upd = makeTileUpdatePacket(x, y, tile, Date.now());
       for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+      notifyRenderWorldDirty(world.name);
       return true;
     }
 
@@ -806,6 +1066,7 @@ export function handleTileEditDialogReturn(
     }
     const upd = makeTileUpdatePacket(x, y, tile, Date.now());
     for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+    notifyRenderWorldDirty(world.name);
     return true;
   }
 

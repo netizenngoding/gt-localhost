@@ -8,6 +8,7 @@ import type { PlayerSession } from "../database/peer";
 import { makeVariantPacket } from "../proton/packet";
 import { OnConsoleMessage, broadcastNameChanged } from "../onVariant";
 import { stripGtColors } from "../tools/string";
+import { notifyRenderWorldDirty } from "../world/render_events";
 
 export function handleAdminCommand(
   ctx: ServerContext,
@@ -82,6 +83,7 @@ export function handleAdminCommand(
     ctx.dirty = true;
     ctx.savePlayersNow();
     broadcastNameChanged(session);
+    notifyRenderWorldDirty(session.world?.name ?? null, session.account.userId);
     return true;
   }
 

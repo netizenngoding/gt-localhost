@@ -18,6 +18,7 @@ import {
 } from "../onVariant";
 import { DialogBuilder } from "../tools/create_dialog";
 import { stripGtColors } from "../tools/string";
+import { notifyRenderWorldDirty } from "../world/render_events";
 
 // GTPS3 flags that have no persistent column here: m_h (/hide) and the
 // /kickall cooldown. Both are session-scoped, like pInfo() fields.
@@ -58,6 +59,7 @@ function resetWorld(ctx: ServerContext, session: PlayerSession, width: number, h
   w.bulletin = []; w.bulletinSettings = []; w.storageItems = []; w.cctvSettings = []; w.cctvLogs = [];
   w.spawnX = fresh.spawnX; w.spawnY = fresh.spawnY;
   ctx.dirty = true; ctx.savePersistentState();
+  notifyRenderWorldDirty(w.name);
   for (const p of peers) { const sp = ctx.findMainDoorPixel(w); ctx.moveToWorld(p, w, sp.x, sp.y); }
 }
 

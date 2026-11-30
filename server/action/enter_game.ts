@@ -47,9 +47,20 @@ export function handleEnterGame(ctx: ServerContext, session: PlayerSession): voi
   sendLoginEventMessages(session);
   // Growtopia native flow: automatically rejoin the most recent world if one exists, otherwise START
   const recent = (acct.recentWorlds || []).filter((w) => isPlayableWorldName(w));
-  const autoWorld = recent.length > 0 ? recent[0] : "START";
+  // Only rejoin a world that still exists. getOrCreateWorld() would happily build a brand new
+  // empty world for a deleted name, which is how deleted test worlds kept reappearing on login.
+  const autoWorld = recent.find((w) => ctx.worlds.has(w)) ?? "START";
   ctx.joinWorld(session, autoWorld);
-  RequestGazette(session);
-  // Play the login choir once on entering the game, not on every Gazette open.
-  OnPlayPositioned(session, "audio/choir.wav", 400);
+  // Do not hand the client a dialog and a positioned sound in the same frame as
+  // the (large) world-map packet: a slow machine spends that frame parsing the
+  // map and can drop or mis-handle the follow-up UI, which looks like an instant
+  // disconnect. Give the world time to finish loading first.
+  const enteredWorld = session.world;
+  const afterWorldLoad = setTimeout(() => {
+    if (!session.enteredGame || !session.world || session.world !== enteredWorld) return;
+    RequestGazette(session);
+    // Play the login choir once on entering the game, not on every Gazette open.
+    OnPlayPositioned(session, "audio/choir.wav", 400);
+  }, 1200);
+  afterWorldLoad.unref?.();
 }

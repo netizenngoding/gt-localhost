@@ -1,6 +1,7 @@
 import { createDataPackage } from "../client/data-package";
 import { SERVER_CONFIG } from "../config/branding";
 import { patchClient } from "../client/patch-client";
+import { traceMark } from "../debug/packet_trace";
 import { SERVER_NAME } from "../config/branding";
 import fs from "node:fs";
 import crypto from "node:crypto";
@@ -15,6 +16,8 @@ import { ensureRpcHeadAsset } from "../discord/rpc-assets";
 import { effectivePublicBaseUrl, rememberPublicBaseUrl } from "../discord/public-url";
 import {buildSetClothingPacket} from "../onVariant/OnSetClothing";
 import {makeVariantPacket} from "../proton/packet";
+import {getWorldLockTile} from "../database/world";
+import {getRenderWorldSeq, renderWorldPng, subscribeRenderWorldEvents} from "../world/render_world";
 
 function collectCacheOverrides(dir: string, prefix = "", out: string[] = []): string[] {
   let entries: fs.Dirent[] = [];
@@ -85,6 +88,21 @@ export function createHttpApp(ctx: ServerContext, rootDir: string, port: number)
   app.get("/THIRD_PARTY_NOTICES.md",(_req,res)=>res.sendFile(path.join(rootDir,"THIRD_PARTY_NOTICES.md")));
   const dataPackage = createDataPackage(rootDir);
   dataPackage.install(app);
+  // Browsers report crashes here (see the hook in public/index.html) so the
+  // reason a client died lands in logs/client.err.log instead of nowhere.
+  app.post("/api/client-error", express.raw({ type: () => true, limit: "64kb" }), (req, res) => {
+    try {
+      const raw = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : JSON.stringify(req.body || {});
+      const line = new Date().toISOString() + " " + String(raw).slice(0, 4000).replace(/\s+/g, " ") + "\n";
+      const file = path.join(rootDir, "logs", "client.err.log");
+      try {
+        if (fs.existsSync(file) && fs.statSync(file).size > 4 * 1024 * 1024) fs.writeFileSync(file, "");
+      } catch {}
+      fs.appendFileSync(file, line);
+      traceMark("CLIENT-ERROR " + line.slice(0, 300));
+    } catch {}
+    res.status(204).end();
+  });
   // Fail visibly before Emscripten starts, instead of leaving an endless spinner.
   app.get("/api/client-readiness", async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -297,6 +315,68 @@ function returnToMagnolia(){try{if(window.opener&&!window.opener.closed)window.o
       playerTributeHash: ctx.itemsDb.playerTributeHash,
       ...ctx.getStats(),
     });
+  });
+
+  // Realtime native world render: rendered on every request straight from
+  // the live in-memory WorldInstance (ctx.worlds), so any tile placed in
+  // game shows up on the next refresh - no manual PNG, no Discord, no
+  // owner/session gate. Used by /renderworld-preview.html.
+  app.get("/api/renderworld/worlds", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json([...ctx.worlds.values()].map((w) => w.name).sort());
+  });
+
+  app.get("/api/renderworld/events", (req, res) => {
+    const worldFilter = String(req.query.world || "").trim().toUpperCase() || null;
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders?.();
+    res.write(`: connected\ndata: ${JSON.stringify({ world: worldFilter, seq: getRenderWorldSeq() })}\n\n`);
+    const unsub = subscribeRenderWorldEvents((changedWorld, changedUserId, seq) => {
+      let relevant = !worldFilter || !changedWorld || changedWorld === worldFilter;
+      if (!relevant && worldFilter && changedUserId !== null) {
+        const filteredWorld = ctx.worlds.get(worldFilter);
+        if (filteredWorld) {
+          const lock = getWorldLockTile(filteredWorld);
+          if (lock?.extra?.kind === "lock") {
+            relevant =
+              lock.extra.ownerUserId === changedUserId ||
+              (lock.extra.adminIds?.includes(changedUserId) ?? false);
+          } else {
+            relevant = filteredWorld.ownerUserId === changedUserId;
+          }
+        }
+      }
+      if (relevant) {
+        res.write(`id: ${seq}\ndata: ${JSON.stringify({ world: changedWorld, userId: changedUserId, seq })}\n\n`);
+      }
+    });
+    const hb = setInterval(() => res.write(": ping\n\n"), 15_000);
+    req.on("close", () => {
+      clearInterval(hb);
+      unsub();
+    });
+  });
+
+  app.get("/renderworld/:name.png", async (req, res) => {
+    const name = String(req.params.name || "").replace(/\.png$/i, "");
+    const world = ctx.worlds.get(name.toUpperCase());
+    if (!world) {
+      res.status(404).type("text/plain").send("World not found");
+      return;
+    }
+    try {
+      const png = await renderWorldPng(ctx, world);
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("X-World-Name", world.name);
+      res.setHeader("X-Render-Seq", String(getRenderWorldSeq()));
+      res.type("image/png").send(png);
+    } catch (err) {
+      console.warn("[WorldRender] realtime render failed", world.name, err);
+      res.status(500).type("text/plain").send("Render failed");
+    }
   });
 
   // Native console autofill candidates (item names only). The WASM client

@@ -10,6 +10,7 @@ import { createHttpApp } from "./https/routes";
 import { ENetServerPeer } from "./network/enet";
 import { discordConfig, startDiscordPresence } from "./discord/service";
 import { startLocalDiscordRpc } from "./discord/rpc";
+import { tracePacket } from "./debug/packet_trace";
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = "0.0.0.0";
@@ -56,7 +57,10 @@ async function main(): Promise<void> {
       slot,
       {
         onConnect: (p) => onPeerConnect(p),
-        onReceive: (p, ch, payload) => onPeerReceive(ctx, p, ch, payload),
+        onReceive: (p, ch, payload) => {
+          tracePacket("C", p.remotePeerId, payload);
+          onPeerReceive(ctx, p, ch, payload);
+        },
         onDisconnect: (p) => onPeerDisconnect(ctx, p),
       },
       clientDeviceId

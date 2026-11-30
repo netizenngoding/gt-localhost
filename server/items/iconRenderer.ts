@@ -4,23 +4,57 @@ import zlib from "node:zlib";
 import type { ItemDatabase } from "../database/items";
 import { PART_SIZE } from "../client/data-package";
 
-interface RawItemSpriteMeta {
+export interface RawItemSpriteMeta {
   id: number;
   name: string;
+  flags: number;
   texture: string;
   tx: number;
   ty: number;
   spreadType: number;
   actionType: number;
+  visualEffect: number;
+  collisionType: number;
+  clothingType: number;
   isSeed: boolean;
+  seedBase: number;
+  seedOverlay: number;
+  treeBase: number;
+  treeLeaves: number;
   seedColor: number;
   seedColor2: number;
+  growTime: number;
+  texture2: string;
 }
 
-interface DecodedSheet {
+export interface DecodedSheet {
   width: number;
   height: number;
+  origWidth?: number;
+  origHeight?: number;
   rgba: Buffer; // top-to-bottom RGBA8888
+}
+
+export interface RtFontGlyph {
+  bmpX: number;
+  bmpY: number;
+  w: number;
+  h: number;
+  xOffset: number;
+  yOffset: number;
+  xAdvance: number;
+}
+
+export interface DecodedRtFont {
+  lineHeight: number;
+  lineSpacing: number;
+  blankCharWidth: number;
+  firstChar: number;
+  lastChar: number;
+  glyphs: Map<number, RtFontGlyph>;
+  kerning: Map<number, number>; // key = (first << 16) | second
+  colorStates: Map<string, string>; // e.g. "#" -> "#ff8ff3", "w" -> "#ffffff"
+  atlas: DecodedSheet;
 }
 
 interface VfsSlice {
@@ -99,6 +133,7 @@ export class ItemIconRenderer {
   private readonly vfsIndex = new Map<string, VfsSlice>();
   private readonly sheetCache = new Map<string, DecodedSheet | null>();
   private readonly pngCache = new Map<number, Buffer>();
+  private readonly rtfontCache = new Map<string, DecodedRtFont | null>();
 
   constructor(itemsDb: ItemDatabase, rootDir: string) {
     this.itemsDb = itemsDb;
@@ -148,6 +183,7 @@ export class ItemIconRenderer {
 
     for (let idx = 0; idx < count && pos < buf.length; idx++) {
       const id = buf.readUInt32LE(pos);
+      const flags = buf.readUInt16LE(pos + 4);
       const actionType = buf[pos + 6];
       pos += 8;
 
@@ -161,9 +197,12 @@ export class ItemIconRenderer {
       const name = nameChars.toString("utf8");
 
       const texture = readStr();
+      const visualEffect = buf[pos + 4];
       const tx = buf[pos + 9];
       const ty = buf[pos + 10];
       const spreadType = buf[pos + 11];
+      const collisionType = buf[pos + 13];
+      const clothingType = buf[pos + 19];
       pos += 23;
 
       readStr(); // extraFile
@@ -173,12 +212,17 @@ export class ItemIconRenderer {
       readStr(); // petSuffix
       readStr(); // petAbility
 
+      const seedBase = buf[pos];
+      const seedOverlay = buf[pos + 1];
+      const treeBase = buf[pos + 2];
+      const treeLeaves = buf[pos + 3];
       const seedColor = (0xff000000 | (buf.readUInt32BE(pos + 4) & 0xffffff)) >>> 0;
       const seedColor2 = (0xff000000 | (buf.readUInt32BE(pos + 8) & 0xffffff)) >>> 0;
+      const growTime = buf.readUInt32LE(pos + 16);
       pos += 24;
 
       readStr(); // extraOptions
-      readStr(); // texture2
+      const texture2 = readStr();
       readStr(); // extraOptions2
       pos += 80;
 
@@ -198,25 +242,37 @@ export class ItemIconRenderer {
       this.itemMeta.set(id, {
         id,
         name,
+        flags,
         texture,
         tx,
         ty,
         spreadType,
         actionType,
+        visualEffect,
+        collisionType,
+        clothingType,
         isSeed,
+        seedBase,
+        seedOverlay,
+        treeBase,
+        treeLeaves,
         seedColor,
         seedColor2,
+        growTime,
+        texture2,
       });
     }
   }
 
-  private readRawRttex(relGamePath: string): Buffer | null {
-    const cleanRel = relGamePath.replace(/\\/g, "/").replace(/^\/+/, "").replace(/^game\//i, "");
+  public readVfsFile(vfsPath: string): Buffer | null {
+    this.ensureInitialized();
+    const norm = vfsPath.replace(/\\/g, "/");
+    const rel = norm.replace(/^\/+/, "");
     const diskCandidates = [
-      path.join(this.rootDir, "public", "cache", "game", cleanRel),
-      path.join(this.rootDir, "public", "GameData", cleanRel),
-      path.join(this.rootDir, "data", "cache", "game", cleanRel),
-      path.join(this.rootDir, "tools", "gt", "Growtopia", "game", cleanRel),
+      path.join(this.rootDir, "public", "cache", rel),
+      path.join(this.rootDir, "public", rel),
+      path.join(this.rootDir, "data", "cache", rel),
+      path.join(this.rootDir, "tools", "gt", "Growtopia", rel),
     ];
     for (const full of diskCandidates) {
       if (fs.existsSync(full)) {
@@ -228,9 +284,15 @@ export class ItemIconRenderer {
       }
     }
 
-    // Everything lives under /game/ except interface art such as the country flags.
-    const vfsKey = cleanRel.startsWith("interface/") ? "/" + cleanRel : "/game/" + cleanRel;
-    const slice = this.vfsIndex.get(vfsKey);
+    const candidates = [
+      "/" + rel,
+      rel.startsWith("game/") || rel.startsWith("interface/") || rel.startsWith("GameData/") ? "/" + rel : "/game/" + rel,
+    ];
+    let slice: VfsSlice | undefined;
+    for (const k of candidates) {
+      slice = this.vfsIndex.get(k);
+      if (slice && slice.end > slice.start) break;
+    }
     if (!slice || slice.end <= slice.start) return null;
 
     const partsDir = path.join(this.rootDir, "data", "client", "parts");
@@ -273,42 +335,59 @@ export class ItemIconRenderer {
     return null;
   }
 
-  private getDecodedSheet(relGamePath: string): DecodedSheet | null {
-    const key = relGamePath.replace(/\\/g, "/").replace(/^\/+/, "").replace(/^game\//i, "");
-    if (this.sheetCache.has(key)) {
-      return this.sheetCache.get(key) || null;
+  private readRawRttex(relGamePath: string): Buffer | null {
+    const cleanRel = relGamePath.replace(/\\/g, "/").replace(/^\/+/, "");
+    if (cleanRel.startsWith("interface/") || cleanRel.startsWith("game/") || cleanRel.startsWith("GameData/")) {
+      const direct = this.readVfsFile("/" + cleanRel);
+      if (direct) return direct;
+    }
+    const stripped = cleanRel.replace(/^game\//i, "");
+    const diskCandidates = [
+      path.join(this.rootDir, "public", "cache", "game", stripped),
+      path.join(this.rootDir, "public", "GameData", stripped),
+      path.join(this.rootDir, "data", "cache", "game", stripped),
+      path.join(this.rootDir, "tools", "gt", "Growtopia", "game", stripped),
+    ];
+    for (const full of diskCandidates) {
+      if (fs.existsSync(full)) {
+        try {
+          return fs.readFileSync(full);
+        } catch {
+          // try next candidate
+        }
+      }
     }
 
-    const raw = this.readRawRttex(key);
-    if (!raw || raw.length < 124) {
-      this.sheetCache.set(key, null);
-      return null;
-    }
+    const vfsKey = stripped.startsWith("interface/") ? "/" + stripped : "/game/" + stripped;
+    return this.readVfsFile(vfsKey);
+  }
 
+  public decodeRttexBuffer(raw: Buffer): DecodedSheet | null {
+    if (!raw || raw.length < 6) return null;
     let rttxtr = raw;
     try {
       if (raw.subarray(0, 6).toString("ascii") === "RTPACK") {
+        if (raw.length < 32) return null;
         rttxtr = zlib.inflateSync(raw.subarray(32));
       }
     } catch {
-      this.sheetCache.set(key, null);
       return null;
     }
 
     if (rttxtr.length < 124 || rttxtr.subarray(0, 6).toString("ascii") !== "RTTXTR") {
-      this.sheetCache.set(key, null);
       return null;
     }
 
     const height = rttxtr.readInt32LE(8);
     const width = rttxtr.readInt32LE(12);
     const format = rttxtr.readInt32LE(16);
+    const rawOrigHeight = rttxtr.readInt32LE(20);
+    const rawOrigWidth = rttxtr.readInt32LE(24);
     const usesAlpha = rttxtr[28] !== 0;
     const bpp = format === 5121 ? (usesAlpha ? 4 : 3) : 4;
     const pixelOffset = 124;
 
     if (width <= 0 || height <= 0 || width > 4096 || height > 4096 || pixelOffset + width * height * bpp > rttxtr.length) {
-      this.sheetCache.set(key, null);
       return null;
     }
 
@@ -331,15 +410,131 @@ export class ItemIconRenderer {
       }
     }
 
-    // Keep sheet cache bounded so server RAM footprint stays small (~16-24 MB max)
-    if (this.sheetCache.size >= 10) {
+    const origWidth = rawOrigWidth > 0 && rawOrigWidth <= width ? rawOrigWidth : width;
+    const origHeight = rawOrigHeight > 0 && rawOrigHeight <= height ? rawOrigHeight : height;
+
+    return { width, height, origWidth, origHeight, rgba };
+  }
+
+  private getDecodedSheet(relGamePath: string): DecodedSheet | null {
+    const key = relGamePath.replace(/\\/g, "/").replace(/^\/+/, "");
+    if (this.sheetCache.has(key)) {
+      return this.sheetCache.get(key) || null;
+    }
+
+    const raw = this.readRawRttex(key);
+    const decoded = raw ? this.decodeRttexBuffer(raw) : null;
+    if (!decoded) {
+      this.sheetCache.set(key, null);
+      return null;
+    }
+
+    if (decoded.width * decoded.height > 1024 * 1024) {
+      return decoded;
+    }
+
+    if (this.sheetCache.size >= 24) {
       const oldest = this.sheetCache.keys().next().value;
       if (oldest !== undefined) this.sheetCache.delete(oldest);
     }
 
-    const decoded: DecodedSheet = { width, height, rgba };
     this.sheetCache.set(key, decoded);
     return decoded;
+  }
+
+  public getItemSpriteMeta(itemId: number): RawItemSpriteMeta | null {
+    const id = Math.floor(Number(itemId));
+    if (!Number.isFinite(id) || id < 0) return null;
+    this.ensureInitialized();
+    return this.itemMeta.get(id) || null;
+  }
+
+  public getRtFont(vfsPath: string): DecodedRtFont | null {
+    this.ensureInitialized();
+    if (this.rtfontCache.has(vfsPath)) return this.rtfontCache.get(vfsPath) || null;
+    const rawCompressed = this.readVfsFile(vfsPath);
+    if (!rawCompressed || rawCompressed.length < 152) {
+      this.rtfontCache.set(vfsPath, null);
+      return null;
+    }
+    let raw = rawCompressed;
+    try {
+      if (raw.subarray(0, 6).toString("ascii") === "RTPACK") {
+        raw = zlib.inflateSync(raw.subarray(32));
+      }
+    } catch {
+      this.rtfontCache.set(vfsPath, null);
+      return null;
+    }
+    if (raw.length < 152 || raw.subarray(0, 6).toString("ascii") !== "RTFONT") {
+      this.rtfontCache.set(vfsPath, null);
+      return null;
+    }
+
+    const lineHeight = raw.readUInt16LE(10);
+    const lineSpacing = raw.readUInt16LE(12);
+    const firstChar = raw.readInt16LE(18);
+    const lastChar = raw.readInt16LE(20);
+    const blankCharWidth = raw.readUInt16LE(22);
+    const numStates = raw.readUInt16LE(24);
+    const numKerning = raw.readUInt16LE(26);
+    const charCount = Math.max(0, lastChar - firstChar);
+
+    const glyphs = new Map<number, RtFontGlyph>();
+    let off = 152;
+    for (let i = 0; i < charCount && off + 32 <= raw.length; i++, off += 32) {
+      const charCode = firstChar + i;
+      glyphs.set(charCode, {
+        bmpX: raw.readInt16LE(off + 0),
+        bmpY: raw.readInt16LE(off + 2),
+        w: raw.readInt16LE(off + 4),
+        h: raw.readInt16LE(off + 6),
+        xOffset: raw.readInt16LE(off + 8),
+        yOffset: raw.readInt16LE(off + 10),
+        xAdvance: raw.readInt16LE(off + 28),
+      });
+    }
+
+    const colorStates = new Map<string, string>();
+    for (let i = 0; i < numStates && off + 8 <= raw.length; i++, off += 8) {
+      const r = raw[off + 1];
+      const g = raw[off + 2];
+      const b = raw[off + 3];
+      const ch = String.fromCharCode(raw[off + 4]);
+      colorStates.set(
+        ch,
+        `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`
+      );
+    }
+
+    const kerning = new Map<number, number>();
+    for (let i = 0; i < numKerning && off + 6 <= raw.length; i++, off += 6) {
+      const first = raw.readInt16LE(off);
+      const second = raw.readInt16LE(off + 2);
+      const amount = raw.readInt16LE(off + 4);
+      kerning.set((first << 16) | (second & 0xffff), amount);
+    }
+
+    const rttexIdx = raw.indexOf(Buffer.from("RTTXTR"), off);
+    const atlas = rttexIdx !== -1 ? this.decodeRttexBuffer(raw.subarray(rttexIdx)) : null;
+    if (!atlas) {
+      this.rtfontCache.set(vfsPath, null);
+      return null;
+    }
+
+    const parsed: DecodedRtFont = {
+      lineHeight,
+      lineSpacing,
+      blankCharWidth,
+      firstChar,
+      lastChar,
+      glyphs,
+      kerning,
+      colorStates,
+      atlas,
+    };
+    this.rtfontCache.set(vfsPath, parsed);
+    return parsed;
   }
 
   private cropTile32(sheet: DecodedSheet, tileX: number, tileY: number): Buffer | null {
@@ -366,12 +561,9 @@ export class ItemIconRenderer {
   }
 
   /** Decodes any packed /game/*.rttex texture (avatar parts, skies, clouds...). */
-  public getPackedTexture(
-    relGamePath: string
-  ): { width: number; height: number; rgba: Buffer } | null {
+  public getPackedTexture(relGamePath: string): DecodedSheet | null {
     this.ensureInitialized();
-    const sheet = this.getDecodedSheet(relGamePath);
-    return sheet ? { width: sheet.width, height: sheet.height, rgba: sheet.rgba } : null;
+    return this.getDecodedSheet(relGamePath);
   }
 
   public getIconPng(itemId: number): Buffer {
@@ -446,9 +638,11 @@ export class ItemIconRenderer {
       const sheet = this.getDecodedSheet(cand);
       if (!sheet) continue;
 
+      const isIconSheet = cand.endsWith("_icon.rttex");
+      const isShoesIcon = isIconSheet && meta.actionType === 20 && meta.clothingType === 3;
       let ix = meta.tx;
-      let iy = meta.ty;
-      if (!cand.endsWith("_icon.rttex")) {
+      let iy = isShoesIcon ? meta.ty * 2 : meta.ty;
+      if (!isIconSheet) {
         if (meta.spreadType === 2 || meta.spreadType === 5) {
           ix += 4;
           iy += 1;

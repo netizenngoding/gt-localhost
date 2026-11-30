@@ -4,7 +4,12 @@ import path from "node:path";
 import type { ServerContext } from "../database/context";
 import type { PlayerSession } from "../database/peer";
 import { getPlayerHead } from "./service";
-import { ensureRpcHeadAsset, getCachedRpcHeadAsset } from "./rpc-assets";
+import {
+  ensureRpcHeadAsset,
+  getCachedRpcHeadAsset,
+  headHash,
+  rpcHeadAssetsExhausted,
+} from "./rpc-assets";
 
 /**
  * Optional local Discord Rich Presence bridge.
@@ -42,6 +47,10 @@ let reconnectTimer: NodeJS.Timeout | null = null;
 let updateTimer: NodeJS.Timeout | null = null;
 let lastActivityJson = "";
 let lastPipe = "";
+/** Head hashes already offered to Discord; each avatar is uploaded (or attempted) once. */
+const rpcHeadUploadTried = new Set<string>();
+/** Re-entrancy latch: presenceActivity must never recurse into sendActivity. */
+let activitySending = false;
 let connectedOnce = false;
 let readyLogged = false;
 
@@ -112,11 +121,25 @@ function presenceActivity(): Record<string, unknown> | null {
   const players = context?.sessions.size || 1;
   const head = getPlayerHead(session.account.deviceKey) || getPlayerHead(session.peer.clientDeviceId || "");
   const headAsset = getCachedRpcHeadAsset(head);
-  if (head && !headAsset) {
-    void ensureRpcHeadAsset(head).then(() => {
-      lastActivityJson = "";
-      sendActivity();
-    });
+  // Uploading a head must happen at most once per avatar. ensureRpcHeadAsset resolves
+  // immediately with null once Discord's 120 asset slots are used up, and the old
+  // unconditional re-send in the callback re-entered presenceActivity() with the same
+  // uncached head: sendActivity -> promise -> sendActivity forever. That microtask loop
+  // never yields to the event loop, so the server stopped answering and every player was
+  // dropped right after entering a world (the presence refresh runs on world entry).
+  if (head && !headAsset && !rpcHeadAssetsExhausted()) {
+    const headKey = headHash(head);
+    if (!rpcHeadUploadTried.has(headKey)) {
+      if (rpcHeadUploadTried.size > 500) rpcHeadUploadTried.clear();
+      rpcHeadUploadTried.add(headKey);
+      void ensureRpcHeadAsset(head).then((attempted) => {
+        // Only wake sendActivity when an asset key really exists now; a null result must
+        // not retrigger the same attempt.
+        if (!attempted) return;
+        lastActivityJson = "";
+        sendActivity();
+      });
+    }
   }
   let startedAt = activityStartedAt.get(session.account.userId);
   if (!startedAt) {
@@ -141,6 +164,16 @@ function presenceActivity(): Record<string, unknown> | null {
 
 function sendActivity(): void {
   if (!handshakeDone) return;
+  if (activitySending) return;
+  activitySending = true;
+  try {
+    writeActivityFrame();
+  } finally {
+    activitySending = false;
+  }
+}
+
+function writeActivityFrame(): void {
   const activity = presenceActivity();
   const key = JSON.stringify(activity);
   if (key === lastActivityJson) return;

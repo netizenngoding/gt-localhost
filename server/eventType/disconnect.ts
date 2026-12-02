@@ -7,6 +7,7 @@ export function onPeerDisconnect(ctx: ServerContext, peer: ENetServerPeer): void
   if (!session) return;
 
   peer.userData = null;
+  console.log(`[diag] disconnect ${session.account.name} netId=${session.netId} world=${session.world?.name ?? "-"}`);
   ctx.leaveCurrentWorld(session);
   ctx.sessions.delete(session);
   liveSessions.delete(session);

@@ -771,7 +771,9 @@ export function handleTileEditDialogReturn(
     if (kv.door_id !== undefined) {
       tile.extra.id = clean(kv.door_id, 11).toUpperCase();
     }
-    if (kv.checkbox_locked !== undefined && world.ownerUserId) {
+    // The dialog only offers the checkbox in owned worlds; without an answer a new door
+    // keeps the private (locked) default instead of leaking its destination to visitors.
+    if (kv.checkbox_locked !== undefined) {
       if (kv.checkbox_locked === "1") tile.flags |= TILE_FLAG_PUBLIC;
       else tile.flags &= ~TILE_FLAG_PUBLIC;
     }

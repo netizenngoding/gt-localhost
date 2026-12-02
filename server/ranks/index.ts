@@ -2,6 +2,7 @@ import type { PlayerAccount, PlayerSession } from "../database/peer";
 import { RANKS, isRank, type Permission, type RankId } from "./definitions";
 import { allRanks, rankDef, setAssignment, assignmentOf } from "./registry";
 import { notifyRenderWorldDirty } from "../world/render_events";
+import { titleDecoration } from "../titles/service";
 export { RANKS, type RankId } from "./definitions";
 export type { Permission, RankDefinition } from "./registry";
 export { allRanks, rankDef, ALL_PERMISSIONS, createRank, deleteRank, updateRank, setAssignment, assignmentOf, reloadRanks, saveRanks, rankExists } from "./registry";
@@ -42,11 +43,12 @@ const WORLD_LOCK_ITEM_IDS = [242, 1796, 7188, 11550];
 
 export function displayName(session: PlayerSession): string {
   // Display text cannot supply @, newline or packet delimiters.
+  // A /nick alias replaces the visible name but keeps every decoration
+  // (rank colour + equipped titles), so titles never disappear on a nickname.
   const rawNick = session.account.nickname?.trim();
-  if (rawNick) {
-    return rawNick.replace(/[|\r\n\0]/g, "").slice(0, 24) + "``";
-  }
-  const name = session.account.name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 18);
+  const name = rawNick
+    ? rawNick.replace(/[|\r\n\0`]/g, "").slice(0, 24)
+    : session.account.name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 18);
   const rank = rankOf(session.account);
   const def = RANKS[rank];
   let prefix: string = def.prefix;
@@ -61,10 +63,24 @@ export function displayName(session: PlayerSession): string {
     )
       prefix = "`^";
   }
-  return `${prefix}${name}\`\``;
+  // Nicknames never carry a rank prefix (no impersonating "@", "[STREAMER]", ...).
+  const shownPrefix = rawNick ? "" : prefix;
+  // An equipped title colour (e.g. red "Dr. ") paints the WHOLE visible name,
+  // rank prefix included, so its own colour codes are dropped first.
+  const title = titleDecoration(session.account);
+  const paintedPrefix = title.colour ? shownPrefix.replace(/`./g, "") : shownPrefix;
+  return `${title.colour}${paintedPrefix}${title.prefix}${name}${title.suffix}\`\``;
 }
 
 /** Chat text colour for a rank (AstroVerse `chatcolor`). */
+/** Same decoration as displayName, for accounts that are offline (lock owners). */
+export function decoratedName(account: PlayerAccount): string {
+  const def = RANKS[rankOf(account)];
+  const title = titleDecoration(account);
+  const prefix = title.colour ? def.prefix.replace(/`./g, "") : def.prefix;
+  return `${title.colour}${prefix}${title.prefix}${account.name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 18)}${title.suffix}`;
+}
+
 export function chatColorOf(account: Pick<PlayerAccount, "rank">): string {
   return RANKS[rankOf(account)].chatColor;
 }

@@ -13,6 +13,9 @@
   "use strict";
 
   const PREF_KEY = "magnolia_modern_sidebar_hud";
+  // Quick fix: sidebar temporarily disabled for everyone (Options checkbox is ignored while
+  // this is true). Flip to false to bring the native WorldUI sidebar back.
+  const HUD_DISABLED = true;
 
   const BLOCKING_MENUS = [
     "GenericDialog",
@@ -55,11 +58,13 @@
   let portraitSettleAt = 0;
   let portraitCapturing = false;
 
-  let enabled = true;
-  try {
-    const saved = localStorage.getItem(PREF_KEY);
-    if (saved === "0" || saved === "false") enabled = false;
-  } catch (_) {}
+  let enabled = !HUD_DISABLED;
+  if (!HUD_DISABLED) {
+    try {
+      const saved = localStorage.getItem(PREF_KEY);
+      if (saved === "0" || saved === "false") enabled = false;
+    } catch (_) {}
+  }
 
   const state = {
     netId: 0,
@@ -1002,6 +1007,7 @@
   }
 
   async function prewarm(options = {}) {
+    if (HUD_DISABLED) return null;
     // Fetch all RML/RCSS/font payloads in one request and build the hidden
     // WorldUI document while the startup loader is still visible. The first
     // world frame then only has to show it, not parse it.
@@ -1064,6 +1070,7 @@
   }
 
   function setEnabled(flag) {
+    if (HUD_DISABLED) return;
     enabled = !!flag;
     try {
       localStorage.setItem(PREF_KEY, enabled ? "1" : "0");

@@ -34,7 +34,9 @@ import { DialogBuilder } from "../../tools/create_dialog";
 import { stripGtColors } from "../../tools/string";
 
 export const DISPLAY_SHELF_IDS = new Set([3794, 10190, 10552]);
-export const DONATION_BOX_IDS = new Set([1452, 10784]);
+// 1452/10784 are the Donation Boxes; 1390 is the Holiday Gift Box, which the
+// client also flags as actionType 47 and behaves exactly like a donation box.
+export const DONATION_BOX_IDS = new Set([1390, 1452, 10784]);
 export const MAILBOX_IDS = new Set([656, 1006]);
 export const BULLETIN_BOARD_IDS = new Set([658, 3524]);
 export const STORAGE_BOX_IDS = new Set([4516, 6286, 6288, 6290, 8878]);

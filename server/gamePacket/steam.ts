@@ -18,7 +18,7 @@ import { broadcastSetPos } from "../onVariant/OnSetPos";
 import { stripGtColors } from "../tools/string";
 import { notifyRenderWorldDirty } from "../world/render_events";
 import { applyHazardHit } from "../action/hazards";
-import { addEngineHeat, engineHeatOf, isSpikeRaised, markVentHot, toggleSpikeRaised } from "./steam_state";
+import { addEngineHeat, engineHeatOf, isSpikeRaised, markVentHot, setSpikeRaised } from "./steam_state";
 
 // Item ids taken straight from the items database (actionType 69/70/71/79/82) and from
 // the about-text of every Steam Pack block.
@@ -68,8 +68,8 @@ const BELOW_POWERED = new Set<number>([STEAM_SPIKES, STEAM_LAMP]);
 
 // AstroVerse server_pool.h:1361 echoes a type 32 packet for the activated tile so every
 // peer replays the steam burst. Byte 3 of the tank header (count2 here) carries the scenario.
-// netID stays 0 exactly like the reference (`data_.netID` is zero-initialised) - a -1 netID
-// made the client drop the burst, which is why the Steam Stomper never animated.
+// netID stays 0 exactly like the reference (`data_.netID` is zero-initialised); a -1 netID
+// made the client drop the steam-puff packet. This is separate from the Stomper's local tile animation.
 const PACKET_STEAM_PUNCH = 32;
 
 // How long the steam front needs for one tile. Growtopia does not document it, but a tile
@@ -95,9 +95,6 @@ const UNIT_COOLDOWN_MS = 800;
 // needs one burst on every tile it crosses, while the same tile must not replay the sprite
 // dozens of times per second (that is what froze the client).
 const BURST_TILE_COOLDOWN_MS = 120;
-/** How long the stomper stays pressed, and the minimum gap before it can be pressed again. */
-const STOMPER_PRESS_MS = 200;
-const STOMPER_RECOVER_MS = 350;
 const LAMP_BURN_MS = 10000;
 const LAUNCHER_CHARGE_MS = 10000;
 
@@ -191,6 +188,9 @@ function sendTile(world: WorldInstance, x: number, y: number): void {
   if (!tile) return;
   sendToWorld(world, makeTileUpdatePacket(x, y, tile, Date.now()));
 }
+
+
+
 
 export interface SteamStep {
   x: number;
@@ -455,24 +455,79 @@ function feedSpiritUnit(ctx: ServerContext, session: PlayerSession, world: World
   steamBurst(world, x, y, scenario, scenario !== 0);
 }
 
-/** Steam Spikes (3772): raised spikes live on the 0x40 tile bit the client renders. */
-function toggleSpikes(ctx: ServerContext, world: WorldInstance, x: number, y: number): void {
-  const tile = tileAt(world, x, y);
-  if (!tile) return;
-  const raised = toggleSpikeRaised(world, x, y);
-  ctx.dirty = true;
-  notifyRenderWorldDirty(world.name);
-  sendTile(world, x, y);
+/**
+ * Steam Spikes (3772): raised spikes live on the 0x40 tile bit the client renders.
+ * Every spike fed by the same steam network goes up together in one wave - the shared
+ * pipe run carries the steam to all of them, so they must not pop one at a time.
+ */
+function toggleSpikes(ctx: ServerContext, world: WorldInstance, x: number, y: number, trace: SteamTrace): void {
+  const cells = spikeCellsForWave(world, x, y, trace);
+  const raised = !cells.every(([cx, cy]) => isSpikeRaised(world, cx, cy));
+  for (const [cx, cy] of cells) {
+    const live = tileAt(world, cx, cy);
+    if (!live || live.fg !== STEAM_SPIKES) continue;
+    setSpikeRaised(world, cx, cy, raised);
+    ctx.dirty = true;
+    notifyRenderWorldDirty(world.name);
+    sendTile(world, cx, cy);
+    steamBurst(world, cx, cy, 0);
+    if (!raised) continue;
+    for (const p of world.peers) {
+      const px = Math.floor((p.x + 10) / 32);
+      // Torso and feet, the same contact test the hazard probe uses.
+      const rows = [Math.floor((p.y + 15) / 32), Math.floor((p.y + 33) / 32)];
+      if (px === cx && rows.includes(cy)) applyHazardHit(ctx, p, "spike");
+    }
+  }
   // The client plays hiss3 when the spikes come up and hiss4 when they go back down.
   broadcastPositionedSfx(world, -1, raised ? "audio/hiss3.wav" : "audio/hiss4.wav", 0);
-  steamBurst(world, x, y, 0);
-  if (!raised) return;
-  for (const p of world.peers) {
-    const px = Math.floor((p.x + 10) / 32);
-    // Torso and feet, the same contact test the hazard probe uses.
-    const rows = [Math.floor((p.y + 15) / 32), Math.floor((p.y + 33) / 32)];
-    if (px === x && rows.includes(y)) applyHazardHit(ctx, p, "spike");
+}
+
+/** Every Steam Spikes tile this wave powers: the sink it reaches plus the spikes that sit
+ *  on the same pipe run (the tracer stops at the first spike, so they are walked here). */
+export function spikeCellsForWave(
+  world: WorldInstance,
+  x: number,
+  y: number,
+  trace: SteamTrace
+): Array<[number, number]> {
+  const cells: Array<[number, number]> = [];
+  const seen = new Set<number>();
+  const add = (cx: number, cy: number): void => {
+    const key = cy * world.width + cx;
+    if (seen.has(key)) return;
+    seen.add(key);
+    cells.push([cx, cy]);
+  };
+  add(x, y);
+  for (const step of trace.sinks) {
+    if (step.tile.fg === STEAM_SPIKES) add(step.x, step.y);
   }
+  // A spike absorbs the wave, so the tracer never walks out of it and never enqueues the
+  // spike next to it. Walk the rising front one tile further: any spike touching this
+  // network (the conductor under it is in trace.steps) rises at the same time.
+  const frontier = new Set<number>(trace.steps.map((step) => step.y * world.width + step.x));
+  frontier.add(y * world.width + x);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const key of Array.from(frontier)) {
+      const cx = key % world.width;
+      const cy = Math.floor(key / world.width);
+      for (const [dx, dy] of NEIGHBOURS) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= world.width || ny >= world.height) continue;
+        const neighbour = tileAt(world, nx, ny);
+        if (!neighbour || neighbour.fg !== STEAM_SPIKES) continue;
+        const neighbourKey = ny * world.width + nx;
+        if (frontier.has(neighbourKey)) continue;
+        frontier.add(neighbourKey);
+        add(nx, ny);
+        grew = true;
+      }
+    }
+  }
+  return cells;
 }
 
 /** Steam Vent (3284): vents the steam out with intense heat for the next 3 seconds. */
@@ -827,81 +882,10 @@ function runSteamWave(
   void session;
 }
 
-/**
- * Steam Stomper press. AstroVerse (server_pool.h:1214) never re-sends the stomper block, so
- * there it just sits still; the only pressed frame this client knows is the tile OPEN bit
- * (TILEFLAG_OPEN = 0x00400000, server-side 0x40 - our serializer writes the u16 at packet
- * +6, i.e. the high half of the client u32, so 0x40 lands exactly on OPEN).
- * The press is therefore a short OPEN pulse, then the block rises again.
- *
- * The release is repeated for two seconds: the client drops a tile update that lands while
- * the block is still animating (the very thing that made the Steam Door stick on the way
- * back, see toggleSteamDoor), and a single release at +200 ms was swallowed, leaving the
- * stomper flattened forever ("ga balik normal"). Every press owns a token, so a newer press
- * cancels the older release timers instead of being un-pressed by them.
- */
-const stomperTokens = new WeakMap<WorldInstance, Map<number, number>>();
-const stomperLastPress = new WeakMap<WorldInstance, Map<number, number>>();
-/** Absolute offsets after the press at which the release is (re)sent. */
-const STOMPER_RELEASE_AT_MS = [STOMPER_PRESS_MS, 500, 800, 1100, 1500, 2000];
-
-function stomperMap(
-  store: WeakMap<WorldInstance, Map<number, number>>,
-  world: WorldInstance
-): Map<number, number> {
-  let map = store.get(world);
-  if (!map) {
-    map = new Map();
-    store.set(world, map);
-  }
-  return map;
-}
-
-function releaseStomper(ctx: ServerContext, world: WorldInstance, x: number, y: number): void {
-  const tile = tileAt(world, x, y);
-  if (!tile) return;
-  if ((tile.flags & TILE_FLAG_OPEN) !== 0) {
-    tile.flags &= ~TILE_FLAG_OPEN;
-    ctx.dirty = true;
-    notifyRenderWorldDirty(world.name);
-  }
-  sendTile(world, x, y);
-  console.log(`[steam] release ${world.name} ${x},${y}`);
-}
-
-function pressStomper(
-  ctx: ServerContext,
-  session: PlayerSession,
-  world: WorldInstance,
-  x: number,
-  y: number
-): void {
-  const tile = tileAt(world, x, y);
-  if (!tile) return;
-  const key = y * world.width + x;
-  const now = Date.now();
-  const lastPress = stomperMap(stomperLastPress, world);
-  if (now < (lastPress.get(key) ?? 0)) return;
-  lastPress.set(key, now + STOMPER_PRESS_MS + STOMPER_RECOVER_MS);
-  const tokens = stomperMap(stomperTokens, world);
-  const token = (tokens.get(key) ?? 0) + 1;
-  tokens.set(key, token);
-  tile.flags |= TILE_FLAG_OPEN;
-  ctx.dirty = true;
-  notifyRenderWorldDirty(world.name);
-  sendTile(world, x, y);
-  console.log(`[steam] press ${world.name} ${x},${y}`);
-  for (const delay of STOMPER_RELEASE_AT_MS) {
-    const timer = setTimeout(() => {
-      // A newer press owns this tile now: its own release schedule must not be cut short.
-      if (tokens.get(key) !== token) return;
-      releaseStomper(ctx, world, x, y);
-    }, delay);
-    if (typeof timer.unref === "function") timer.unref();
-  }
-  void session;
-}
-
+// The client owns the short Stomper animation: its local collision path starts a 500 ms
+// per-tile timer and applies the bounce. AstroVerse does not re-send or set OPEN on the
+// Stomper, so the server only propagates steam here; do not synthesize the local animation
+// by toggling OPEN or sending a Stomper tile update.
 /**
  * Push steam through the network that starts at (x, y) and fire the sink it reaches: the
  * whole connected tube network carries the burst tile by tile, and the closest sink reacts
@@ -915,14 +899,15 @@ export function propagateSteam(
   y: number
 ): SteamTrace {
   const trace = traceSteam(world, x, y, ctx.itemsDb);
-  // The activated block reacts first: the stomper presses down, then the little steam puff.
-  if (tileAt(world, x, y)?.fg === STEAM_STOMPER) pressStomper(ctx, session, world, x, y);
+  // The Stomper squash is entirely client-local (f5010 -> f1479 + f498(tile, 500 ms)). The server
+  // deliberately sends nothing: OPEN is a latched client state, so any server-side frame pulse
+  // leaves the block stuck on the pressed artwork. Only the hiss and the steam puff come from here.
   broadcastPositionedSfx(world, -1, "audio/lil_hiss.wav", 0);
   steamBurst(world, x, y, 0);
   runSteamWave(ctx, session, world, trace, (tile, sx, sy) => {
     if (tile.fg === STEAM_DOOR) toggleSteamDoor(ctx, session, world, tile, sx, sy);
     else if (tile.fg === SPIRIT_STORAGE_UNIT) feedSpiritUnit(ctx, session, world, tile, sx, sy);
-    else if (tile.fg === STEAM_SPIKES) toggleSpikes(ctx, world, sx, sy);
+    else if (tile.fg === STEAM_SPIKES) toggleSpikes(ctx, world, sx, sy, trace);
     else if (tile.fg === STEAM_VENT) ventSteam(world, sx, sy);
     else if (tile.fg === STEAM_LAMP) chargeLamp(ctx, world, sx, sy);
     else if (tile.fg === STEAM_LAUNCHER) chargeLauncher(ctx, world, sx, sy);
@@ -965,40 +950,26 @@ function fireSteamTrigger(ctx: ServerContext, session: PlayerSession, world: Wor
 }
 
 
-/** Vertical speed of the previous movement packet, used to detect the landing frame. */
-const lastVerticalSpeed = new WeakMap<PlayerSession, number>();
-/** Last trigger tile the avatar stepped onto; walking off and back fires the block again. */
+/** Last trigger tile the avatar stepped onto; walking off and back fires it again. */
 const lastSteamStandingTile = new WeakMap<PlayerSession, number>();
 
 /**
- * The movement path fires the triggers too, once per tile the avatar steps onto. The real
- * game fires these blocks when the avatar touches them, and the client's tile-activate
- * request is not dependable for them, so walking/jumping onto a Stomper or Revolver has to
- * work on its own - otherwise the machine sits there and nothing ever fires.
+ * Movement fallback for steam triggers whose native activate request is unreliable.
+ * Do not activate a Stomper here: the client's native collision handler starts the local
+ * 500 ms press/bounce timer and then sends PACKET_TILE_ACTIVATE_REQUEST. The old
+ * position-only fallback fired packet 32 on side/upward overlaps, producing just the puff/
+ * shadow without ever entering the native pressed-frame path. Steam Revolvers still use the
+ * movement fallback because they trigger on running through the tile.
  */
-export function maybeSteamStep(ctx: ServerContext, session: PlayerSession, verticalSpeed = 0): void {
+export function maybeSteamStep(ctx: ServerContext, session: PlayerSession, _verticalSpeed = 0): void {
   const world = session.world;
   if (!world) return;
   const x = Math.floor((session.x + 10) / 32);
-  // Airborne means the avatar jumped into the block or is falling onto it. The Steam Stomper
-  // has to be stomped ("Jump on this to shoot steam below it!"); walking through it on the
-  // ground must not fire it, which is exactly what used to toggle doors under the players.
-  const airborne = Math.abs(verticalSpeed) > 0.5;
-  // Landing frame: the client reports the fall speed while airborne and 0 once the feet hit.
-  // The stomper has to fire on that transition as well, otherwise a jump that lands between
-  // two movement packets never presses it (the block just sat there).
-  const previousVertical = lastVerticalSpeed.get(session) ?? 0;
-  lastVerticalSpeed.set(session, verticalSpeed);
-  const justLanded = !airborne && Math.abs(previousVertical) > 0.5;
   let hitY = -1;
   for (const y of [Math.floor((session.y + 24) / 32), Math.floor((session.y + 33) / 32)]) {
     const tile = tileAt(world, x, y);
     if (!tile) continue;
-    if (tile.fg === STEAM_STOMPER) {
-      if (!airborne && !justLanded) continue;
-      hitY = y;
-      break;
-    }
+    if (tile.fg === STEAM_STOMPER) continue;
     if (tile.fg === STEAM_REVOLVER) {
       hitY = y;
       break;

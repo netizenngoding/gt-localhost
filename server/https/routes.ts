@@ -112,8 +112,9 @@ export function createHttpApp(ctx: ServerContext, rootDir: string, port: number)
     if (!fs.existsSync(loader)) issues.push("File public/MagnoliaClient-1.50.js tidak ada. Ekstrak seluruh patch ke root repository.");
     if (!fs.existsSync(wasm)) issues.push("File data/client/upstream.wasm tidak ada.");
     else if (crypto.createHash("sha256").update(fs.readFileSync(wasm)).digest("hex") !== CLIENT_SHA256) issues.push("File data/client/upstream.wasm tidak cocok dengan versi client yang didukung.");
-    try { await dataPackage.prepare(); }
-    catch (error) { issues.push("Client data belum siap: " + (error instanceof Error ? error.message : String(error)) + ". Upload semua data/client/parts beserta manifest.json atau gunakan client.data asli."); }
+    // client.data is served from the pinned CORS-enabled CDN in RTLoader.js; the local
+    // 342 MB package is only an offline fallback. Do not block browser startup on that
+    // optional file being absent, or the CDN path can never be exercised.
     res.status(issues.length ? 503 : 200).json({ ready: issues.length === 0, issues });
   });
   let clientPromise:Promise<Buffer>|null=null;

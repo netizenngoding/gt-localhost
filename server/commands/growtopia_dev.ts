@@ -2,9 +2,14 @@ import { hasPermission } from "../ranks";
 import type { ServerContext } from "../database/context";
 import type { PlayerSession } from "../database/peer";
 import { OnConsoleMessage } from "../onVariant";
+import { solidAtPoint } from "../gamePacket/anticheat";
+import { handlePlayerMoving } from "../gamePacket/player_moving";
+import { PACKET_STATE, type TankPacket } from "../proton/packet";
+import { broadcastSetPos } from "../onVariant/OnSetPos";
 import { broadcastSetCurrentWeather } from "../onVariant/OnSetCurrentWeather";
 import { worldModerate } from "../action/world-moderation";
 import { runWorldEdit } from "./world_edit";
+import { exportWorldToChat, importPendingWorlds } from "./world_file";
 
 /** Command list for /help, in Growtopia order. The `$ argument highlight is closed with `o. */
 const GROWTOPIA_HELP_ITEMS = [
@@ -155,6 +160,21 @@ export function handleGrowtopiaDevCommand(ctx: ServerContext, session: PlayerSes
       OnConsoleMessage(session, `>> Weather changed to #${id}.`);
       return true;
     }
+    // `/export` is the alias to use while MagnoliaProxy is running: the proxy swallows
+    // `/exportworld` itself, so the chat report only shows when an alias reaches the server.
+    case "exportworld": case "export": {
+      if (!world) { OnConsoleMessage(session, "Enter a world first."); return true; }
+      // Export only reads the world, so anyone standing in it may export it.
+      exportWorldToChat(ctx, session, world);
+      return true;
+    }
+    case "importworld": {
+      if (!world || !controlsWorld(session)) { OnConsoleMessage(session, "Enter a world you manage first."); return true; }
+      const logs = importPendingWorlds(ctx);
+      if (logs.length === 0) OnConsoleMessage(session, ">> No world files waiting in data_store/imports.");
+      for (const line of logs) OnConsoleMessage(session, ">> " + line);
+      return true;
+    }
     case "renameworld": {
       if (!world) { OnConsoleMessage(session, "Enter a world first."); return true; }
       if (!controlsWorld(session)) { OnConsoleMessage(session, "You cannot manage this world."); return true; }
@@ -190,6 +210,77 @@ export function handleGrowtopiaDevCommand(ctx: ServerContext, session: PlayerSes
       ctx.sendInventory(session);
       ctx.savePlayersNow();
       OnConsoleMessage(session, ">> Removed all items.  You po again.");
+      return true;
+    }
+    // Test helper for lock decay: backdate an account's last login.
+    case "lockage": case "lastseen": {
+      const target = ctx.accounts.get((parts[1] || "").toLowerCase()) || ctx.findOnlineSessionByName(parts[1] || "")?.account;
+      const days = Number(parts[2]);
+      if (!target || !Number.isFinite(days) || days < 0) {
+        OnConsoleMessage(session, "Usage: /lockage `$<player> <days>`o - Backdates that account's last login (lock decay test).");
+        return true;
+      }
+      target.lastSeen = Date.now() - Math.floor(days) * 86_400_000;
+      ctx.dirty = true;
+      ctx.savePlayersNow();
+      OnConsoleMessage(session, `>> ${target.name} last seen set to ${Math.floor(days)} days ago.  Punch the lock to test decay.`);
+      return true;
+    }
+    // TEMPORARY test tool (no rank needed): toggles the client noclip flag so a normal
+    // account can walk into blocks and prove the movement anticheat snaps it back.
+    case "noclip": {
+      if (!session.world) { OnConsoleMessage(session, "Enter a world first."); return true; }
+      session.cheats.noclip = !session.cheats.noclip;
+      ctx.sendCharacterState(session);
+      if (!session.cheats.noclip && session.world && solidAtPoint(ctx, session.world, session.x, session.y, session.account.userId)) {
+        if (session.lastSafeX !== undefined && session.lastSafeY !== undefined) {
+          session.x = session.lastSafeX;
+          session.y = session.lastSafeY;
+          broadcastSetPos(session.world, session.netId, session.x, session.y);
+        }
+      }
+      OnConsoleMessage(
+        session,
+        session.cheats.noclip
+          ? "`2Noclip test ON.`o  Walk into a block - the server should snap you back."
+          : "`4Noclip test OFF.`o  Movement anticheat is normal again."
+      );
+      return true;
+    }
+    // TEMPORARY self-test: feeds a fake movement packet into the anticheat and says
+    // whether it was rewound. Works for any rank, no hacked client needed.
+    case "actest": {
+      const w = session.world;
+      if (!w) { OnConsoleMessage(session, "Enter a world first."); return true; }
+      const px = Math.floor((session.x + 10) / 32);
+      const py = Math.floor((session.y + 15) / 32);
+      let foundTx = -1, foundTy = -1;
+      for (let r = 1; r <= 10 && foundTx < 0; r++) {
+        for (let dy = -r; dy <= r && foundTx < 0; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const tx = px + dx, ty = py + dy;
+            if (tx < 0 || ty < 0 || tx >= w.width || ty >= w.height) continue;
+            const tile = w.tiles[ty * w.width + tx];
+            if (!tile?.fg) continue;
+            if (!solidAtPoint(ctx, w, tx * 32 - 10, ty * 32 - 15, session.account.userId)) continue;
+            foundTx = tx;
+            foundTy = ty;
+            break;
+          }
+        }
+      }
+      if (foundTx < 0) { OnConsoleMessage(session, "No blocking foreground block nearby to test."); return true; }
+      const beforeX = session.x, beforeY = session.y;
+      const fake = { type: PACKET_STATE, x: foundTx * 32 - 10, y: foundTy * 32 - 15 } as TankPacket;
+      handlePlayerMoving(session, Buffer.alloc(64), fake, ctx);
+      const rewound = session.x === beforeX && session.y === beforeY;
+      OnConsoleMessage(
+        session,
+        rewound
+          ? `>> Anticheat PASS.  Tile ${foundTx},${foundTy} was refused and the position was rewound.`
+          : `>> Anticheat FAIL.  Tile ${foundTx},${foundTy} was accepted.`
+      );
       return true;
     }
     case "setbit": {

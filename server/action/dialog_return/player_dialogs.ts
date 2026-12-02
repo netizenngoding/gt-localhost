@@ -6,7 +6,10 @@ import { worldModerate, canWorldAct } from '../world-moderation';
 import { addTradeItem, confirmTrade } from '../trade';
 import { addFriendRequest, friendDialogReturn, ignorePlayer } from '../friends';
 import { handleTileEditDialogReturn, showAcceptAccessDialog } from './tile_edit';
+import { openTitleDialog } from './titles';
 import { showAchievements } from "../../progression/commands";
+import { progression } from "../../progression/service";
+import { GROWMOJI_TIERS } from "../../progression/growmoji-levels";
 import { SERVER_CONFIG, SERVER_NAME } from "../../config/branding";
 import { hasPermission, canModerate } from "../../ranks";
 import type { ServerContext } from "../../database/context";
@@ -34,27 +37,34 @@ import { resetDiscordLink, sendDiscordLinkDialog } from "../../discord/service";
 import { startWorldRender } from "../../world/render_world";
 
 export function showGrowmojisDialog(session: PlayerSession): void {
-  const dlg = new DialogBuilder()
-    .setDefaultColor("`o")
-    .addLabelWithIcon("big", "Growmojis", 1366);
-
-  // Exact emoji list from GTPS3 Player.h & World.h
-  const emojis = [
-    "wl", "yes", "no", "love", "oops", "shy", "wink", "tongue", "agree", "sleep", "punch", "music",
-    "build", "megaphone", "sigh", "mad", "wow", "dance", "see-no-evil", "bheart", "heart", "grow",
-    "gems", "kiss", "gtoken", "lol", "smile", "cool", "cry", "vend", "bunny", "cactus", "pine", "peace",
-    "terror", "troll", "evil", "fireworks", "football", "alien", "party", "pizza", "clap", "song", "ghost",
-    "nuke", "halo", "turkey", "gift", "cake", "heartarrow", "lucky", "shamrock", "grin", "ill", "eyes",
-    "weary", "moyai", "plead", "fire", "flirty", "lightbulb", "moneymouth", "nerd", "skull", "trophy", "wilted"
-  ];
-  for (const em of emojis) {
-    dlg.raw(`add_smalltext_forced| (${em}) |left|\n`);
+  // Layout and locking follow the reference capture. Every requirement is a LEVEL
+  // requirement (no friend counts, no event-only chat-locked emotes): the tiers
+  // below unlock at level 1 / 5 / 10 / 15 / 20 / 25 / 30 / 35 and everything else
+  // stays visible but dimmed until that level is reached.
+  // Single source of truth: progression/growmoji-levels.ts. Locked entries stay
+  // visible but dimmed until the player reaches that level.
+  const tiers = GROWMOJI_TIERS;
+  const level = progression(session.account).level;
+  let out = "";
+  out += "set_default_color|`o\n";
+  out += "add_label_with_icon|big|Growmojis|left|1366|\n";
+  out += "add_spacer|small|\n";
+  for (const tier of tiers) {
+    const unlocked = level >= tier.level;
+    if (!unlocked) {
+      out += "add_spacer|small|\n";
+      out += `add_smalltext|\`9You need to be level ${tier.level} to get this Growmoji.\`\`|left|\n`;
+    }
+    for (const em of tier.emojis) {
+      out += unlocked
+        ? `add_smalltext_forced| (${em}) |left|\n`
+        : `add_smalltext_forced_alpha| (${em}) |0.5|left|\n`;
+    }
   }
-  const dialogStr = dlg
-    .addSpacer("small")
-    .addQuickExit()
-    .endDialog("growmoji_dialog", "", "Back");
-  OnDialogRequest(session, dialogStr);
+  out += "add_spacer|small|\n";
+  out += "add_quick_exit|\n";
+  out += "end_dialog|growmoji_dialog||Back|\n";
+  OnDialogRequest(session, out);
 }
 
 export function openBillboardDialog(ctx: ServerContext, session: PlayerSession): void {
@@ -330,6 +340,8 @@ export function handlePlayerDialogsReturn(
       OnDialogRequest(session,dlg.addQuickExit().endDialog('my_worlds','Close',''));
     }
     if(btn==='billboard_edit'){openBillboardDialog(ctx,session);return true;}
+    // AstroVerse wrench title button -> dialogMap["title_edit"].
+    if(btn==='title_edit'){openTitleDialog(session);return true;}
     if(btn==='backpack_menu'){openBackpackMenu(ctx,session);return true;}
     if(btn==='acct_growid')showGrowIdApplyModal(session);
     return true;

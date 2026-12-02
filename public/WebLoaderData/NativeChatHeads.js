@@ -199,7 +199,50 @@
     setLocalPortraitRgba(k,data,size){if(k&&data&&size>0){localKey=k;localRgba={data,size};if(!localCanvas)localCanvas=rgbaToCanvas(localRgba);}},
     localPortraitFresh(){try{const lm=readLocalMeta();if(!lm||!template)return null;const res=capture(lm,true);if(res&&res.canvas){localCanvas=res.canvas;localRgba=res.rgba;localKey=key(lm);}return localCanvas?{canvas:localCanvas,key:localKey,rgba:localRgba}:null;}catch(_e){return null;}},
     wasmExports(){return ex||null;},
-    instantiate(imports,done){fetch('/client/client.wasm',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('WASM HTTP '+r.status);return r.arrayBuffer();}).then(bytes=>WebAssembly.compile(bytes)).then(async mod=>{const reqExports=["portraitDraw","portraitResources","portraitApply","portraitDestroy","rmlSyncConsoleLayout","rmlSetHudEnabled","rmlSetModalOpen","rmlIsInWorld","rmlGetPlayerGems","rmlGetDisplayedGems","rmlOpenStore","rmlSendPacket","rmlPlayClickSound","rmlIsAudioEnabled"];if(!reqExports.every(name=>WebAssembly.Module.exports(mod).some(e=>e.name===name&&e.kind==="function")))throw Error("Server missing audited portrait/RmlUi WASM exports; rebuild the server");const instance=await WebAssembly.instantiate(mod,imports);ex=instance.exports;g.__RML_WASM_EXPORTS=ex;done(instance,mod);}).catch(error=>{console.error('[Chat heads]',error);if(g.showClientStartupError)g.showClientStartupError(String(error));});return {};},
+    instantiate(imports,done){
+      let singleThreadFallback=false;
+      fetch('/client/client.wasm',{cache:'no-store'})
+        .then(r=>{if(!r.ok)throw Error('WASM HTTP '+r.status);return r.arrayBuffer();})
+        .then(bytes=>{
+          // This custom instantiate hook bypasses Emscripten's single-thread fallback.
+          // When the preview iframe is not cross-origin isolated, Module.wasmMemory is
+          // unshared; downgrade the pinned client's shared-memory import flag to match it.
+          const importedMemory=imports&&imports.a&&imports.a.a;
+          const importedBuffer=importedMemory&&importedMemory.buffer;
+          const memoryIsShared=typeof globalThis.SharedArrayBuffer==='function'&&importedBuffer instanceof globalThis.SharedArrayBuffer;
+          if(!memoryIsShared){
+            const rawBytes=new Uint8Array(bytes);
+            let downgraded=false;
+            for(let i=8;i<8192&&i+6<rawBytes.length;i++){
+              if(rawBytes[i]===1&&rawBytes[i+1]===97&&rawBytes[i+2]===1&&rawBytes[i+3]===97&&rawBytes[i+4]===2&&rawBytes[i+5]===3){
+                rawBytes[i+5]=1;
+                downgraded=true;
+                break;
+              }
+            }
+            if(!downgraded)throw Error('Could not downgrade the pinned WASM shared-memory import for single-thread mode');
+            singleThreadFallback=true;
+            bytes=rawBytes;
+          }
+          return WebAssembly.compile(bytes);
+        })
+        .then(async mod=>{
+          const reqExports=["portraitDraw","portraitResources","portraitApply","portraitDestroy","rmlSyncConsoleLayout","rmlSetHudEnabled","rmlSetModalOpen","rmlIsInWorld","rmlGetPlayerGems","rmlGetDisplayedGems","rmlOpenStore","rmlSendPacket","rmlPlayClickSound","rmlIsAudioEnabled"];
+          if(!reqExports.every(name=>WebAssembly.Module.exports(mod).some(e=>e.name===name&&e.kind==="function")))throw Error("Server missing audited portrait/RmlUi WASM exports; rebuild the server");
+          const instance=await WebAssembly.instantiate(mod,imports);
+          ex=instance.exports;
+          g.__RML_WASM_EXPORTS=ex;
+          done(instance,mod);
+        })
+        .catch(error=>{
+          const memory=imports&&imports.a&&imports.a.a;
+          const buffer=memory&&memory.buffer;
+          const detail='WASM memory diagnostic: SAB='+typeof globalThis.SharedArrayBuffer+', crossOriginIsolated='+String(globalThis.crossOriginIsolated)+', fallbackApplied='+singleThreadFallback+', importedBuffer='+(buffer&&buffer.constructor?buffer.constructor.name:'missing');
+          console.error('[Chat heads]',error,detail);
+          if(g.showClientStartupError)g.showClientStartupError(String(error)+'\n'+detail);
+        });
+      return {};
+    },
     // Read-only diagnostics: no privilege-changing endpoints or equipment mutation.
     diagnostics(){return {...stats,entries:rows.size,portraits:cache.size};}
   };

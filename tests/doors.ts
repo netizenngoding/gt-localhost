@@ -63,6 +63,7 @@ async function main(): Promise<void> {
     dirty: false,
     itemsDb: { get: (id: number) => defs[id] },
     savePlayersNow() {},
+    requestPlayersSave() {},
     findAccountByUserId() { return null; },
     savePersistentState() {},
     exitToWorldSelect() { travelled.push("EXIT"); },

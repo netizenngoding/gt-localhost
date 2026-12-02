@@ -5021,8 +5021,8 @@ var require_node = __commonJS({
           }
           break;
         case "FILE":
-          var fs16 = require("fs");
-          stream2 = new fs16.SyncWriteStream(fd2, { autoClose: false });
+          var fs17 = require("fs");
+          stream2 = new fs17.SyncWriteStream(fd2, { autoClose: false });
           stream2._type = "fs";
           break;
         case "PIPE":
@@ -8674,10 +8674,10 @@ var require_raw_body = __commonJS({
       if (done) {
         return readStream(stream, encoding, length, limit, wrap(done));
       }
-      return new Promise(function executor(resolve, reject) {
+      return new Promise(function executor(resolve2, reject) {
         readStream(stream, encoding, length, limit, function onRead(err, buf) {
           if (err) return reject(err);
-          resolve(buf);
+          resolve2(buf);
         });
       });
     }
@@ -17824,11 +17824,11 @@ var require_mime_types = __commonJS({
       }
       return exts[0];
     }
-    function lookup(path17) {
-      if (!path17 || typeof path17 !== "string") {
+    function lookup(path18) {
+      if (!path18 || typeof path18 !== "string") {
         return false;
       }
-      var extension3 = extname("x." + path17).toLowerCase().substr(1);
+      var extension3 = extname("x." + path18).toLowerCase().substr(1);
       if (!extension3) {
         return false;
       }
@@ -21613,7 +21613,7 @@ var require_path_to_regexp = __commonJS({
   "node_modules/path-to-regexp/index.js"(exports2, module2) {
     module2.exports = pathToRegexp;
     var MATCHING_GROUP_REGEXP = /\\.|\((?:\?<(.*?)>)?(?!\?)/g;
-    function pathToRegexp(path17, keys, options) {
+    function pathToRegexp(path18, keys, options) {
       options = options || {};
       keys = keys || [];
       var strict = options.strict;
@@ -21627,8 +21627,8 @@ var require_path_to_regexp = __commonJS({
       var pos = 0;
       var backtrack = "";
       var m;
-      if (path17 instanceof RegExp) {
-        while (m = MATCHING_GROUP_REGEXP.exec(path17.source)) {
+      if (path18 instanceof RegExp) {
+        while (m = MATCHING_GROUP_REGEXP.exec(path18.source)) {
           if (m[0][0] === "\\") continue;
           keys.push({
             name: m[1] || name++,
@@ -21636,18 +21636,18 @@ var require_path_to_regexp = __commonJS({
             offset: m.index
           });
         }
-        return path17;
+        return path18;
       }
-      if (Array.isArray(path17)) {
-        path17 = path17.map(function(value) {
+      if (Array.isArray(path18)) {
+        path18 = path18.map(function(value) {
           return pathToRegexp(value, keys, options).source;
         });
-        return new RegExp(path17.join("|"), flags);
+        return new RegExp(path18.join("|"), flags);
       }
-      if (typeof path17 !== "string") {
+      if (typeof path18 !== "string") {
         throw new TypeError("path must be a string, array of strings, or regular expression");
       }
-      path17 = path17.replace(
+      path18 = path18.replace(
         /\\.|(\/)?(\.)?:(\w+)(\(.*?\))?(\*)?(\?)?|[.*]|\/\(/g,
         function(match, slash, format, key, capture, star, optional, offset) {
           if (match[0] === "\\") {
@@ -21664,7 +21664,7 @@ var require_path_to_regexp = __commonJS({
           if (slash || format) {
             backtrack = "";
           } else {
-            backtrack += path17.slice(pos, offset);
+            backtrack += path18.slice(pos, offset);
           }
           pos = offset + match.length;
           if (match === "*") {
@@ -21694,7 +21694,7 @@ var require_path_to_regexp = __commonJS({
           return result;
         }
       );
-      while (m = MATCHING_GROUP_REGEXP.exec(path17)) {
+      while (m = MATCHING_GROUP_REGEXP.exec(path18)) {
         if (m[0][0] === "\\") continue;
         if (keysOffset + i === keys.length || keys[keysOffset + i].offset > m.index) {
           keys.splice(keysOffset + i, 0, {
@@ -21706,13 +21706,13 @@ var require_path_to_regexp = __commonJS({
         }
         i++;
       }
-      path17 += strict ? "" : path17[path17.length - 1] === "/" ? "?" : "/?";
+      path18 += strict ? "" : path18[path18.length - 1] === "/" ? "?" : "/?";
       if (end) {
-        path17 += "$";
-      } else if (path17[path17.length - 1] !== "/") {
-        path17 += lookahead ? "(?=/|$)" : "(?:/|$)";
+        path18 += "$";
+      } else if (path18[path18.length - 1] !== "/") {
+        path18 += lookahead ? "(?=/|$)" : "(?:/|$)";
       }
-      return new RegExp("^" + path17, flags);
+      return new RegExp("^" + path18, flags);
     }
   }
 });
@@ -21725,19 +21725,19 @@ var require_layer = __commonJS({
     var debug = require_src()("express:router:layer");
     var hasOwnProperty = Object.prototype.hasOwnProperty;
     module2.exports = Layer;
-    function Layer(path17, options, fn) {
+    function Layer(path18, options, fn) {
       if (!(this instanceof Layer)) {
-        return new Layer(path17, options, fn);
+        return new Layer(path18, options, fn);
       }
-      debug("new %o", path17);
+      debug("new %o", path18);
       var opts = options || {};
       this.handle = fn;
       this.name = fn.name || "<anonymous>";
       this.params = void 0;
       this.path = void 0;
-      this.regexp = pathRegexp(path17, this.keys = [], opts);
-      this.regexp.fast_star = path17 === "*";
-      this.regexp.fast_slash = path17 === "/" && opts.end === false;
+      this.regexp = pathRegexp(path18, this.keys = [], opts);
+      this.regexp.fast_star = path18 === "*";
+      this.regexp.fast_slash = path18 === "/" && opts.end === false;
     }
     Layer.prototype.handle_error = function handle_error(error, req, res, next) {
       var fn = this.handle;
@@ -21761,20 +21761,20 @@ var require_layer = __commonJS({
         next(err);
       }
     };
-    Layer.prototype.match = function match(path17) {
+    Layer.prototype.match = function match(path18) {
       var match2;
-      if (path17 != null) {
+      if (path18 != null) {
         if (this.regexp.fast_slash) {
           this.params = {};
           this.path = "";
           return true;
         }
         if (this.regexp.fast_star) {
-          this.params = { "0": decode_param(path17) };
-          this.path = path17;
+          this.params = { "0": decode_param(path18) };
+          this.path = path18;
           return true;
         }
-        match2 = this.regexp.exec(path17);
+        match2 = this.regexp.exec(path18);
       }
       if (!match2) {
         this.params = void 0;
@@ -21867,10 +21867,10 @@ var require_route = __commonJS({
     var slice = Array.prototype.slice;
     var toString = Object.prototype.toString;
     module2.exports = Route;
-    function Route(path17) {
-      this.path = path17;
+    function Route(path18) {
+      this.path = path18;
       this.stack = [];
-      debug("new %o", path17);
+      debug("new %o", path18);
       this.methods = {};
     }
     Route.prototype._handles_method = function _handles_method(method) {
@@ -22082,8 +22082,8 @@ var require_router = __commonJS({
         if (++sync > 100) {
           return setImmediate(next, err);
         }
-        var path17 = getPathname(req);
-        if (path17 == null) {
+        var path18 = getPathname(req);
+        if (path18 == null) {
           return done(layerError);
         }
         var layer;
@@ -22091,7 +22091,7 @@ var require_router = __commonJS({
         var route;
         while (match !== true && idx < stack.length) {
           layer = stack[idx++];
-          match = matchLayer(layer, path17);
+          match = matchLayer(layer, path18);
           route = layer.route;
           if (typeof match !== "boolean") {
             layerError = layerError || match;
@@ -22129,18 +22129,18 @@ var require_router = __commonJS({
           } else if (route) {
             layer.handle_request(req, res, next);
           } else {
-            trim_prefix(layer, layerError, layerPath, path17);
+            trim_prefix(layer, layerError, layerPath, path18);
           }
           sync = 0;
         });
       }
-      function trim_prefix(layer, layerError, layerPath, path17) {
+      function trim_prefix(layer, layerError, layerPath, path18) {
         if (layerPath.length !== 0) {
-          if (layerPath !== path17.slice(0, layerPath.length)) {
+          if (layerPath !== path18.slice(0, layerPath.length)) {
             next(layerError);
             return;
           }
-          var c = path17[layerPath.length];
+          var c = path18[layerPath.length];
           if (c && c !== "/" && c !== ".") return next(layerError);
           debug("trim prefix (%s) from url %s", layerPath, req.url);
           removed = layerPath;
@@ -22218,7 +22218,7 @@ var require_router = __commonJS({
     };
     proto.use = function use(fn) {
       var offset = 0;
-      var path17 = "/";
+      var path18 = "/";
       if (typeof fn !== "function") {
         var arg = fn;
         while (Array.isArray(arg) && arg.length !== 0) {
@@ -22226,7 +22226,7 @@ var require_router = __commonJS({
         }
         if (typeof arg !== "function") {
           offset = 1;
-          path17 = fn;
+          path18 = fn;
         }
       }
       var callbacks = flatten(slice.call(arguments, offset));
@@ -22238,8 +22238,8 @@ var require_router = __commonJS({
         if (typeof fn !== "function") {
           throw new TypeError("Router.use() requires a middleware function but got a " + gettype(fn));
         }
-        debug("use %o %s", path17, fn.name || "<anonymous>");
-        var layer = new Layer(path17, {
+        debug("use %o %s", path18, fn.name || "<anonymous>");
+        var layer = new Layer(path18, {
           sensitive: this.caseSensitive,
           strict: false,
           end: false
@@ -22249,9 +22249,9 @@ var require_router = __commonJS({
       }
       return this;
     };
-    proto.route = function route(path17) {
-      var route2 = new Route(path17);
-      var layer = new Layer(path17, {
+    proto.route = function route(path18) {
+      var route2 = new Route(path18);
+      var layer = new Layer(path18, {
         sensitive: this.caseSensitive,
         strict: this.strict,
         end: true
@@ -22261,8 +22261,8 @@ var require_router = __commonJS({
       return route2;
     };
     methods.concat("all").forEach(function(method) {
-      proto[method] = function(path17) {
-        var route = this.route(path17);
+      proto[method] = function(path18) {
+        var route = this.route(path18);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
       };
@@ -22298,9 +22298,9 @@ var require_router = __commonJS({
       }
       return toString.call(obj).replace(objectRegExp, "$1");
     }
-    function matchLayer(layer, path17) {
+    function matchLayer(layer, path18) {
       try {
-        return layer.match(path17);
+        return layer.match(path18);
       } catch (err) {
         return err;
       }
@@ -22418,13 +22418,13 @@ var require_view = __commonJS({
   "node_modules/express/lib/view.js"(exports2, module2) {
     "use strict";
     var debug = require_src()("express:view");
-    var path17 = require("path");
-    var fs16 = require("fs");
-    var dirname = path17.dirname;
-    var basename = path17.basename;
-    var extname = path17.extname;
-    var join = path17.join;
-    var resolve = path17.resolve;
+    var path18 = require("path");
+    var fs17 = require("fs");
+    var dirname = path18.dirname;
+    var basename2 = path18.basename;
+    var extname = path18.extname;
+    var join2 = path18.join;
+    var resolve2 = path18.resolve;
     module2.exports = View;
     function View(name, options) {
       var opts = options || {};
@@ -22453,39 +22453,39 @@ var require_view = __commonJS({
       this.path = this.lookup(fileName);
     }
     View.prototype.lookup = function lookup(name) {
-      var path18;
+      var path19;
       var roots = [].concat(this.root);
       debug('lookup "%s"', name);
-      for (var i = 0; i < roots.length && !path18; i++) {
+      for (var i = 0; i < roots.length && !path19; i++) {
         var root = roots[i];
-        var loc = resolve(root, name);
+        var loc = resolve2(root, name);
         var dir = dirname(loc);
-        var file = basename(loc);
-        path18 = this.resolve(dir, file);
+        var file = basename2(loc);
+        path19 = this.resolve(dir, file);
       }
-      return path18;
+      return path19;
     };
     View.prototype.render = function render(options, callback) {
       debug('render "%s"', this.path);
       this.engine(this.path, options, callback);
     };
-    View.prototype.resolve = function resolve2(dir, file) {
+    View.prototype.resolve = function resolve3(dir, file) {
       var ext = this.ext;
-      var path18 = join(dir, file);
-      var stat = tryStat(path18);
+      var path19 = join2(dir, file);
+      var stat = tryStat(path19);
       if (stat && stat.isFile()) {
-        return path18;
+        return path19;
       }
-      path18 = join(dir, basename(file, ext), "index" + ext);
-      stat = tryStat(path18);
+      path19 = join2(dir, basename2(file, ext), "index" + ext);
+      stat = tryStat(path19);
       if (stat && stat.isFile()) {
-        return path18;
+        return path19;
       }
     };
-    function tryStat(path18) {
-      debug('stat "%s"', path18);
+    function tryStat(path19) {
+      debug('stat "%s"', path19);
       try {
-        return fs16.statSync(path18);
+        return fs17.statSync(path19);
       } catch (e) {
         return void 0;
       }
@@ -22557,7 +22557,7 @@ var require_content_disposition = __commonJS({
     "use strict";
     module2.exports = contentDisposition;
     module2.exports.parse = parse;
-    var basename = require("path").basename;
+    var basename2 = require("path").basename;
     var Buffer2 = require_safe_buffer().Buffer;
     var ENCODE_URL_ATTR_CHAR_REGEXP = /[\x00-\x20"'()*,/:;<=>?@[\\\]{}\x7f]/g;
     var HEX_ESCAPE_REGEXP = /%[0-9A-Fa-f]{2}/;
@@ -22593,9 +22593,9 @@ var require_content_disposition = __commonJS({
       if (typeof fallback === "string" && NON_LATIN1_REGEXP.test(fallback)) {
         throw new TypeError("fallback must be ISO-8859-1 string");
       }
-      var name = basename(filename);
+      var name = basename2(filename);
       var isQuotedString = TEXT_REGEXP.test(name);
-      var fallbackName = typeof fallback !== "string" ? fallback && getlatin1(name) : basename(fallback);
+      var fallbackName = typeof fallback !== "string" ? fallback && getlatin1(name) : basename2(fallback);
       var hasFallback = typeof fallbackName === "string" && fallbackName !== name;
       if (hasFallback || !isQuotedString || HEX_ESCAPE_REGEXP.test(name)) {
         params["filename*"] = name;
@@ -22839,8 +22839,8 @@ var require_types = __commonJS({
 // node_modules/mime/mime.js
 var require_mime = __commonJS({
   "node_modules/mime/mime.js"(exports2, module2) {
-    var path17 = require("path");
-    var fs16 = require("fs");
+    var path18 = require("path");
+    var fs17 = require("fs");
     function Mime() {
       this.types = /* @__PURE__ */ Object.create(null);
       this.extensions = /* @__PURE__ */ Object.create(null);
@@ -22861,7 +22861,7 @@ var require_mime = __commonJS({
     };
     Mime.prototype.load = function(file) {
       this._loading = file;
-      var map = {}, content = fs16.readFileSync(file, "ascii"), lines = content.split(/[\r\n]+/);
+      var map = {}, content = fs17.readFileSync(file, "ascii"), lines = content.split(/[\r\n]+/);
       lines.forEach(function(line) {
         var fields = line.replace(/\s*#.*|^\s*|\s*$/g, "").split(/\s+/);
         map[fields.shift()] = fields;
@@ -22869,8 +22869,8 @@ var require_mime = __commonJS({
       this.define(map);
       this._loading = null;
     };
-    Mime.prototype.lookup = function(path18, fallback) {
-      var ext = path18.replace(/^.*[\.\/\\]/, "").toLowerCase();
+    Mime.prototype.lookup = function(path19, fallback) {
+      var ext = path19.replace(/^.*[\.\/\\]/, "").toLowerCase();
       return this.types[ext] || fallback || this.default_type;
     };
     Mime.prototype.extension = function(mimeType) {
@@ -23099,33 +23099,33 @@ var require_send = __commonJS({
     var escapeHtml = require_escape_html();
     var etag = require_etag();
     var fresh = require_fresh();
-    var fs16 = require("fs");
+    var fs17 = require("fs");
     var mime = require_mime();
     var ms = require_ms2();
     var onFinished = require_on_finished();
     var parseRange = require_range_parser();
-    var path17 = require("path");
+    var path18 = require("path");
     var statuses = require_statuses();
     var Stream = require("stream");
     var util = require("util");
-    var extname = path17.extname;
-    var join = path17.join;
-    var normalize = path17.normalize;
-    var resolve = path17.resolve;
-    var sep = path17.sep;
+    var extname = path18.extname;
+    var join2 = path18.join;
+    var normalize = path18.normalize;
+    var resolve2 = path18.resolve;
+    var sep = path18.sep;
     var BYTES_RANGE_REGEXP = /^ *bytes=/;
     var MAX_MAXAGE = 60 * 60 * 24 * 365 * 1e3;
     var UP_PATH_REGEXP = /(?:^|[\\/])\.\.(?:[\\/]|$)/;
     module2.exports = send;
     module2.exports.mime = mime;
-    function send(req, path18, options) {
-      return new SendStream(req, path18, options);
+    function send(req, path19, options) {
+      return new SendStream(req, path19, options);
     }
-    function SendStream(req, path18, options) {
+    function SendStream(req, path19, options) {
       Stream.call(this);
       var opts = options || {};
       this.options = opts;
-      this.path = path18;
+      this.path = path19;
       this.req = req;
       this._acceptRanges = opts.acceptRanges !== void 0 ? Boolean(opts.acceptRanges) : true;
       this._cacheControl = opts.cacheControl !== void 0 ? Boolean(opts.cacheControl) : true;
@@ -23148,7 +23148,7 @@ var require_send = __commonJS({
       this._maxage = opts.maxAge || opts.maxage;
       this._maxage = typeof this._maxage === "string" ? ms(this._maxage) : Number(this._maxage);
       this._maxage = !isNaN(this._maxage) ? Math.min(Math.max(0, this._maxage), MAX_MAXAGE) : 0;
-      this._root = opts.root ? resolve(opts.root) : null;
+      this._root = opts.root ? resolve2(opts.root) : null;
       if (!this._root && opts.from) {
         this.from(opts.from);
       }
@@ -23171,8 +23171,8 @@ var require_send = __commonJS({
       this._index = index2;
       return this;
     }, "send.index: pass index as option");
-    SendStream.prototype.root = function root(path18) {
-      this._root = resolve(String(path18));
+    SendStream.prototype.root = function root(path19) {
+      this._root = resolve2(String(path19));
       debug("root %s", this._root);
       return this;
     };
@@ -23285,10 +23285,10 @@ var require_send = __commonJS({
       var lastModified = this.res.getHeader("Last-Modified");
       return parseHttpDate(lastModified) <= parseHttpDate(ifRange);
     };
-    SendStream.prototype.redirect = function redirect(path18) {
+    SendStream.prototype.redirect = function redirect(path19) {
       var res = this.res;
       if (hasListeners(this, "directory")) {
-        this.emit("directory", res, path18);
+        this.emit("directory", res, path19);
         return;
       }
       if (this.hasTrailingSlash()) {
@@ -23308,42 +23308,42 @@ var require_send = __commonJS({
     SendStream.prototype.pipe = function pipe(res) {
       var root = this._root;
       this.res = res;
-      var path18 = decode(this.path);
-      if (path18 === -1) {
+      var path19 = decode(this.path);
+      if (path19 === -1) {
         this.error(400);
         return res;
       }
-      if (~path18.indexOf("\0")) {
+      if (~path19.indexOf("\0")) {
         this.error(400);
         return res;
       }
       var parts;
       if (root !== null) {
-        if (path18) {
-          path18 = normalize("." + sep + path18);
+        if (path19) {
+          path19 = normalize("." + sep + path19);
         }
-        if (UP_PATH_REGEXP.test(path18)) {
-          debug('malicious path "%s"', path18);
+        if (UP_PATH_REGEXP.test(path19)) {
+          debug('malicious path "%s"', path19);
           this.error(403);
           return res;
         }
-        parts = path18.split(sep);
-        path18 = normalize(join(root, path18));
+        parts = path19.split(sep);
+        path19 = normalize(join2(root, path19));
       } else {
-        if (UP_PATH_REGEXP.test(path18)) {
-          debug('malicious path "%s"', path18);
+        if (UP_PATH_REGEXP.test(path19)) {
+          debug('malicious path "%s"', path19);
           this.error(403);
           return res;
         }
-        parts = normalize(path18).split(sep);
-        path18 = resolve(path18);
+        parts = normalize(path19).split(sep);
+        path19 = resolve2(path19);
       }
       if (containsDotFile(parts)) {
         var access = this._dotfiles;
         if (access === void 0) {
           access = parts[parts.length - 1][0] === "." ? this._hidden ? "allow" : "ignore" : "allow";
         }
-        debug('%s dotfile "%s"', access, path18);
+        debug('%s dotfile "%s"', access, path19);
         switch (access) {
           case "allow":
             break;
@@ -23357,13 +23357,13 @@ var require_send = __commonJS({
         }
       }
       if (this._index.length && this.hasTrailingSlash()) {
-        this.sendIndex(path18);
+        this.sendIndex(path19);
         return res;
       }
-      this.sendFile(path18);
+      this.sendFile(path19);
       return res;
     };
-    SendStream.prototype.send = function send2(path18, stat) {
+    SendStream.prototype.send = function send2(path19, stat) {
       var len = stat.size;
       var options = this.options;
       var opts = {};
@@ -23375,9 +23375,9 @@ var require_send = __commonJS({
         this.headersAlreadySent();
         return;
       }
-      debug('pipe "%s"', path18);
-      this.setHeader(path18, stat);
-      this.type(path18);
+      debug('pipe "%s"', path19);
+      this.setHeader(path19, stat);
+      this.type(path19);
       if (this.isConditionalGET()) {
         if (this.isPreconditionFailure()) {
           this.error(412);
@@ -23426,28 +23426,28 @@ var require_send = __commonJS({
         res.end();
         return;
       }
-      this.stream(path18, opts);
+      this.stream(path19, opts);
     };
-    SendStream.prototype.sendFile = function sendFile(path18) {
+    SendStream.prototype.sendFile = function sendFile(path19) {
       var i = 0;
       var self = this;
-      debug('stat "%s"', path18);
-      fs16.stat(path18, function onstat(err, stat) {
-        if (err && err.code === "ENOENT" && !extname(path18) && path18[path18.length - 1] !== sep) {
+      debug('stat "%s"', path19);
+      fs17.stat(path19, function onstat(err, stat) {
+        if (err && err.code === "ENOENT" && !extname(path19) && path19[path19.length - 1] !== sep) {
           return next(err);
         }
         if (err) return self.onStatError(err);
-        if (stat.isDirectory()) return self.redirect(path18);
-        self.emit("file", path18, stat);
-        self.send(path18, stat);
+        if (stat.isDirectory()) return self.redirect(path19);
+        self.emit("file", path19, stat);
+        self.send(path19, stat);
       });
       function next(err) {
         if (self._extensions.length <= i) {
           return err ? self.onStatError(err) : self.error(404);
         }
-        var p = path18 + "." + self._extensions[i++];
+        var p = path19 + "." + self._extensions[i++];
         debug('stat "%s"', p);
-        fs16.stat(p, function(err2, stat) {
+        fs17.stat(p, function(err2, stat) {
           if (err2) return next(err2);
           if (stat.isDirectory()) return next();
           self.emit("file", p, stat);
@@ -23455,7 +23455,7 @@ var require_send = __commonJS({
         });
       }
     };
-    SendStream.prototype.sendIndex = function sendIndex(path18) {
+    SendStream.prototype.sendIndex = function sendIndex(path19) {
       var i = -1;
       var self = this;
       function next(err) {
@@ -23463,9 +23463,9 @@ var require_send = __commonJS({
           if (err) return self.onStatError(err);
           return self.error(404);
         }
-        var p = join(path18, self._index[i]);
+        var p = join2(path19, self._index[i]);
         debug('stat "%s"', p);
-        fs16.stat(p, function(err2, stat) {
+        fs17.stat(p, function(err2, stat) {
           if (err2) return next(err2);
           if (stat.isDirectory()) return next();
           self.emit("file", p, stat);
@@ -23474,10 +23474,10 @@ var require_send = __commonJS({
       }
       next();
     };
-    SendStream.prototype.stream = function stream(path18, options) {
+    SendStream.prototype.stream = function stream(path19, options) {
       var self = this;
       var res = this.res;
-      var stream2 = fs16.createReadStream(path18, options);
+      var stream2 = fs17.createReadStream(path19, options);
       this.emit("stream", stream2);
       stream2.pipe(res);
       function cleanup() {
@@ -23492,10 +23492,10 @@ var require_send = __commonJS({
         self.emit("end");
       });
     };
-    SendStream.prototype.type = function type(path18) {
+    SendStream.prototype.type = function type(path19) {
       var res = this.res;
       if (res.getHeader("Content-Type")) return;
-      var type2 = mime.lookup(path18);
+      var type2 = mime.lookup(path19);
       if (!type2) {
         debug("no content-type");
         return;
@@ -23504,9 +23504,9 @@ var require_send = __commonJS({
       debug("content-type %s", type2);
       res.setHeader("Content-Type", type2 + (charset ? "; charset=" + charset : ""));
     };
-    SendStream.prototype.setHeader = function setHeader(path18, stat) {
+    SendStream.prototype.setHeader = function setHeader(path19, stat) {
       var res = this.res;
-      this.emit("headers", res, path18, stat);
+      this.emit("headers", res, path19, stat);
       if (this._acceptRanges && !res.getHeader("Accept-Ranges")) {
         debug("accept ranges");
         res.setHeader("Accept-Ranges", "bytes");
@@ -23565,9 +23565,9 @@ var require_send = __commonJS({
       }
       return err instanceof Error ? createError(status, err, { expose: false }) : createError(status, err);
     }
-    function decode(path18) {
+    function decode(path19) {
       try {
-        return decodeURIComponent(path18);
+        return decodeURIComponent(path19);
       } catch (err) {
         return -1;
       }
@@ -24492,10 +24492,10 @@ var require_utils2 = __commonJS({
     var querystring = require("querystring");
     exports2.etag = createETagGenerator({ weak: false });
     exports2.wetag = createETagGenerator({ weak: true });
-    exports2.isAbsolute = function(path17) {
-      if ("/" === path17[0]) return true;
-      if (":" === path17[1] && ("\\" === path17[2] || "/" === path17[2])) return true;
-      if ("\\\\" === path17.substring(0, 2)) return true;
+    exports2.isAbsolute = function(path18) {
+      if ("/" === path18[0]) return true;
+      if (":" === path18[1] && ("\\" === path18[2] || "/" === path18[2])) return true;
+      if ("\\\\" === path18.substring(0, 2)) return true;
     };
     exports2.flatten = deprecate.function(
       flatten,
@@ -24632,7 +24632,7 @@ var require_application = __commonJS({
     var deprecate = require_depd()("express");
     var flatten = require_array_flatten();
     var merge = require_utils_merge();
-    var resolve = require("path").resolve;
+    var resolve2 = require("path").resolve;
     var setPrototypeOf = require_setprototypeof();
     var hasOwnProperty = Object.prototype.hasOwnProperty;
     var slice = Array.prototype.slice;
@@ -24671,7 +24671,7 @@ var require_application = __commonJS({
       this.mountpath = "/";
       this.locals.settings = this.settings;
       this.set("view", View);
-      this.set("views", resolve("views"));
+      this.set("views", resolve2("views"));
       this.set("jsonp callback name", "callback");
       if (env === "production") {
         this.enable("view cache");
@@ -24707,7 +24707,7 @@ var require_application = __commonJS({
     };
     app.use = function use(fn) {
       var offset = 0;
-      var path17 = "/";
+      var path18 = "/";
       if (typeof fn !== "function") {
         var arg = fn;
         while (Array.isArray(arg) && arg.length !== 0) {
@@ -24715,7 +24715,7 @@ var require_application = __commonJS({
         }
         if (typeof arg !== "function") {
           offset = 1;
-          path17 = fn;
+          path18 = fn;
         }
       }
       var fns = flatten(slice.call(arguments, offset));
@@ -24726,12 +24726,12 @@ var require_application = __commonJS({
       var router = this._router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router.use(path17, fn2);
+          return router.use(path18, fn2);
         }
-        debug(".use app under %s", path17);
-        fn2.mountpath = path17;
+        debug(".use app under %s", path18);
+        fn2.mountpath = path18;
         fn2.parent = this;
-        router.use(path17, function mounted_app(req, res, next) {
+        router.use(path18, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             setPrototypeOf(req, orig.request);
@@ -24743,9 +24743,9 @@ var require_application = __commonJS({
       }, this);
       return this;
     };
-    app.route = function route(path17) {
+    app.route = function route(path18) {
       this.lazyrouter();
-      return this._router.route(path17);
+      return this._router.route(path18);
     };
     app.engine = function engine(ext, fn) {
       if (typeof fn !== "function") {
@@ -24796,7 +24796,7 @@ var require_application = __commonJS({
       }
       return this;
     };
-    app.path = function path17() {
+    app.path = function path18() {
       return this.parent ? this.parent.path() + this.mountpath : "";
     };
     app.enabled = function enabled(setting) {
@@ -24812,19 +24812,19 @@ var require_application = __commonJS({
       return this.set(setting, false);
     };
     methods.forEach(function(method) {
-      app[method] = function(path17) {
+      app[method] = function(path18) {
         if (method === "get" && arguments.length === 1) {
-          return this.set(path17);
+          return this.set(path18);
         }
         this.lazyrouter();
-        var route = this._router.route(path17);
+        var route = this._router.route(path18);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
       };
     });
-    app.all = function all(path17) {
+    app.all = function all(path18) {
       this.lazyrouter();
-      var route = this._router.route(path17);
+      var route = this._router.route(path18);
       var args = slice.call(arguments, 1);
       for (var i = 0; i < methods.length; i++) {
         route[methods[i]].apply(route, args);
@@ -25583,7 +25583,7 @@ var require_request = __commonJS({
       var subdomains2 = !isIP(hostname) ? hostname.split(".").reverse() : [hostname];
       return subdomains2.slice(offset);
     });
-    defineGetter(req, "path", function path17() {
+    defineGetter(req, "path", function path18() {
       return parse(this).pathname;
     });
     defineGetter(req, "hostname", function hostname() {
@@ -25905,7 +25905,7 @@ var require_response = __commonJS({
     var http2 = require("http");
     var isAbsolute = require_utils2().isAbsolute;
     var onFinished = require_on_finished();
-    var path17 = require("path");
+    var path18 = require("path");
     var statuses = require_statuses();
     var merge = require_utils_merge();
     var sign = require_cookie_signature().sign;
@@ -25914,9 +25914,9 @@ var require_response = __commonJS({
     var setCharset = require_utils2().setCharset;
     var cookie = require_cookie();
     var send = require_send();
-    var extname = path17.extname;
+    var extname = path18.extname;
     var mime = send.mime;
-    var resolve = path17.resolve;
+    var resolve2 = path18.resolve;
     var vary = require_vary();
     var res = Object.create(http2.ServerResponse.prototype);
     module2.exports = res;
@@ -26093,26 +26093,26 @@ var require_response = __commonJS({
       this.type("txt");
       return this.send(body);
     };
-    res.sendFile = function sendFile(path18, options, callback) {
+    res.sendFile = function sendFile(path19, options, callback) {
       var done = callback;
       var req = this.req;
       var res2 = this;
       var next = req.next;
       var opts = options || {};
-      if (!path18) {
+      if (!path19) {
         throw new TypeError("path argument is required to res.sendFile");
       }
-      if (typeof path18 !== "string") {
+      if (typeof path19 !== "string") {
         throw new TypeError("path must be a string to res.sendFile");
       }
       if (typeof options === "function") {
         done = options;
         opts = {};
       }
-      if (!opts.root && !isAbsolute(path18)) {
+      if (!opts.root && !isAbsolute(path19)) {
         throw new TypeError("path must be absolute or specify root to res.sendFile");
       }
-      var pathname = encodeURI(path18);
+      var pathname = encodeURI(path19);
       var file = send(req, pathname, opts);
       sendfile(res2, file, opts, function(err) {
         if (done) return done(err);
@@ -26122,7 +26122,7 @@ var require_response = __commonJS({
         }
       });
     };
-    res.sendfile = function(path18, options, callback) {
+    res.sendfile = function(path19, options, callback) {
       var done = callback;
       var req = this.req;
       var res2 = this;
@@ -26132,7 +26132,7 @@ var require_response = __commonJS({
         done = options;
         opts = {};
       }
-      var file = send(req, path18, opts);
+      var file = send(req, path19, opts);
       sendfile(res2, file, opts, function(err) {
         if (done) return done(err);
         if (err && err.code === "EISDIR") return next();
@@ -26145,7 +26145,7 @@ var require_response = __commonJS({
       res.sendfile,
       "res.sendfile: Use res.sendFile instead"
     );
-    res.download = function download(path18, filename, options, callback) {
+    res.download = function download(path19, filename, options, callback) {
       var done = callback;
       var name = filename;
       var opts = options || null;
@@ -26162,7 +26162,7 @@ var require_response = __commonJS({
         opts = filename;
       }
       var headers = {
-        "Content-Disposition": contentDisposition(name || path18)
+        "Content-Disposition": contentDisposition(name || path19)
       };
       if (opts && opts.headers) {
         var keys = Object.keys(opts.headers);
@@ -26175,7 +26175,7 @@ var require_response = __commonJS({
       }
       opts = Object.create(opts);
       opts.headers = headers;
-      var fullPath = !opts.root ? resolve(path18) : path18;
+      var fullPath = !opts.root ? resolve2(path19) : path19;
       return this.sendFile(fullPath, opts, done);
     };
     res.contentType = res.type = function contentType(type) {
@@ -26441,7 +26441,7 @@ var require_serve_static = __commonJS({
     var encodeUrl = require_encodeurl();
     var escapeHtml = require_escape_html();
     var parseUrl = require_parseurl();
-    var resolve = require("path").resolve;
+    var resolve2 = require("path").resolve;
     var send = require_send();
     var url = require("url");
     module2.exports = serveStatic;
@@ -26461,7 +26461,7 @@ var require_serve_static = __commonJS({
         throw new TypeError("option setHeaders must be function");
       }
       opts.maxage = opts.maxage || opts.maxAge || 0;
-      opts.root = resolve(root);
+      opts.root = resolve2(root);
       var onDirectory = redirect ? createRedirectDirectoryListener() : createNotFoundDirectoryListener();
       return function serveStatic2(req, res, next) {
         if (req.method !== "GET" && req.method !== "HEAD") {
@@ -26476,11 +26476,11 @@ var require_serve_static = __commonJS({
         }
         var forwardError = !fallthrough;
         var originalUrl = parseUrl.original(req);
-        var path17 = parseUrl(req).pathname;
-        if (path17 === "/" && originalUrl.pathname.substr(-1) !== "/") {
-          path17 = "";
+        var path18 = parseUrl(req).pathname;
+        if (path18 === "/" && originalUrl.pathname.substr(-1) !== "/") {
+          path18 = "";
         }
-        var stream = send(req, path17, opts);
+        var stream = send(req, path18, opts);
         stream.on("directory", onDirectory);
         if (setHeaders) {
           stream.on("headers", setHeaders);
@@ -27494,8 +27494,45 @@ function parseKvText(text) {
   }
   return map;
 }
-var DEFAULT_SKIN_COLOR = 2190853375 >>> 0;
+var DEFAULT_SKIN_COLOR = 2190853119 >>> 0;
 var ALLOWLISTED_SKIN_COLORS = [
+  1348237567 >>> 0,
+  // #785c50  Skin #1
+  1685231359 >>> 0,
+  // #967264  Skin #2
+  2022356223 >>> 0,
+  // #b48a78  Skin #3
+  2190853119 >>> 0,
+  // #c39582  Skin #4
+  2527912447 >>> 0,
+  // #e1ac96  Skin #5
+  2864971775 >>> 0,
+  // #ffc3aa  Skin #6
+  3033464831 >>> 0,
+  // #ffceb4  Skin #7
+  3370516479 >>> 0,
+  // #ffe5c8  Skin #8
+  2749215231 >>> 0,
+  // #b1dda3  Unlockable #9
+  3317842431 >>> 0,
+  // #41c2c5  Unlockable #10
+  726390783 >>> 0,
+  // #d74b2b  Unlockable #11
+  713703935 >>> 0,
+  // #418a2a  Unlockable #12
+  3578898943 >>> 0,
+  // #a951d5  Unlockable #13
+  4042322175 >>> 0,
+  // #f0f0f0  Unlockable #14
+  3531226367 >>> 0,
+  // #3c7ad2  Unlockable #15
+  4023103999 >>> 0,
+  // #b1cbef  Unlockable #16
+  194314239 >>> 0,
+  // #ff940b  Unlockable #17
+  1345519520 >>> 0,
+  // #ff3250 @ 63% alpha  Unlockable #18 (translucent, like the planner)
+  // Legacy palette values still saved on older accounts; accepted so re-picking keeps working.
   1365014783 >>> 0,
   1668454399 >>> 0,
   2039133695 >>> 0,
@@ -27508,13 +27545,12 @@ var ALLOWLISTED_SKIN_COLORS = [
   3334619647 >>> 0,
   709613567 >>> 0,
   713638399 >>> 0,
-  3578898943 >>> 0,
-  4042322175 >>> 0,
   3548003839 >>> 0,
-  4023103999 >>> 0,
-  194314239 >>> 0,
   1093379071 >>> 0,
-  // Legacy palette values still saved on older accounts; accepted so re-picking keeps working.
+  1345519615 >>> 0,
+  // #ff3250 opaque (pre-translucency pick)
+  852121599 >>> 0,
+  // #57ca32 stock supporter green
   1348236543 >>> 0,
   1685230335 >>> 0,
   2022353151 >>> 0,
@@ -27674,7 +27710,24 @@ function makeSetCharacterStatePacket(p) {
     punchY: p.eyeDrop ?? 4294967295
   });
 }
-var NATIVE_EFFECT_ACHIEVEMENT = 48;
+function makeCharacterStatePingPacket(netId, withPlantingTree = false) {
+  const chunks = [];
+  const state = Buffer.allocUnsafe(4);
+  state.writeUInt32LE(8, 0);
+  chunks.push(state);
+  if (withPlantingTree) {
+    const tree = Buffer.allocUnsafe(4);
+    tree.writeInt32LE(-1, 0);
+    chunks.push(tree);
+  }
+  return buildTankPacket({
+    type: PACKET_CALL_FUNCTION,
+    netId: netId >>> 0,
+    flags: TANK_FLAG_EXTENDED,
+    extendedData: Buffer.concat(chunks)
+  });
+}
+var NATIVE_EFFECT_LEVEL_UP = 46;
 function makeParticleEffectPacket(effectId, x, y, altVar = 0, delayMs = 0) {
   return buildTankPacket({
     type: PACKET_SEND_PARTICLE_EFFECT,
@@ -27710,13 +27763,14 @@ function makePlayPositionedPacket(netId, file, delayMs = 0) {
   const cleanFile = file.replace(/^\/+/, "");
   return makeVariantPacket(["OnPlayPositioned", cleanFile], netId, Math.max(0, Math.floor(delayMs)));
 }
-function makeItemDropPacket(itemId, count, x, y, objFlags = DROPPED_ITEM_FOREGROUND_FLAG, throwerNetId = -1) {
+function makeItemDropPacket(itemId, count, x, y, objFlags = DROPPED_ITEM_FOREGROUND_FLAG, throwerNetId = -1, spawnNet = -1) {
   return buildTankPacket({
     type: PACKET_ITEM_CHANGE_OBJECT,
-    objType: (objFlags | DROPPED_ITEM_FOREGROUND_FLAG) & 255,
+    // 1:1 with Wish-PS/GTPS3 dropas_(): objType is the raw flags byte it sends (val2 = 0).
+    objType: objFlags & 255,
     // netId MUST be -1: any netId >= 0 is a collect for the client (uid = value)
     // and never spawns a visible ground object (matches GTPS3 dropas_ / Func #1737).
-    netId: -1,
+    netId: spawnNet,
     targetNetId: throwerNetId,
     floatVar: count,
     value: itemId,
@@ -27727,7 +27781,7 @@ function makeItemDropPacket(itemId, count, x, y, objFlags = DROPPED_ITEM_FOREGRO
 function makeItemModifyObjectPacket(uid, itemId, newCount, x, y, objFlags = DROPPED_ITEM_FOREGROUND_FLAG) {
   return buildTankPacket({
     type: PACKET_ITEM_CHANGE_OBJECT,
-    objType: (objFlags | DROPPED_ITEM_FOREGROUND_FLAG) & 255,
+    objType: objFlags & 255,
     netId: -3,
     targetNetId: uid,
     floatVar: newCount,
@@ -27800,7 +27854,18 @@ var CRYSTAL_BLOCK_IDS = /* @__PURE__ */ new Set([2242, 2244, 2246, 2248, 2250]);
 var PORTRAIT_IDS = /* @__PURE__ */ new Set([3818, 11196, 15950]);
 var PAINTING_EASEL_IDS = /* @__PURE__ */ new Set([3528]);
 function serializeSingleTile(tile, nowMs) {
+  if (tile.verbatim || tile.extra && tile.extra.kind === "raw") {
+    const payload = Buffer.from(tile.extra && tile.extra.kind === "raw" ? tile.extra.hex : "", "hex");
+    const verbatim = Buffer.allocUnsafe(8 + payload.length);
+    verbatim.writeUInt16LE(tile.fg & 65535, 0);
+    verbatim.writeUInt16LE(tile.bg & 65535, 2);
+    verbatim.writeUInt16LE(tile.parentIndex & 65535, 4);
+    verbatim.writeUInt16LE(tile.flags & 65535, 6);
+    payload.copy(verbatim, 8);
+    return verbatim;
+  }
   let flags = tile.flags & ~(TILE_FLAG_HAS_EXTRA | TILE_FLAG_SEED | TILE_FLAG_HAS_WLS);
+  if (tile.fg === 3270) flags &= ~TILE_FLAG_OPEN;
   let extraBuf = null;
   let omitExtraFlag = false;
   const badWeatherExtra = tile.extra?.kind === "weatherBg" && tile.fg !== 3694 && tile.fg !== 5e3 || tile.extra?.kind === "weatherStuff" && tile.fg !== 3832;
@@ -27808,12 +27873,15 @@ function serializeSingleTile(tile, nowMs) {
     if (tile.extra.kind === "door") {
       const destination = String(tile.extra.destination || "").toUpperCase();
       const fallback = destination ? destination.includes(":") ? `${destination.split(":")[0]}...` : destination : "";
-      const lb = Buffer.from(String(tile.extra.label || fallback), "utf8");
+      const isOpen = tile.fg === 6 || (tile.flags & TILE_FLAG_PUBLIC) !== 0;
+      const labelText = String(tile.extra.label || fallback);
+      const shown = labelText;
+      const lb = Buffer.from(shown, "utf8");
       extraBuf = Buffer.allocUnsafe(1 + 2 + lb.length + 1);
       extraBuf[0] = 1;
       extraBuf.writeUInt16LE(lb.length, 1);
       lb.copy(extraBuf, 3);
-      extraBuf[3 + lb.length] = tile.fg === 6 || (tile.flags & TILE_FLAG_PUBLIC) !== 0 ? 0 : 8;
+      extraBuf[3 + lb.length] = isOpen ? 0 : 8;
     } else if (tile.extra.kind === "sign") {
       const lb = Buffer.from(tile.extra.label, "utf8");
       extraBuf = Buffer.alloc(1 + 2 + lb.length + 4);
@@ -28127,8 +28195,7 @@ function makeWorldMapPacket(name, width, height, tiles, objects, lastObjectUid, 
     objBuf.writeUInt16LE(o.itemId & 65535, base + 0);
     objBuf.writeFloatLE(o.x, base + 2);
     objBuf.writeFloatLE(o.y, base + 6);
-    const mapFlags = (o.flags ?? DROPPED_ITEM_FOREGROUND_FLAG) | DROPPED_ITEM_FOREGROUND_FLAG;
-    objBuf.writeUInt16LE(o.count & 255 | (mapFlags & 255) << 8, base + 10);
+    objBuf.writeUInt16LE(o.count & 65535, base + 10);
     objBuf.writeUInt32LE(o.uid >>> 0, base + 12);
   }
   const wOff = 8 + objects.length * 16;
@@ -35214,6 +35281,112 @@ function notifyRenderWorldDirty(worldName, userId) {
   }
 }
 
+// server/titles/catalog.ts
+var TITLES = [
+  { id: "doctor", slot: 1, label: "Dr.", nameColour: "`4", namePrefix: "Dr. " },
+  { id: "level125", slot: 2, label: "Level 124", levelRequired: 124, countryFlag: "maxLevel" },
+  { id: "grow4good", slot: 3, label: "Grow4Good", countryFlag: "donor" },
+  { id: "mentor", slot: 4, label: "Mentor", countryFlag: "master" },
+  { id: "legend", slot: 5, label: "of Legend", nameColour: "`9", nameSuffix: " of Legend" },
+  { id: "tiktok", slot: 6, label: "TikTok Creator", countryFlag: "ttBadge" },
+  { id: "content", slot: 7, label: "Verified", countryFlag: "ccBadge" },
+  { id: "partyanimal", slot: 8, label: "Party Animal", countryFlag: "euphoriaTitle" }
+];
+var TITLE_BY_ID = new Map(TITLES.map((t) => [t.id, t]));
+var TITLE_BY_SLOT = new Map(TITLES.map((t) => [t.slot, t]));
+function isTitleId(value) {
+  return typeof value === "string" && TITLE_BY_ID.has(value);
+}
+function normaliseTitleState(raw) {
+  if (!raw || typeof raw !== "object") return void 0;
+  const src = raw;
+  const owned = Array.isArray(src.owned) ? src.owned.filter(isTitleId) : [];
+  const active = Array.isArray(src.active) ? src.active.filter(isTitleId) : [];
+  if (!owned.length && !active.length) return void 0;
+  return { owned: [...new Set(owned)], active: [...new Set(active)] };
+}
+
+// server/titles/service.ts
+function levelOf(account) {
+  const level = Math.floor(Number(account.progression?.level ?? 1));
+  return Number.isFinite(level) && level > 0 ? level : 1;
+}
+function ownedTitleIds(account) {
+  const level = levelOf(account);
+  const granted = new Set((account.titles?.owned ?? []).filter(isTitleId));
+  const owned = [];
+  for (const title of TITLES) {
+    if (granted.has(title.id) || title.levelRequired !== void 0 && level >= title.levelRequired) {
+      owned.push(title.id);
+    }
+  }
+  return owned;
+}
+function ownsTitle(account, id) {
+  const def = TITLE_BY_ID.get(id);
+  if (!def) return false;
+  if (def.levelRequired !== void 0 && levelOf(account) >= def.levelRequired) return true;
+  return (account.titles?.owned ?? []).includes(id);
+}
+function activeTitleIds(account) {
+  const active = (account.titles?.active ?? []).filter(isTitleId);
+  return active.filter((id) => ownsTitle(account, id));
+}
+function isTitleActive(account, id) {
+  return activeTitleIds(account).includes(id);
+}
+function writeTitles(account, next) {
+  const owned = [...new Set((next.owned ?? []).filter(isTitleId))];
+  const active = [...new Set((next.active ?? []).filter(isTitleId))];
+  account.titles = { owned, active };
+}
+function setTitleOwned(account, id, owned) {
+  const current = account.titles ?? {};
+  const ownedIds = new Set((current.owned ?? []).filter(isTitleId));
+  const activeIds = new Set((current.active ?? []).filter(isTitleId));
+  if (owned) ownedIds.add(id);
+  else {
+    ownedIds.delete(id);
+    activeIds.delete(id);
+  }
+  writeTitles(account, { owned: [...ownedIds], active: [...activeIds] });
+}
+function setTitleActive(account, id, active) {
+  const current = account.titles ?? {};
+  const ownedIds = new Set((current.owned ?? []).filter(isTitleId));
+  const activeIds = new Set((current.active ?? []).filter(isTitleId));
+  if (active) activeIds.add(id);
+  else activeIds.delete(id);
+  writeTitles(account, { owned: [...ownedIds], active: [...activeIds] });
+}
+function titleDecoration(account) {
+  const active = new Set(activeTitleIds(account));
+  let colour = "";
+  if (active.has("doctor")) colour = TITLE_BY_ID.get("doctor")?.nameColour ?? "";
+  else if (active.has("legend")) colour = TITLE_BY_ID.get("legend")?.nameColour ?? "";
+  let prefix = "";
+  let suffix = "";
+  for (const title of TITLES) {
+    if (!active.has(title.id)) continue;
+    if (title.namePrefix && !prefix) prefix = title.namePrefix;
+    if (title.nameSuffix) suffix += title.nameSuffix;
+  }
+  return { colour, prefix, suffix };
+}
+function titleCountryFlags(account) {
+  const active = new Set(activeTitleIds(account));
+  const flags = [];
+  for (const title of TITLES) {
+    if (title.countryFlag && active.has(title.id)) flags.push(title.countryFlag);
+  }
+  return flags;
+}
+function countryStateText(account) {
+  const country = (account.flag || "id").replace(/[^a-z0-9]/gi, "").slice(0, 8) || "id";
+  const flags = titleCountryFlags(account);
+  return `${country}|showGuild${flags.map((f) => `|${f}`).join("")}`;
+}
+
 // server/ranks/index.ts
 function rankOf(account) {
   return isRank(account.rank) ? account.rank : "player";
@@ -35242,10 +35415,7 @@ function applyRank(account, rankId) {
 var WORLD_LOCK_ITEM_IDS = [242, 1796, 7188, 11550];
 function displayName(session) {
   const rawNick = session.account.nickname?.trim();
-  if (rawNick) {
-    return rawNick.replace(/[|\r\n\0]/g, "").slice(0, 24) + "``";
-  }
-  const name = session.account.name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 18);
+  const name = rawNick ? rawNick.replace(/[|\r\n\0`]/g, "").slice(0, 24) : session.account.name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 18);
   const rank = rankOf(session.account);
   const def = RANKS[rank];
   let prefix = def.prefix;
@@ -35256,7 +35426,16 @@ function displayName(session) {
     ))
       prefix = "`^";
   }
-  return `${prefix}${name}\`\``;
+  const shownPrefix = rawNick ? "" : prefix;
+  const title = titleDecoration(session.account);
+  const paintedPrefix = title.colour ? shownPrefix.replace(/`./g, "") : shownPrefix;
+  return `${title.colour}${paintedPrefix}${title.prefix}${name}${title.suffix}\`\``;
+}
+function decoratedName(account) {
+  const def = RANKS[rankOf(account)];
+  const title = titleDecoration(account);
+  const prefix = title.colour ? def.prefix.replace(/`./g, "") : def.prefix;
+  return `${title.colour}${prefix}${title.prefix}${account.name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 18)}${title.suffix}`;
 }
 function chatColorOf(account) {
   return RANKS[rankOf(account)].chatColor;
@@ -35346,11 +35525,12 @@ function recordProgress(ctx, s, metric, amount = 1, xp = 0) {
   addXp(p, xp);
   const unlocked = evaluate(s.account, Math.max(0, (s.world?.peers.size ?? 1) - 1));
   ctx.dirty = true;
-  ctx.savePlayersNow();
+  if (unlocked.length > 0) ctx.savePlayersNow();
+  else ctx.requestPlayersSave();
   for (const id of unlocked) {
     const a = ACHIEVEMENTS.find((a2) => a2.id === id);
-    const text = `${displayName(s)} \`#earned the achievement "${achievementTitle(a)}"!\`\``;
-    OnConsoleMessage(s, text);
+    const who = displayName(s);
+    const text = `\`o\`0${who} \`5earned the achievement "${achievementTitle(a)}"!\`\``;
     const delay = Math.max(0, (notificationUntil.get(s) || 0) - Date.now());
     notificationUntil.set(s, Date.now() + delay + 6e3);
     const bubble2 = makeVariantPacket([
@@ -35360,13 +35540,40 @@ function recordProgress(ctx, s, metric, amount = 1, xp = 0) {
       { type: "i32", value: 0 },
       { type: "i32", value: 0 }
     ], -1, delay);
-    const effect = makeParticleEffectPacket(NATIVE_EFFECT_ACHIEVEMENT, s.x + 16, s.y + 16, 0, delay);
+    const state = makeCharacterStatePingPacket(s.netId);
+    const sfx2 = makeVariantPacket(["OnPlayPositioned", "audio/achievement.wav"], -1);
     for (const viewer of s.world?.peers || [s]) {
       viewer.peer.sendPacket(0, bubble2, true);
-      viewer.peer.sendPacket(0, effect, true);
+      viewer.peer.sendPacket(0, state, true);
+      viewer.peer.sendPacket(0, sfx2, true);
+    }
+    OnConsoleMessage(s, text);
+  }
+  if (p.level !== beforeLevel) {
+    const bubbleText = `\`0${displayName(s)}\`\` is now level ${p.level}!`;
+    const chatText = `\`0${displayName(s)}\`o is now level ${p.level}!`;
+    for (const viewer of s.world?.peers || [s]) {
+      viewer.peer.sendPacket(
+        0,
+        makeVariantPacket([
+          "OnTalkBubble",
+          { type: "i32", value: s.netId },
+          bubbleText,
+          { type: "i32", value: 0 },
+          { type: "i32", value: 0 }
+        ], -1),
+        true
+      );
+      viewer.peer.sendPacket(0, makeCharacterStatePingPacket(s.netId), true);
+      viewer.peer.sendPacket(0, makeVariantPacket(["OnConsoleMessage", chatText], -1), true);
+      viewer.peer.sendPacket(0, makeCharacterStatePingPacket(s.netId, true), true);
+      viewer.peer.sendPacket(
+        0,
+        makeParticleEffectPacket(NATIVE_EFFECT_LEVEL_UP, s.x + 16, s.y + 16, 0),
+        true
+      );
     }
   }
-  if (p.level !== beforeLevel) OnConsoleMessage(s, `You are now level ${p.level}!`);
   if (p.superSupporter !== beforeSupporter) {
     ctx.sendCharacterState(s);
     OnSetBux(s);
@@ -35417,6 +35624,15 @@ function sanitizeAccountName(raw, maxLen = 18) {
 // server/database/peer.ts
 var KIT_COOLDOWN_MS = 30 * 60 * 1e3;
 var liveSessions = /* @__PURE__ */ new Set();
+function dropUidForPeer(peer, serverUid) {
+  const alias = peer.dropUidAlias?.get(serverUid);
+  if (alias !== void 0) return alias;
+  const pos = peer.dropMapIndex?.get(serverUid);
+  if (pos !== void 0 && peer.dropUidPrefix !== void 0) {
+    return (peer.dropUidPrefix << 16 | pos + 1) >>> 0;
+  }
+  return serverUid;
+}
 function createStarterInventory() {
   return [
     { itemId: 18, count: 1, equipped: false },
@@ -35500,10 +35716,13 @@ function normalizeAccount(raw) {
     hairColor: typeof raw.hairColor === "number" ? raw.hairColor >>> 0 : void 0,
     eyeColor: typeof raw.eyeColor === "number" ? raw.eyeColor >>> 0 : void 0,
     pupilColor: typeof raw.pupilColor === "number" ? raw.pupilColor >>> 0 : void 0,
-    spawnWorld: raw.spawnWorld,
-    spawnX: raw.spawnX,
-    spawnY: raw.spawnY,
-    nickname: typeof raw.nickname === "string" ? raw.nickname.replace(/[|\r\n\0]/g, "").slice(0, 24) : void 0,
+    titles: normaliseTitleState(raw.titles),
+    lastSeen: typeof raw.lastSeen === "number" && Number.isFinite(raw.lastSeen) ? raw.lastSeen : void 0,
+    // Checkpoint respawn is per-world/session only; never restored from disk.
+    spawnWorld: void 0,
+    spawnX: void 0,
+    spawnY: void 0,
+    nickname: typeof raw.nickname === "string" ? raw.nickname.replace(/[^A-Za-z0-9 _]/g, "").replace(/\s+/g, " ").trim().slice(0, 24) || void 0 : void 0,
     backpackLevel: typeof raw.backpackLevel === "number" && raw.backpackLevel >= 1 ? Math.min(20, raw.backpackLevel) : 1,
     storedItems: Array.isArray(raw.storedItems) ? raw.storedItems.filter((s) => s && Number.isSafeInteger(s.itemId) && s.itemId > 0 && Number.isSafeInteger(s.count) && s.count > 0) : [],
     discordId: typeof raw.discordId === "string" && /^\d{5,32}$/.test(raw.discordId) ? raw.discordId : void 0,
@@ -35635,6 +35854,9 @@ function buildCharacterStateForSession(session, itemsDb) {
     buildRangeTiles = staffReach;
     punchRangeTiles = staffReach;
   }
+  const eyeLensColor = session.account.pupilColor ?? 4294967295;
+  const eyeDropColor = session.account.eyeColor ?? 4294967295;
+  const eyeTint = eyeLensColor !== 4294967295 ? eyeLensColor : eyeDropColor;
   return {
     netId: session.netId,
     punchEffect,
@@ -35643,13 +35865,14 @@ function buildCharacterStateForSession(session, itemsDb) {
     stateFlags,
     moveSpeed,
     gravity,
-    // Native Func #4565 reads the lens/pupil colour from the tank body at +12
-    // and eye lenses at +8; hair/eye-drop live at +44/+48. Omitting pupilColor
-    // previously sent 0 at +12, so the client could never tint contact lenses.
-    pupilColor: session.account.pupilColor ?? 0,
+    // Native Func #4565 stores tank body +12 into NetAvatar+1692 and eye lenses into +8;
+    // hair/eye-drop live at +44/+48. The patched eye renderer (func 1942) reads +1692 back
+    // for BOTH eye layers, so +12 carries the effective eye colour: contact lenses when the
+    // player has them, otherwise the eye drop. 0 = no dye (native white/black eyes).
+    pupilColor: eyeTint === 4294967295 ? 0 : eyeTint,
     hairColor: session.account.hairColor ?? 4294967295,
     eyeDrop: session.account.eyeColor ?? 4294967295,
-    eyeLenses: session.account.pupilColor ?? 0
+    eyeLenses: session.account.pupilColor ?? 4294967295
   };
 }
 
@@ -36125,8 +36348,28 @@ function buildSpawnText(s, isLocal) {
   if (isLocal) lines.push("type|local");
   return lines.join("\n") + "\n";
 }
+var spawnedNetIds = /* @__PURE__ */ new WeakMap();
 function OnSpawn(target, subject, isLocal) {
+  const seen = spawnedNetIds.get(target);
+  if (seen) {
+    for (const oldNetId of seen) {
+      if (oldNetId === subject.netId) continue;
+      target.peer.sendPacket(0, makeVariantPacket(["OnSpawn", buildSpawnText(subject, isLocal)], oldNetId), true);
+    }
+  } else {
+    spawnedNetIds.set(target, []);
+  }
+  const list = spawnedNetIds.get(target);
+  if (!list.includes(subject.netId)) {
+    list.push(subject.netId);
+    if (list.length > 24) list.shift();
+  }
   target.peer.sendPacket(0, makeVariantPacket(["OnSpawn", buildSpawnText(subject, isLocal)]), true);
+  target.peer.sendPacket(
+    0,
+    makeVariantPacket(["OnCountryState", countryStateText(subject.account)], subject.netId),
+    true
+  );
 }
 
 // server/onVariant/OnRemove.ts
@@ -36387,23 +36630,28 @@ var GAZETTE_NEWS = [
     body: "Open `wOptions`` anytime to toggle `wFullscreen`` or customize PC controls in `wEdit Hotkeys``!"
   }
 ];
+var MAIN_WORLD = "START";
+var peersOf = (w) => w ? w.peers.size : 0;
 function RequestWorldSelectMenu(session, worlds) {
-  const lines = [
-    "default|START",
-    "add_filter|",
-    "add_heading|Recently Visited Worlds<CR>|"
-  ];
-  const recent = (session.account.recentWorlds || []).filter((n) => isPlayableWorldName(n));
-  if (recent.length === 0) {
-    const startWorld = worlds.get("START");
-    lines.push(`add_floater|START|${startWorld ? startWorld.peers.size : 0}|0.55|2147418367`);
-  } else {
-    for (const rName of recent.slice(0, 10)) {
-      const rw = worlds.get(rName);
-      lines.push(`add_floater|${rName}|${rw ? rw.peers.size : 0}|0.50|2147418367`);
-    }
-  }
+  const lines = [];
+  const row = (name, peers) => `add_floater|${name}|${peers > 0 ? peers : ""}|1|${peers > 0 ? 56743 : 3417414143}`;
+  lines.push(`default|${MAIN_WORLD}`);
+  lines.push("add_filter|");
   lines.push("");
+  const shown = /* @__PURE__ */ new Set();
+  const occupied = Array.from(worlds.values()).filter((w) => w.peers.size > 0).sort((x, y) => y.peers.size - x.peers.size || x.name.localeCompare(y.name));
+  for (const w of occupied) {
+    shown.add(w.name);
+    lines.push(row(w.name, w.peers.size));
+  }
+  if (!shown.has(MAIN_WORLD)) lines.push(row(MAIN_WORLD, peersOf(worlds.get(MAIN_WORLD))));
+  lines.push("");
+  const recent = (session.account.recentWorlds || []).filter((n) => isPlayableWorldName(n)).filter((n) => worlds.has(n) && !shown.has(n)).slice(0, 8);
+  for (const name of recent) {
+    shown.add(name);
+    lines.push(row(name, peersOf(worlds.get(name))));
+  }
+  if (recent.length > 0) lines.push("");
   session.peer.sendPacket(
     0,
     makeVariantPacket(["OnRequestWorldSelectMenu", lines.join("\n") + "\n"]),
@@ -40630,10 +40878,11 @@ function isSpikeRaised(world, x, y) {
   const tile = world.tiles[y * world.width + x];
   return !!tile && tile.fg === STEAM_SPIKES_ID && (tile.flags & TILE_FLAG_OPEN) !== 0;
 }
-function toggleSpikeRaised(world, x, y) {
+function setSpikeRaised(world, x, y, raised) {
   const tile = world.tiles[y * world.width + x];
   if (!tile) return false;
-  tile.flags ^= TILE_FLAG_OPEN;
+  if (raised) tile.flags |= TILE_FLAG_OPEN;
+  else tile.flags &= ~TILE_FLAG_OPEN;
   return (tile.flags & TILE_FLAG_OPEN) !== 0;
 }
 function markVentHot(world, x, y, until) {
@@ -40892,8 +41141,19 @@ function serializeWorldForDisk(w) {
     spawnY: w.spawnY
   };
 }
+function renumberDropUids(world) {
+  const kept = [];
+  for (const o of Array.isArray(world.objects) ? world.objects : []) {
+    if (!o || typeof o !== "object") continue;
+    if (typeof o.itemId !== "number" || o.itemId <= 0) continue;
+    kept.push(o);
+  }
+  for (let i = 0; i < kept.length; i++) kept[i].uid = i + 1;
+  world.objects = kept;
+  world.lastObjectUid = kept.length;
+}
 function hydrateWorldFromDisk(raw) {
-  return {
+  const world = {
     name: raw.name,
     width: raw.width || 100,
     height: raw.height || 60,
@@ -40922,6 +41182,8 @@ function hydrateWorldFromDisk(raw) {
     spawnY: typeof raw.spawnY === "number" ? raw.spawnY : 36 * 32,
     peers: /* @__PURE__ */ new Set()
   };
+  renumberDropUids(world);
+  return world;
 }
 function getLockRadiusForId(lockItemId) {
   if (lockItemId === 202) return 3;
@@ -41232,15 +41494,17 @@ function spawnOrMergeWorldDrop(world, itemId, totalCount, x, y, throwerNetId = -
     existing.flags = (existing.flags || 0) | DROPPED_ITEM_FOREGROUND_FLAG;
     remaining -= addable;
     lastAffected = existing;
-    const modPkt = makeItemModifyObjectPacket(
-      existing.uid,
-      existing.itemId,
-      existing.count,
-      existing.x,
-      existing.y,
-      existing.flags
-    );
-    for (const p of world.peers) p.peer.sendPacket(0, modPkt, true);
+    for (const p of world.peers) {
+      const modPkt = makeItemModifyObjectPacket(
+        dropUidForPeer(p, existing.uid),
+        existing.itemId,
+        existing.count,
+        existing.x,
+        existing.y,
+        existing.flags
+      );
+      p.peer.sendPacket(0, modPkt, true);
+    }
   }
   while (remaining > 0) {
     const chunk = Math.min(200, remaining);
@@ -41711,13 +41975,9 @@ function useConsumable(ctx, s, id, tx, ty) {
     OnConsoleMessage(s, "This consumable is not implemented yet. Your item was not consumed.");
     return true;
   }
-  const target = xpPotion ? s : consumableTarget(s, tx, ty), throwable = mod?.action === "throw";
+  const target = consumableTarget(s, tx, ty), throwable = mod?.action === "throw";
   if (!target && !throwable) {
     bubble(s, "Must be used on a person.");
-    return true;
-  }
-  if (xpPotion && target !== s) {
-    bubble(s, "This potion can only be used on yourself.");
     return true;
   }
   if (!ctx.consumeInventoryItem(s, id, 1, true, false)) return true;
@@ -41789,9 +42049,10 @@ function useConsumable(ctx, s, id, tx, ty) {
     }
     OnConsoleMessage(target, `You found ${ctx.itemsDb.get(prize)?.name || "a prize"} in the popcorn!`);
   }
-  if (xpPotion) {
-    bubble(s, "`5GULP! You got smarter!``", world.peers);
-    recordProgress(ctx, s, void 0, 0, 1e4);
+  if (xpPotion && target) {
+    recordProgress(ctx, target, void 0, 0, 1e4);
+    bubble(target, "`5GULP! You got smarter!``", world.peers);
+    if (target !== s) OnConsoleMessage(s, `\`5You fed ${target.account.name} an Experience Potion.\`\``);
   }
   recordProgress(ctx, s, "consumables_used", 1, 1);
   return true;
@@ -42165,13 +42426,13 @@ function findChrome() {
   return null;
 }
 function runChrome(chrome2, args, timeoutMs) {
-  return new Promise((resolve) => {
+  return new Promise((resolve2) => {
     let settled = false;
     const finish = (ok) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      resolve(ok);
+      resolve2(ok);
     };
     const child = (0, import_node_child_process.spawn)(chrome2, args, { stdio: "ignore", windowsHide: true });
     const timer = setTimeout(() => {
@@ -42685,7 +42946,7 @@ var hostBlockedUntil = /* @__PURE__ */ new Map();
 var lastCallAt = 0;
 async function waitForSlot() {
   const wait = lastCallAt + MIN_GAP_MS - Date.now();
-  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  if (wait > 0) await new Promise((resolve2) => setTimeout(resolve2, wait));
   lastCallAt = Date.now();
 }
 async function fetchJson(host, url) {
@@ -43097,7 +43358,7 @@ async function waitForPlayerHead(deviceKey, timeoutMs = 2500) {
   while (Date.now() < deadline) {
     const head = getPlayerHead(deviceKey);
     if (head) return head;
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await new Promise((resolve2) => setTimeout(resolve2, 250));
   }
   return getPlayerHead(deviceKey);
 }
@@ -44119,6 +44380,7 @@ var ServerContext = class {
   ranks;
   saveTimer = null;
   worldSaveTimer = null;
+  playersSaveTimer = null;
   constructor(itemsDb, rootDir) {
     this.itemIcons = new ItemIconRenderer(itemsDb, rootDir);
     this.ranks = new RankService(rootDir);
@@ -44197,6 +44459,7 @@ var ServerContext = class {
               }
             }
             world.objects = world.objects.filter((obj) => !!this.itemsDb.get(obj.itemId));
+            renumberDropUids(world);
             this.worlds.set(world.name.toUpperCase(), world);
           }
         }
@@ -44266,6 +44529,20 @@ var ServerContext = class {
       if (this.dirty) this.savePersistentState();
     }, Math.max(0, delayMs));
     if (this.worldSaveTimer.unref) this.worldSaveTimer.unref();
+  }
+  /**
+   * Coalesce frequent small player mutations (gem pickups) into one disk write.
+   * Writing players.json synchronously on every gem made walking over a pile
+   * stutter; the 15s autosave alone is too slow if the server exits right after.
+   */
+  requestPlayersSave(delayMs = 1500) {
+    this.dirty = true;
+    if (this.playersSaveTimer) return;
+    this.playersSaveTimer = setTimeout(() => {
+      this.playersSaveTimer = null;
+      if (this.dirty) this.savePlayersNow();
+    }, Math.max(0, delayMs));
+    if (this.playersSaveTimer.unref) this.playersSaveTimer.unref();
   }
   savePersistentState() {
     this.savePlayersNow();
@@ -44340,7 +44617,7 @@ var ServerContext = class {
       session.peer.sendPacket(0, buildSetClothingPacket(session, this.itemsDb, false), true);
     }
   }
-  giveInventoryItem(session, itemId, qty, syncClient = true) {
+  giveInventoryItem(session, itemId, qty, syncClient = true, persistNow = true) {
     if (!Number.isSafeInteger(qty) || qty <= 0 || itemId <= 0 || itemId === 6 || !this.itemsDb.get(itemId)) return 0;
     const inv = session.account.inventory;
     let slot = inv.find((s) => s.itemId === itemId);
@@ -44356,7 +44633,7 @@ var ServerContext = class {
     }
     if (added > 0) {
       this.dirty = true;
-      this.savePlayersNow();
+      if (persistNow) this.savePlayersNow();
       if (syncClient) {
         if (session.world) {
           session.peer.sendPacket(0, makeModifyInventoryPacket(itemId, added, 0), true);
@@ -44537,6 +44814,7 @@ var ServerContext = class {
   }
   joinWorld(session, rawWorldName, opts) {
     const fromDoor = opts?.fromDoor === true;
+    session.account.lastSeen = Date.now();
     const destination = worldDestination(rawWorldName);
     if (destination.kind === "exit") {
       this.exitToWorldSelect(session);
@@ -44629,13 +44907,14 @@ var ServerContext = class {
     console.log(`[door] warp ${session.account.name} @${world.name} -> ${Math.floor(x / 32)},${Math.floor(y / 32)}`);
     session.x = x;
     session.y = y;
+    session.lastSafeX = x;
+    session.lastSafeY = y;
+    session.warpUntil = Date.now() + 1500;
+    session.doorGraceUntil = Date.now() + 1200;
     const netId = session.netId;
     const doorDelay = 250;
     session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", { type: "i32", value: 1 }], netId, doorDelay), true);
     session.peer.sendPacket(0, makeVariantPacket(["OnSetPos", { type: "vec2", x, y }], netId, doorDelay), true);
-    if (!session.invis) {
-      session.peer.sendPacket(0, makeVariantPacket(["OnPlayPositioned", "audio/door_open.wav"], netId, doorDelay), true);
-    }
     session.peer.sendPacket(0, makeVariantPacket(["OnZoomCamera", { type: "f32", value: 1e4 }, { type: "i32", value: 1e3 }], -1, doorDelay), true);
     for (const p of world.peers) {
       if (p === session) continue;
@@ -44649,6 +44928,17 @@ var ServerContext = class {
     this.enterWorldAtPixel(session, world, x, y, "audio/teleport.wav", false);
   }
   enterWorldAtPixel(session, world, x, y, entrySfx, announceEntry) {
+    for (const other2 of Array.from(this.sessions)) {
+      if (other2 === session || other2.account.userId !== session.account.userId) continue;
+      const otherWorld = other2.world;
+      if (otherWorld) {
+        otherWorld.peers.delete(other2);
+        other2.world = null;
+        broadcastOnRemove(otherWorld, other2);
+        notifyRenderWorldDirty(otherWorld.name, other2.account.userId);
+      }
+      this.sessions.delete(other2);
+    }
     session.world = world;
     session.hp = 100;
     session.lastHazardHitAt = 0;
@@ -44666,6 +44956,10 @@ var ServerContext = class {
       world.name,
       ...(session.account.recentWorlds || []).filter((n) => n !== world.name)
     ].slice(0, 8);
+    session.dropMapIndex = new Map(world.objects.map((o, i) => [o.uid, i]));
+    session.dropUidAlias = void 0;
+    session.dropUidPrefix = void 0;
+    session.takenDropUids = void 0;
     session.peer.sendPacket(
       0,
       makeWorldMapPacket(
@@ -44673,6 +44967,9 @@ var ServerContext = class {
         world.width,
         world.height,
         world.tiles,
+        // Saved drops travel inside the map itself: the client creates them with the world and
+        // they are painted by the drop pass with a zero timer, i.e. already lying on the floor
+        // (no spawn packet, no object_spawn2.wav, no pop-in).
         world.objects,
         world.lastObjectUid,
         world.weatherId,
@@ -44681,17 +44978,7 @@ var ServerContext = class {
       true
     );
     console.log(`[enter] map sent @${world.name} ${world.width}x${world.height} tiles=${world.tiles.length} objects=${world.objects.length}`);
-    const legacyDrops = world.objects.filter((o) => (o.flags & 1) !== 1);
-    for (const drop of legacyDrops) {
-      drop.flags |= 1;
-      session.peer.sendPacket(
-        0,
-        makeItemModifyObjectPacket(drop.uid, drop.itemId, drop.count, drop.x, drop.y, drop.flags),
-        true
-      );
-    }
-    if (legacyDrops.length > 0) this.dirty = true;
-    console.log(`[enter] drops done @${world.name} legacy=${legacyDrops.length}`);
+    console.log(`[diag] enter ${session.account.name} world=${world.name} netId=${session.netId} pos=${Math.floor(session.x)},${Math.floor(session.y)}`);
     const spawnAfterMap = setTimeout(() => {
       if (session.world !== world) return;
       console.log(`[enter] spawn tick @${world.name}`);
@@ -44705,10 +44992,15 @@ var ServerContext = class {
         this.schedulePostSpawnSkinSync(session, world, session.netId);
         OnSetBux(session);
         this.sendCharacterState(session);
-        if (!session.invis) broadcastPositionedSfx(world, session.netId, entrySfx, 250);
-      }, 220);
+        if (!session.invis) broadcastPositionedSfx(world, session.netId, entrySfx, 250, session);
+        const lateClothingSync = setTimeout(() => {
+          if (session.world !== world) return;
+          session.peer.sendPacket(0, buildSetClothingPacket(session, this.itemsDb, false), true);
+        }, 260);
+        if (lateClothingSync.unref) lateClothingSync.unref();
+      }, 80);
       if (stateAfterSpawn.unref) stateAfterSpawn.unref();
-    }, 220);
+    }, 80);
     if (spawnAfterMap.unref) spawnAfterMap.unref();
     session.pendingOpenTileReplay = true;
     setTimeout(() => {
@@ -44854,6 +45146,14 @@ var ServerContext = class {
     session.pullGeneration = (session.pullGeneration || 0) + 1;
     session.pullUntil = 0;
     session.pullImmuneUntil = 0;
+    if (session.account.spawnWorld === world.name) {
+      session.account.spawnWorld = void 0;
+      session.account.spawnX = void 0;
+      session.account.spawnY = void 0;
+    }
+    session.checkpointWorld = void 0;
+    session.checkpointX = void 0;
+    session.checkpointY = void 0;
     session.brb = false;
     session.iconState = 0;
     session.lastIconStatePacket = void 0;
@@ -44903,6 +45203,7 @@ var ServerContext = class {
     session.lastHazardHitAt = 0;
     session.lastHazardRegenAt = 0;
     session.respawnUntil = Date.now() + 1e3;
+    session.doorGraceUntil = Date.now() + 1500;
     const generation = session.respawnGeneration = (session.respawnGeneration || 0) + 1;
     const valid2 = () => session.world === world && session.netId === netId && session.respawnGeneration === generation && this.sessions.has(session);
     session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", { type: "i32", value: 2 }], netId), true);
@@ -44910,13 +45211,38 @@ var ServerContext = class {
     session.peer.sendPacket(0, respawnPos, true);
     if (!isSpike) session.peer.sendPacket(0, makeVariantPacket(["OnKilled"], netId), true);
     session.peer.sendPacket(0, makeVariantPacket(["OnSetPos", { type: "vec2", x: spawn2.x, y: spawn2.y }], netId, 2e3), true);
-    const pearl = makeVariantPacket(["OnSetPearl", { type: "i32", value: 100 }], netId, 2e3);
-    session.peer.sendPacket(0, pearl, true);
     for (const p of world.peers) p.peer.sendPacket(0, makeVariantPacket(["OnPlayPositioned", "audio/teleport.wav"], netId, 2020), true);
     session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", { type: "i32", value: 0 }], netId, 2e3), true);
     setTimeout(() => {
       if (valid2() && session.respawnUntil) session.respawnUntil = 0;
     }, 1e3).unref();
+  }
+  /**
+   * Re-sends this player's current world map without making them leave it (same netId).
+   * A door that refuses entry leaves the client stuck on its "Entering world..." overlay;
+   * only a completed world load takes that overlay away, so replay the map in place.
+   */
+  resyncWorldToPlayer(session) {
+    const world = session.world;
+    if (!world) return;
+    const netId = session.netId;
+    session.peer.sendPacket(
+      0,
+      makeWorldMapPacket(world.name, world.width, world.height, world.tiles, world.objects, world.lastObjectUid, world.weatherId, Date.now()),
+      true
+    );
+    setTimeout(() => {
+      if (session.world !== world || session.netId !== netId) return;
+      OnSpawn(session, session, true);
+      this.sendInventory(session, false);
+      this.syncWorldPeersForJoiner(session);
+      broadcastSetClothing(world, session, this.itemsDb, false);
+      this.schedulePostSpawnSkinSync(session, world, session.netId);
+      OnSetBux(session);
+      this.sendCharacterState(session);
+      session.peer.sendPacket(0, makeVariantPacket(["OnSetPos", { type: "vec2", x: session.x, y: session.y }], netId), true);
+      session.doorGraceUntil = Date.now() + 1200;
+    }, 260).unref?.();
   }
   sendCustomVariant(session, fnName, ...args) {
     session.peer.sendPacket(
@@ -44927,6 +45253,310 @@ var ServerContext = class {
     );
   }
 };
+
+// server/commands/world_file.ts
+var fs10 = __toESM(require("fs"));
+var path11 = __toESM(require("path"));
+var CLIENT_MAX_ID = 17720;
+var UNSUPPORTED_EXTRA_TYPES = /* @__PURE__ */ new Set([11, 47, 128]);
+function importsDir(ctx) {
+  return path11.join(ctx.rootDir, "data_store", "imports");
+}
+function exportedDir(ctx) {
+  return path11.join(ctx.rootDir, "data_store", "exports");
+}
+function toInt(v, fallback = 0) {
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? Math.trunc(n) : fallback;
+}
+function tileExtraHex(tile, nowMs) {
+  if (!tile.extra) return void 0;
+  try {
+    const wire = serializeSingleTile(tile, nowMs);
+    return wire.length > 8 ? wire.subarray(8).toString("hex") : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function worldToFile(world, nowMs = Date.now()) {
+  const tiles = world.tiles.map((tile) => ({
+    fg: tile.fg,
+    bg: tile.bg,
+    parentIndex: tile.parentIndex || 0,
+    flags: tile.flags || 0,
+    ...tile.extra ? { extra: tile.extra } : {},
+    ...tileExtraHex(tile, nowMs) ? { extraHex: tileExtraHex(tile, nowMs) } : {}
+  }));
+  return {
+    name: world.name,
+    width: world.width,
+    height: world.height,
+    tiles,
+    objects: world.objects.map((o) => ({ uid: o.uid, itemId: o.itemId, x: o.x, y: o.y, count: o.count, flags: o.flags })),
+    lastObjectUid: world.lastObjectUid || 1,
+    weatherId: world.weatherId || 0
+  };
+}
+function fileToPersisted(ctx, file) {
+  const name = String(file.name || "").toUpperCase();
+  if (!/^[A-Z0-9]{1,23}$/.test(name)) throw new Error(`invalid world name "${file.name}"`);
+  const width = toInt(file.width);
+  const height = toInt(file.height);
+  if (width < 1 || height < 1 || width > 1e3 || height > 1e3) throw new Error(`invalid size ${file.width}x${file.height}`);
+  const total = width * height;
+  if (!Array.isArray(file.tiles) || file.tiles.length !== total) {
+    throw new Error(`expected ${total} tiles, file has ${Array.isArray(file.tiles) ? file.tiles.length : 0}`);
+  }
+  const report = {
+    tiles: total,
+    nonBlank: 0,
+    extrasKept: 0,
+    extrasDropped: 0,
+    idsBlanked: 0,
+    paintClamped: 0,
+    badParents: 0,
+    objects: 0,
+    objectsDropped: 0
+  };
+  const tiles = new Array(total);
+  for (let i = 0; i < total; i++) {
+    const src = file.tiles[i];
+    let fg = toInt(src.fg);
+    let bg = toInt(src.bg);
+    let flags = toInt(src.flags) & 65535;
+    let parentIndex = toInt(src.parentIndex);
+    if (fg < 0 || fg > 65535 || fg > 0 && !ctx.itemsDb.get(fg) || fg >= CLIENT_MAX_ID) {
+      if (fg !== 0) report.idsBlanked++;
+      fg = 0;
+      flags = 0;
+    }
+    if (bg < 0 || bg > 65535 || bg > 0 && !ctx.itemsDb.get(bg) || bg >= CLIENT_MAX_ID) {
+      if (bg !== 0) report.idsBlanked++;
+      bg = 0;
+    }
+    if (parentIndex < 0 || parentIndex >= total) {
+      if (parentIndex !== 0) report.badParents++;
+      parentIndex = 0;
+    }
+    let extra;
+    if (fg > 0 && typeof src.extraHex === "string" && /^[0-9a-fA-F]+$/.test(src.extraHex) && src.extraHex.length % 2 === 0) {
+      const bytes = Buffer.from(src.extraHex, "hex");
+      const type = bytes.length > 0 ? bytes[0] : 0;
+      if (UNSUPPORTED_EXTRA_TYPES.has(type)) {
+        fg = 0;
+        bg = 0;
+        flags = 0;
+        report.extrasDropped++;
+      } else {
+        if (bytes.length >= 5 && (type === 35 || type === 62)) {
+          const id = bytes.readUInt32LE(1);
+          if (id >= CLIENT_MAX_ID) {
+            bytes.writeUInt32LE(0, 1);
+            report.paintClamped++;
+          }
+        }
+        extra = { kind: "raw", hex: bytes.toString("hex") };
+        report.extrasKept++;
+      }
+    } else if (fg > 0 && src.extra) {
+      report.extrasDropped++;
+    }
+    tiles[i] = { fg, bg, parentIndex, flags, ...extra ? { extra } : {}, ...extra ? { verbatim: true } : {} };
+    if (fg || bg) report.nonBlank++;
+  }
+  const objects = [];
+  const rawObjects = Array.isArray(file.objects) ? file.objects : [];
+  for (const o of rawObjects) {
+    const itemId = toInt(o.itemId);
+    const count = toInt(o.count, 1);
+    const x = Number(o.x);
+    const y = Number(o.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || itemId <= 0 || itemId >= CLIENT_MAX_ID || count <= 0 || !ctx.itemsDb.get(itemId)) {
+      report.objectsDropped++;
+      continue;
+    }
+    objects.push({ uid: toInt(o.uid, objects.length + 1), itemId, x, y, count: Math.min(count, 65535), flags: 1 });
+  }
+  report.objects = objects.length;
+  const lastObjectUid = Math.max(1, toInt(file.lastObjectUid, 1), ...objects.map((o) => o.uid));
+  const weatherId = Math.max(0, Math.min(85, toInt(file.weatherId)));
+  const persisted = {
+    name,
+    width,
+    height,
+    tiles,
+    objects,
+    lastObjectUid,
+    weatherId,
+    ownerUserId: 0,
+    spawnX: Math.floor(width * 32 / 2),
+    spawnY: Math.floor(height * 32 / 2)
+  };
+  return { persisted, report };
+}
+function exportWorldData(ctx, world) {
+  const dir = exportedDir(ctx);
+  fs10.mkdirSync(dir, { recursive: true });
+  const file = worldToFile(world);
+  const json = JSON.stringify([file]);
+  const target = path11.join(dir, `${world.name.toUpperCase()}.json`);
+  fs10.writeFileSync(target, json);
+  return { path: target, bytes: json.length, file };
+}
+function importWorldData(ctx, file) {
+  const { persisted, report } = fileToPersisted(ctx, file);
+  const existing = ctx.worlds.get(persisted.name);
+  if (existing && existing.peers.size > 0) {
+    throw new Error(`players are inside ${persisted.name}; leave the world before importing it`);
+  }
+  const world = hydrateWorldFromDisk(persisted);
+  ctx.worlds.set(persisted.name, world);
+  ctx.dirty = true;
+  ctx.savePersistentState();
+  return { name: persisted.name, report, reconnected: 0 };
+}
+function readWorldFile(filePath) {
+  const raw = JSON.parse(fs10.readFileSync(filePath, "utf8"));
+  const list = Array.isArray(raw) ? raw : [raw];
+  return list.filter((w) => w && typeof w === "object" && Array.isArray(w.tiles));
+}
+function blockCensus(ctx, world) {
+  const counts = /* @__PURE__ */ new Map();
+  for (const t of world.tiles) {
+    if (t.fg > 0) counts.set(t.fg, (counts.get(t.fg) || 0) + 1);
+  }
+  const out = [];
+  for (const [id, count] of counts) {
+    out.push({ id, count, name: ctx.itemsDb.get(id)?.name || "Unknown Block" });
+  }
+  out.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return out;
+}
+function blockCounts(world) {
+  let blocks = 0, backgrounds = 0, seeds = 0, locks = 0, vending = 0, displays = 0, doors = 0, signs = 0;
+  for (const t of world.tiles) {
+    if (t.fg > 0) blocks++;
+    if (t.bg > 0) backgrounds++;
+    const kind = t.extra && t.extra.kind;
+    if (kind === "seed") seeds++;
+    else if (kind === "lock") locks++;
+    else if (kind === "vending") vending++;
+    else if (kind === "display" || kind === "displayShelf") displays++;
+    else if (kind === "door") doors++;
+    else if (kind === "sign") signs++;
+  }
+  let stacks = 0, items = 0;
+  for (const o of world.objects) {
+    if (o.itemId > 0 && o.count > 0) {
+      stacks++;
+      items += o.count;
+    }
+  }
+  return { blocks, backgrounds, seeds, locks, vending, displays, doors, signs, stacks, items };
+}
+function exportWorldToChat(ctx, session, world) {
+  let result;
+  try {
+    result = exportWorldData(ctx, world);
+  } catch (err) {
+    OnConsoleMessage(session, `>> Export failed: ${err.message}`);
+    return;
+  }
+  const c = blockCounts(world);
+  const kb = (result.bytes / 1024).toFixed(1);
+  OnConsoleMessage(session, `>> Exported \`$${world.name}\`o to data_store/exports/${path11.basename(result.path)} (${kb} KB).`);
+  OnConsoleMessage(session, `>> Size: \`$${world.width}x${world.height}\`o - Blocks: \`2${c.blocks}\`o, Backgrounds: \`2${c.backgrounds}\`o.`);
+  OnConsoleMessage(session, `>> Seeds: \`2${c.seeds}\`o, Locks: \`2${c.locks}\`o, Vending: \`2${c.vending}\`o, Displays: \`2${c.displays}\`o, Doors: \`2${c.doors}\`o, Signs: \`2${c.signs}\`o.`);
+  OnConsoleMessage(session, `>> Dropped items: \`2${c.stacks}\`o stacks (\`2${c.items}\`o items) - Weather: \`2${world.weatherId}\`o.`);
+  const census = blockCensus(ctx, world).slice(0, 5);
+  if (census.length) {
+    OnConsoleMessage(session, ">> Top blocks: " + census.map((item) => `${item.name} \`2x${item.count}\`o`).join(", ") + ".");
+  }
+}
+function proxyWorldsDir() {
+  const candidates = [
+    process.env.GT_PROXY_WORLDS_DIR,
+    path11.resolve(process.cwd(), "..", "MagnoliaProxy", "MagnoliaProxy", "x64", "Release", "worlds")
+  ].filter((p) => !!p);
+  for (const dir of candidates) {
+    try {
+      if (fs10.statSync(dir).isDirectory()) return dir;
+    } catch {
+    }
+  }
+  return void 0;
+}
+function importJsonFile(ctx, filePath) {
+  const out = [];
+  for (const file of readWorldFile(filePath)) {
+    try {
+      const r = importWorldData(ctx, file);
+      const msg = `[import] ${path11.basename(filePath)} -> ${r.name} tiles=${r.report.tiles} blocks=${r.report.nonBlank} extras=${r.report.extrasKept}/${r.report.extrasDropped} paint=${r.report.paintClamped} drops=${r.report.objects}`;
+      console.log(msg);
+      out.push(msg);
+    } catch (err) {
+      const msg = `[import] ${path11.basename(filePath)} -> ${file.name || "?"} FAILED: ${err.message}`;
+      console.log(msg);
+      out.push(msg);
+    }
+  }
+  return out;
+}
+function importPendingWorlds(ctx) {
+  const dir = importsDir(ctx);
+  fs10.mkdirSync(dir, { recursive: true });
+  const done = path11.join(dir, "done");
+  const logs = [];
+  let names = [];
+  try {
+    names = fs10.readdirSync(dir).filter((n) => n.toLowerCase().endsWith(".json"));
+  } catch {
+    return logs;
+  }
+  for (const name of names) {
+    const full = path11.join(dir, name);
+    try {
+      logs.push(...importJsonFile(ctx, full));
+      fs10.mkdirSync(done, { recursive: true });
+      fs10.renameSync(full, path11.join(done, `${Date.now()}-${name}`));
+    } catch (err) {
+      logs.push(`[import] ${name} unreadable: ${err.message}`);
+    }
+  }
+  return logs;
+}
+function importProxyWorldsIfChanged(ctx, state) {
+  const dir = proxyWorldsDir();
+  if (!dir) return [];
+  const aggregate = path11.join(dir, "_all_worlds.json");
+  let stat;
+  try {
+    stat = fs10.statSync(aggregate);
+  } catch {
+    return [];
+  }
+  if (stat.mtimeMs <= state.mtimeMs) return [];
+  state.mtimeMs = stat.mtimeMs;
+  return importJsonFile(ctx, aggregate);
+}
+function startWorldImportWatcher(ctx) {
+  const state = { mtimeMs: 0 };
+  const tick = () => {
+    try {
+      importProxyWorldsIfChanged(ctx, state);
+    } catch (err) {
+      console.log(`[import] proxy scan failed: ${err.message}`);
+    }
+    try {
+      importPendingWorlds(ctx);
+    } catch (err) {
+      console.log(`[import] folder scan failed: ${err.message}`);
+    }
+  };
+  tick();
+  const timer = setInterval(tick, 3e3);
+  timer.unref();
+}
 
 // server/eventType/connect.ts
 function onPeerConnect(peer) {
@@ -45035,6 +45665,1047 @@ function handleBuy(ctx, session, itemIdOrKey) {
   ctx.sendInventory(session, true);
   OnSetBux(session);
   result(`Purchased ${product.name} for ${price} Gems.`);
+}
+
+// server/action/world-moderation.ts
+function canWorldAct(s, t, w) {
+  if (t.world !== w || s.world !== w) return false;
+  if (s === t) return w.ownerUserId === s.account.userId;
+  if (w.ownerUserId === s.account.userId) return true;
+  if (hasPermission(s.account, "moderate")) return canModerate(s.account, t.account);
+  if (hasPermission(t.account, "moderate")) return false;
+  const lock = w.tiles.find((x) => [242, 1796, 7188, 11550].includes(x.fg) && x.extra?.kind === "lock");
+  return !!lock && lock.extra?.kind === "lock" && lock.extra.adminIds.includes(s.account.userId) && t.account.userId !== w.ownerUserId && !lock.extra.adminIds.includes(t.account.userId);
+}
+function worldModerate(ctx, s, t, kind) {
+  const w = s.world;
+  if (kind === "worldban" && s === t) {
+    OnConsoleMessage(s, "You cannot world ban yourself.");
+    return;
+  }
+  if (kind === "worldban" && hasPermission(t.account, "moderate")) {
+    OnConsoleMessage(s, "Ranked players cannot be world banned.");
+    return;
+  }
+  if (!w || !canWorldAct(s, t, w)) {
+    OnConsoleMessage(s, "You cannot do that to this player.");
+    return;
+  }
+  if (kind === "pull") {
+    t.pullGeneration = (t.pullGeneration || 0) + 1;
+    const net2 = t.netId;
+    const ox = t.x, oy = t.y;
+    t.pullUntil = Date.now() + 250;
+    t.pullImmuneUntil = Date.now() + 1500;
+    const sendSpark = (x, y) => {
+      const pkt = makeParticleEffectPacket(1, x + 16, y + 16, 1, 0);
+      const raw = Buffer.concat([Buffer.from([4, 0, 0, 0]), pkt.subarray(4)]);
+      for (const p of w.peers) p.peer.sendPacket(0, raw, true);
+    };
+    sendSpark(ox, oy);
+    sendSpark(s.x, s.y);
+    t.x = s.x;
+    t.y = s.y;
+    broadcastSetPos(w, net2, t.x, t.y);
+    OnTextOverlay(t, `You were pulled by ${s.account.name}.`);
+    broadcastConsoleMessage(w, `${s.account.name} pulls ${t.account.name}!`);
+    broadcastPositionedSfx(w, net2, "audio/teleport.wav");
+  } else if (kind === "kick") {
+    broadcastConsoleMessage(w, `${s.account.name} kicks ${t.account.name}!`);
+    ctx.respawnPlayer(t, false);
+    OnPlayPositioned(t, "audio/teleport.wav");
+  } else {
+    w.worldBans ??= {};
+    w.worldBans[String(t.account.userId)] = Date.now() + 36e5;
+    ctx.dirty = true;
+    ctx.savePersistentState();
+    broadcastConsoleMessage(w, `${s.account.name} world bans ${t.account.name} for one hour.`);
+    ctx.exitToWorldSelect(t);
+    OnConsoleMessage(t, `You are banned from ${w.name} for one hour.`);
+    OnPlayPositioned(s, "audio/repair.wav");
+  }
+}
+
+// server/action/dialog_return/tile_edit.ts
+var LOCK_CONVERT_CHAIN = [242, 1796, 7188, 11550];
+function convertPlacedLock(ctx, session, world, tx, ty) {
+  const tile = world.tiles[ty * world.width + tx];
+  const curId = tile.fg;
+  const idx = LOCK_CONVERT_CHAIN.indexOf(curId);
+  if (idx === -1) return;
+  const existingStack = session.account.inventory.some(
+    (s) => s.itemId === curId && s.count > 0 && s.count < 200
+  );
+  const usedSlots = session.account.inventory.filter((s) => s.count > 0).length;
+  if (!existingStack && usedSlots >= session.account.backpackSize) {
+    OnConsoleMessage(session, "`4You don't have enough room in your backpack!``");
+    return;
+  }
+  const nextId = LOCK_CONVERT_CHAIN[(idx + 1) % LOCK_CONVERT_CHAIN.length];
+  ctx.giveInventoryItem(session, curId, 1, true);
+  tile.fg = nextId;
+  tile.extra = {
+    kind: "lock",
+    settings: tile.extra?.kind === "lock" ? tile.extra.settings : 0,
+    ownerUserId: session.account.userId,
+    adminIds: tile.extra?.kind === "lock" ? tile.extra.adminIds : []
+  };
+  if (nextId === 242 || nextId === 1796 || nextId === 7188 || nextId === 11550) {
+    world.ownerUserId = session.account.userId;
+  }
+  ctx.dirty = true;
+  const upd = makeTileUpdatePacket(tx, ty, tile, Date.now());
+  for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+  notifyRenderWorldDirty(world.name);
+  broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
+  OnConsoleMessage(
+    session,
+    `\`2Lock converted to \`w${ctx.itemsDb.get(nextId)?.name || "Lock"}\`\`!`
+  );
+}
+var ADVENTURE_GATEWAY_ID = 1682;
+var ADVENTURE_ITEM_IDS = {
+  I: 1698,
+  R: 1694,
+  T: 1702,
+  B: 1700,
+  K: 1696,
+  G: 4738,
+  P: 4716
+};
+function hasAdventureItem(session, itemId) {
+  const inventory = session.account.inventory;
+  if (!Array.isArray(inventory)) return false;
+  return inventory.some((slot) => slot && slot.itemId === itemId && slot.count > 0);
+}
+function adventureGatewayLine(session, raw) {
+  const text = String(raw || "");
+  if (!text) return null;
+  const letter = text[1];
+  const itemId = ADVENTURE_ITEM_IDS[letter];
+  if (itemId && (text[0] === "+" || text[0] === "#" || text[0] === "-")) {
+    const has = hasAdventureItem(session, itemId);
+    if (text[0] === "-") return has ? null : text.slice(2);
+    return has ? text.slice(2) : null;
+  }
+  return text;
+}
+function openAdventureGatewayEditDialog(session, tx, ty) {
+  if (!session.world) return;
+  const tile = session.world.tiles[ty * session.world.width + tx];
+  const door = tile?.extra?.kind === "door" ? tile.extra : void 0;
+  const clean3 = (value, max) => String(value || "").replace(/\|/g, "").slice(0, max);
+  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wGateway To Adventure``", ADVENTURE_GATEWAY_ID).embedData("tilex", tx).embedData("tiley", ty).addSmallText("Enter up to 5 lines of story text for players to read.", "left");
+  for (let i = 0; i < 5; i++) dlg.addTextInput("story" + i, "", clean3(door?.stories?.[i], 128), 128);
+  dlg.addSmallText("Add up to 5 buttons the player can push, and what Door ID they lead to.", "left");
+  for (let i = 0; i < 5; i++) {
+    dlg.addTextInput("button" + i, "Button " + (i + 1) + ":", clean3(door?.buttons?.[i], 128), 128);
+    dlg.addTextInput("doorid" + i, "- Target:", clean3(door?.buttonDests?.[i], 64), 64);
+  }
+  dlg.addSpacer("small").addButton("clear", "`4Clear All Text``", "noflags").addSpacer("small").addButton("advdocs", "How To Use Adventure Items", "noflags");
+  OnDialogRequest(session, dlg.endDialog("adventure_edit", "Cancel", "OK"));
+}
+function openAdventureGatewayDialog(session, tx, ty) {
+  if (!session.world) return;
+  const tile = session.world.tiles[ty * session.world.width + tx];
+  const door = tile?.extra?.kind === "door" ? tile.extra : void 0;
+  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wGateway to Adventure``", ADVENTURE_GATEWAY_ID).embedData("tilex", tx).embedData("tiley", ty).addSpacer("small");
+  for (let i = 0; i < 5; i++) {
+    const line = adventureGatewayLine(session, door?.stories?.[i] ?? "");
+    if (line) dlg.addTextbox(line, "left");
+  }
+  for (let i = 0; i < 5; i++) {
+    const label = adventureGatewayLine(session, door?.buttons?.[i] ?? "");
+    if (label) dlg.addButton("button" + i, label);
+  }
+  OnDialogRequest(session, dlg.endDialog("adventure_join", "Cancel", ""));
+}
+function handleAdventureGatewayReturn(ctx, session, kv) {
+  if (!session.world) return false;
+  const button = String(kv.buttonClicked || "");
+  if (!button.startsWith("button")) return false;
+  const index = parseInt(button.slice(6), 10);
+  if (!Number.isFinite(index) || index < 0 || index > 4) return false;
+  const tx = parseInt(String(kv.tilex ?? ""), 10);
+  const ty = parseInt(String(kv.tiley ?? ""), 10);
+  if (!Number.isFinite(tx) || !Number.isFinite(ty)) return false;
+  const world = session.world;
+  if (tx < 0 || tx >= world.width || ty < 0 || ty >= world.height) return false;
+  const tile = world.tiles[ty * world.width + tx];
+  if (!tile || tile.fg !== ADVENTURE_GATEWAY_ID || tile.extra?.kind !== "door") return false;
+  const target = String(tile.extra.buttonDests?.[index] ?? "").trim();
+  console.log(`[door] gateway button ${session.account.name} @${world.name} btn${index} target="${target}"`);
+  ctx.travelThroughDoor(session, target);
+  return true;
+}
+function openDoorSettingsDialog(ctx, session, tx, ty) {
+  if (!session.world) return;
+  session.pendingEditTile = { x: tx, y: ty };
+  const world = session.world;
+  const tile = world.tiles[ty * world.width + tx];
+  if (tile.fg === 6) {
+    session.pendingEditTile = null;
+    OnConsoleMessage(session, "The Main Door always exits the world.");
+    return;
+  }
+  if (tile.fg === ADVENTURE_GATEWAY_ID) {
+    openAdventureGatewayEditDialog(session, tx, ty);
+    return;
+  }
+  const door = tile.extra?.kind === "door" ? tile.extra : void 0;
+  const clean3 = (value, max) => String(value || "").replace(/\|/g, "").slice(0, max);
+  const isPassword = tile.fg === 762;
+  const isEntryBooth = tile.fg === 10358;
+  const itemName = ctx.itemsDb.get(tile.fg)?.name || "Door";
+  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", `\`wEdit ${itemName}\`\``, tile.fg);
+  if (isEntryBooth) {
+    dlg.addTextInput("door_name", "Price", String(door?.price ?? 0), 5);
+    dlg.addSmallText(
+      "Set a entry `2PRICE`` and the player must pay one time per entry! If you set `50`` it will be FREE. Maximum price is `2200`` World Locks!"
+    );
+  } else {
+    dlg.addTextInput("door_name", "Label", clean3(door?.label ?? "", 100), 100);
+  }
+  dlg.addTextInput("door_target", "Destination", clean3(door?.destination ?? "", 24), 24);
+  dlg.addSmallText("Enter a Destination in this format: `2WORLDNAME:ID``");
+  dlg.addSmallText("Leave `2WORLDNAME`` blank (:ID) to go to the door with `2ID`` in the `2Current World``.");
+  dlg.addTextInput("door_id", isPassword ? "Password" : "ID", clean3(door?.id ?? "", 11), 11);
+  if (!isPassword) {
+    dlg.addSmallText("Set a unique `2ID`` to target this door as a Destination from another!");
+  }
+  if (world.ownerUserId) {
+    dlg.addCheckbox("checkbox_locked", "Is open to public", (tile.flags & TILE_FLAG_PUBLIC) !== 0);
+  }
+  dlg.embedData("tilex", tx).embedData("tiley", ty);
+  OnDialogRequest(session, dlg.endDialog("door_edit", "Cancel", "OK"));
+}
+function handlePasswordDoorReturn(ctx, session, kv) {
+  const pending = session.pendingDoorTile;
+  session.pendingDoorTile = null;
+  if (!pending || !session.world) return;
+  if (kv.buttonClicked === "Cancel") return;
+  const world = session.world;
+  const { x, y } = pending;
+  if (x < 0 || x >= world.width || y < 0 || y >= world.height) return;
+  const tile = world.tiles[y * world.width + x];
+  if (!tile || tile.fg !== 762 || tile.extra?.kind !== "door") return;
+  const stored = String(tile.extra.id || "").trim().toUpperCase();
+  const entered = String(kv.password || "").trim().toUpperCase();
+  if (!stored) {
+    OnTalkBubble(session, session.netId, "No password has been set yet!", 0, true);
+    return;
+  }
+  if (!entered || entered !== stored) {
+    console.log(`[door] password wrong ${session.account.name} @${world.name} ${x},${y}`);
+    OnTalkBubble(session, session.netId, "`4Wrong password!``", 0, true);
+    return;
+  }
+  console.log(`[door] password ok ${session.account.name} @${world.name} ${x},${y}`);
+  const destination = String(tile.extra.destination || "").trim();
+  OnTalkBubble(
+    session,
+    session.netId,
+    "`2The door opens!``" + (destination ? "" : " But nothing is behind it."),
+    0,
+    true
+  );
+  OnPlayPositioned(session, "audio/door_open.wav");
+  if (destination) ctx.travelThroughDoor(session, destination);
+}
+function openSignEditDialog(session, tx, ty) {
+  if (!session.world) return;
+  session.pendingEditTile = { x: tx, y: ty };
+  const tile = session.world.tiles[ty * session.world.width + tx];
+  const label = tile.extra?.kind === "sign" ? tile.extra.label : "";
+  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wEdit Sign``", tile.fg || 20).addTextInput("tile_label", "Sign Text:", label.replace(/\|/g, ""), 100).endDialog("save_tile_label", "Cancel", "Apply");
+  OnDialogRequest(session, dlg);
+}
+function openPathMarkerDialog(ctx, session, tx, ty) {
+  if (!session.world) return;
+  session.pendingEditTile = { x: tx, y: ty };
+  const tile = session.world.tiles[ty * session.world.width + tx];
+  const def = ctx.itemsDb.get(tile.fg);
+  const current = tile.extra?.kind === "sign" ? String(tile.extra.id || "") : "";
+  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`w" + stripGtColors(def?.name || "Marker") + "``", tile.fg || 1684).addTextbox("Doors can lead here with `wWORLD:" + (current || "ID") + "``.").addTextInput("marker_id", "Door ID:", current.replace(/\|/g, ""), 64).endDialog("save_marker_id", "Cancel", "Apply");
+  OnDialogRequest(session, dlg);
+}
+function openWeatherPickerDialog(session, tx, ty, ctx) {
+  if (!session.world) return;
+  session.pendingEditTile = { x: tx, y: ty };
+  const tile = session.world.tiles[ty * session.world.width + tx];
+  const fg = tile?.fg || 0;
+  if (fg === 3694) {
+    const cur = tile.extra?.kind === "weatherBg" ? tile.extra : { r: 255, g: 120, b: 40 };
+    const dlg2 = [
+      "set_default_color|`o",
+      `add_label_with_icon|big|\`wWeather Machine - Heatwave\`\`|left|3694|`,
+      "add_spacer|small|",
+      `embed_data|tilex|${tx}`,
+      `embed_data|tiley|${ty}`,
+      "add_textbox|Adjust the color of your heat wave here, by including 0-255 of Red, Green, and Blue.|left|",
+      `add_text_input|red|Red|${cur.r ?? 255}|3|`,
+      `add_text_input|green|Green|${cur.g ?? 120}|3|`,
+      `add_text_input|blue|Blue|${cur.b ?? 40}|3|`,
+      "end_dialog|weatherspcl|Cancel|Okay|"
+    ].join("\n");
+    OnDialogRequest(session, dlg2);
+    return;
+  }
+  if (fg === 5e3 || fg === 3832) {
+    const itemId = fg === 5e3 ? tile.extra?.kind === "weatherBg" && tile.extra.itemId ? tile.extra.itemId : 14 : tile.extra?.kind === "weatherStuff" && tile.extra.itemId ? tile.extra.itemId : 2;
+    const itemName = stripGtColors(ctx?.itemsDb.get(itemId)?.name || (fg === 5e3 ? "Cave Background" : "Dirt"));
+    const lines = [
+      "set_default_color|`o",
+      `add_label_with_icon|big|\`w${fg === 5e3 ? "Weather Machine - Background" : "Weather Machine - Stuff"}\`\`|left|${fg}|`,
+      "add_spacer|small|",
+      `embed_data|tilex|${tx}`,
+      `embed_data|tiley|${ty}`
+    ];
+    if (fg === 5e3) {
+      lines.push("add_textbox|You can scan any Background Block to set it up in your weather machine.|left|");
+      lines.push(`add_item_picker|choose|Item: \`2${itemName}\`\`|Select any Background Block|`);
+    } else {
+      const ws = tile.extra?.kind === "weatherStuff" ? tile.extra : { gravity: 50, spin: false, invert: false };
+      lines.push(`add_item_picker|choose|Item: \`2${itemName}\`\`|Select any item to rain down|`);
+      lines.push(`add_text_input|gravity|Gravity:|${ws.gravity ?? 50}|5|`);
+      lines.push(`add_checkbox|spin|Spin Items|${ws.spin ? "1" : "0"}`);
+      lines.push(`add_checkbox|invert|Invert Sky Colors|${ws.invert ? "1" : "0"}`);
+    }
+    lines.push("end_dialog|weatherspcl|Cancel|Okay|");
+    OnDialogRequest(session, lines.join("\n"));
+    return;
+  }
+  const wId = session.world.weatherId;
+  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wWeather Machine``", fg || 932).addTextbox(`\`9Current World Weather ID: \`2#${wId}\`\``).addTextInput("weather_id", "Weather ID (0-85):", String(wId), 4).endDialog("weather_picker", "Cancel", "Apply");
+  OnDialogRequest(session, dlg);
+}
+function openXenoniteDialog(ctx, session, tx, ty) {
+  const world = session.world;
+  if (!world) return;
+  session.pendingEditTile = { x: tx, y: ty };
+  const x = world.xenonite || {
+    enabled: true,
+    doubleJump: 0,
+    highJump: 0,
+    heatResist: 0,
+    strongPunch: 0,
+    longPunch: 0,
+    longBuild: 0,
+    speedy: 0,
+    powerups: 0
+  };
+  const dlg = [
+    "set_default_color|`o",
+    "add_label_with_icon|big|`wXenonite Crystal``|left|2072|",
+    "add_textbox|This crystal can either grant or block super powers for all players in your world! Any power that's unchecked will work as normal - people will have the power if they equip an item with it.|left|",
+    "add_spacer|small|",
+    `embed_data|tilex|${tx}`,
+    `embed_data|tiley|${ty}`,
+    `add_checkbox|checkbox_force_dbl|Force Double Jump|${x.doubleJump === 1 ? 1 : 0}`,
+    `add_checkbox|checkbox_block_dbl|Block Double Jump|${x.doubleJump === 2 ? 1 : 0}`,
+    "add_spacer|small|",
+    `add_checkbox|checkbox_force_hig|Force High Jump|${x.highJump === 1 ? 1 : 0}`,
+    `add_checkbox|checkbox_block_hig|Block High Jump|${x.highJump === 2 ? 1 : 0}`,
+    "add_spacer|small|",
+    `add_checkbox|checkbox_force_asb|Force Heat Resist|${x.heatResist === 1 ? 1 : 0}`,
+    `add_checkbox|checkbox_block_asb|Block Heat Resist|${x.heatResist === 2 ? 1 : 0}`,
+    "add_spacer|small|",
+    `add_checkbox|checkbox_force_pun|Force Strong Punch|${x.strongPunch === 1 ? 1 : 0}`,
+    `add_checkbox|checkbox_block_pun|Block Strong Punch|${x.strongPunch === 2 ? 1 : 0}`,
+    "add_spacer|small|",
+    `add_checkbox|checkbox_force_lng|Force Long Punch|${x.longPunch === 1 ? 1 : 0}`,
+    `add_checkbox|checkbox_block_lng|Block Long Punch|${x.longPunch === 2 ? 1 : 0}`,
+    "add_spacer|small|",
+    `add_checkbox|checkbox_force_spd|Force Speedy|${x.speedy === 1 ? 1 : 0}`,
+    `add_checkbox|checkbox_block_spd|Block Speedy|${x.speedy === 2 ? 1 : 0}`,
+    "add_spacer|small|",
+    `add_checkbox|checkbox_force_lngb|Force Long Build|${x.longBuild === 1 ? 1 : 0}`,
+    `add_checkbox|checkbox_block_lngb|Block Long Build|${x.longBuild === 2 ? 1 : 0}`,
+    "add_spacer|small|",
+    `add_checkbox|checkbox_block_pwr|Block Use of Powerups|${x.powerups === 1 ? 1 : 0}`,
+    "end_dialog|xenonite_edit|Cancel|Update|"
+  ].join("\n");
+  OnDialogRequest(session, dlg);
+}
+function openLockSettingsDialog(ctx, session, tx, ty) {
+  if (!session.world) return;
+  session.pendingEditTile = { x: tx, y: ty };
+  const tile = session.world.tiles[ty * session.world.width + tx];
+  if (tile.extra?.kind !== "lock") return;
+  const lock = tile.extra;
+  const name = stripGtColors(ctx.itemsDb.get(tile.fg)?.name || "Lock");
+  const isOwnerOrDev = lock.ownerUserId === session.account.userId || hasPermission(session.account, "debug");
+  const isAdmin = lock.adminIds.includes(session.account.userId);
+  if (!isOwnerOrDev && !isAdmin) {
+    session.pendingEditTile = null;
+    return;
+  }
+  if (!isOwnerOrDev && isAdmin) {
+    const dlg2 = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`w" + name + "``", tile.fg || 242).raw(`embed_data|tilex|${tx}
+embed_data|tiley|${ty}
+add_spacer|small|
+`).addTextbox("You currently have access to this lock.").raw("add_button|removeaccess|`wRemove My Access``|noflags|0|0|\n").endDialog("lock_edit", "Cancel", "");
+    OnDialogRequest(session, dlg2);
+    return;
+  }
+  const isAreaLock = tile.fg === 202 || tile.fg === 204 || tile.fg === 206 || tile.fg === 4994;
+  const dlgBuilder = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wEdit " + name + "``", tile.fg || 242).raw("add_popup_name|LockEdit|\nadd_label|small|`wAccess list:``|left\n").raw(`embed_data|tilex|${tx}
+embed_data|tiley|${ty}
+add_spacer|small|
+`);
+  if (!lock.adminIds.length) {
+    dlgBuilder.raw("add_label|small|Currently, you're the only one with access.``|left\n");
+  }
+  for (const id of lock.adminIds) {
+    const account = ctx.findAccountByUserId(id);
+    dlgBuilder.raw(`add_checkbox|acc_${id}|${(account?.name || String(id)).replace(/[|\r\n]/g, " ")}|1|
+`);
+  }
+  dlgBuilder.raw("add_spacer|small|\nadd_player_picker|playerNetID|`wAdd``|\n");
+  const pubLabel = tile.fg === 4994 ? "Allow anyone to Build or Break" : "Allow anyone to Build and Break";
+  dlgBuilder.raw(`add_checkbox|checkbox_public|${pubLabel}|${lock.settings & 128 ? 1 : 0}|
+`);
+  if (isAreaLock) {
+    dlgBuilder.raw(`add_checkbox|checkbox_ignore|Ignore empty air|${lock.emptyAir ? 1 : 0}|
+`).raw("add_button|recalcLock|`wRe-apply lock``|noflags|0|0|\n");
+    if (tile.fg === 4994) {
+      dlgBuilder.raw("add_spacer|small|\nadd_smalltext|This lock allows Building or Breaking.|left|\nadd_smalltext|(ONLY if 'Allow anyone to Build or Break' is checked above)!|left|\nadd_spacer|small|\nadd_smalltext|Leaving this box unchecked only allows Breaking.|left|\n").raw(`add_checkbox|checkbox_buildonly|Only Allow Building!|${lock.buildOnly ? 1 : 0}|
+`).raw("add_smalltext|People with lock access can both build and break unless you check below. The lock owner can always build and break.|left|\n").raw(`add_checkbox|checkbox_admins|Admins Are Limited|${lock.limitAdmins ? 1 : 0}|
+`);
+    }
+  } else {
+    const world = session.world;
+    dlgBuilder.raw(`add_checkbox|checkbox_vending|Allow admins to edit vending|${world.allowAdminVending ? 1 : 0}|
+`).raw(`add_checkbox|checkbox_disable_music|Disable Custom Music Blocks|${world.disableMusicBlocks ? 1 : 0}|
+`).raw(`add_text_input|tempo|Music BPM|${world.musicBpm ?? 100}|3|
+`).raw(`add_checkbox|checkbox_disable_music_render|Make Custom Music Blocks invisible|${world.makeMusicInvisible ? 1 : 0}|
+`);
+    if (session.account.homeWorld) {
+      dlgBuilder.raw(`add_smalltext|Your current home world is: ${session.account.homeWorld}|left|
+`);
+    }
+    dlgBuilder.raw(`add_checkbox|checkbox_set_as_home_world|Set as Home World|${session.account.homeWorld === world.name ? 1 : 0}|
+`);
+    if (tile.fg === 4802) {
+      dlgBuilder.raw("add_label|small|Ye Royal Options|left\n").raw(`add_checkbox|checkbox_silence|Silence, Peasants!|${world.royalSilence ? 1 : 0}|
+`).raw(`add_checkbox|checkbox_rainbows|Royal Rainbows!|${world.royalRainbows ? 1 : 0}|
+`);
+    }
+    dlgBuilder.raw(`add_text_input|minimum_entry_level|World Level: |${world.entryLevel ?? 1}|3|
+`).raw("add_smalltext|Set minimum world entry level.|\n").raw("add_button|sessionlength_dialog|`wSet World Timer``|noflags|0|0|\n").raw(`add_button|changecat|\`wCategory: ${world.worldCategory || "None"}\`\`|noflags|0|0|
+`);
+  }
+  const dlg = dlgBuilder.endDialog("lock_edit", "Cancel", "OK");
+  OnDialogRequest(session, dlg);
+}
+function offerLockAccess(ctx, giver, target, tile, lock, x, y) {
+  const lockName = stripGtColors(ctx.itemsDb.get(tile.fg)?.name || "Lock");
+  if (target === giver) {
+    OnTalkBubble(giver, giver.netId, "I already have access!", 0, true);
+    return;
+  }
+  if (lock.adminIds.length >= 26) {
+    OnTalkBubble(giver, giver.netId, "Lock has reached access limit!", 0, true);
+    return;
+  }
+  if (lock.adminIds.includes(target.account.userId) || lock.ownerUserId === target.account.userId) {
+    OnTalkBubble(giver, giver.netId, `${target.account.name} already has access to the lock.`, 0, true);
+    return;
+  }
+  target.accessOffers ??= [];
+  if (target.accessOffers.some((o) => o.giverNetId === giver.netId && o.x === x && o.y === y)) return;
+  target.accessOffers.push({ giverNetId: giver.netId, x, y });
+  console.log(`[access] offer ${giver.account.name}->${target.account.name} lock=${tile.fg}@${x},${y} admins=${lock.adminIds.length}`);
+  OnTalkBubble(giver, giver.netId, `Offered ${target.account.name} access to lock.`, 0, true);
+  OnPlayPositioned(target, "audio/secret.wav");
+  OnConsoleMessage(
+    target,
+    `${giver.account.name} wants to add you to a ${lockName}. Wrench yourself to accept.`
+  );
+}
+function openAcceptAccessDialog(ctx, session, offer) {
+  const world = session.world;
+  if (!world) return true;
+  const tile = world.tiles[offer.y * world.width + offer.x];
+  if (!tile || tile.extra?.kind !== "lock") return true;
+  const lockName = stripGtColors(ctx.itemsDb.get(tile.fg)?.name || "Lock");
+  OnDialogRequest(
+    session,
+    [
+      "set_default_color|`o",
+      "add_label_with_icon|small|Accept Access To World|left|242|",
+      "add_smalltext|When you have access to a world, you are responsible for anything the world's owners or other admins do.|left|",
+      "add_smalltext|Don't accept access to a world unless it is from people you trust.|left|",
+      "add_smalltext|You can remove your access later by either wrenching the lock, or typing `2/unaccess`` to remove yourself from all locks in the world.|left|",
+      "add_spacer|small|",
+      `add_textbox|Are you sure you want to be added to this ${lockName}?|left|`,
+      "end_dialog|acceptaccess|No|Yes|"
+    ].join("\n")
+  );
+  return true;
+}
+function pendingAccessOffer(ctx, session) {
+  const world = session.world;
+  if (!world || !session.accessOffers?.length) return void 0;
+  session.accessOffers = session.accessOffers.filter((offer) => {
+    const tile = world.tiles[offer.y * world.width + offer.x];
+    return !!tile && tile.extra?.kind === "lock";
+  });
+  return session.accessOffers[0];
+}
+function showAcceptAccessDialog(ctx, session) {
+  const offer = pendingAccessOffer(ctx, session);
+  console.log(`[access] acceptclick ${session.account.name} offers=${JSON.stringify(session.accessOffers)} picked=${JSON.stringify(offer)}`);
+  if (!offer) {
+    OnTalkBubble(session, session.netId, "The lock owner has left!", 0, true);
+    return true;
+  }
+  return openAcceptAccessDialog(ctx, session, offer);
+}
+function grantPendingAccess(ctx, session) {
+  const world = session.world;
+  if (!world) return false;
+  const offers = session.accessOffers || [];
+  if (!offers.length) {
+    OnTalkBubble(session, session.netId, "The lock owner has left!", 0, true);
+    return false;
+  }
+  const offer = offers[offers.length - 1];
+  session.accessOffers = offers.filter((o) => o !== offer);
+  const tile = world.tiles[offer.y * world.width + offer.x];
+  if (!tile || tile.extra?.kind !== "lock") return false;
+  const lock = tile.extra;
+  const giver = [...world.peers].find((p) => p.netId === offer.giverNetId);
+  const giverStillControls = !!giver && (lock.ownerUserId === giver.account.userId || lock.adminIds.includes(giver.account.userId));
+  if (!giver || !giverStillControls) {
+    OnTalkBubble(session, session.netId, "The lock owner has left!", 0, true);
+    return false;
+  }
+  if (lock.adminIds.length >= 26) {
+    OnTalkBubble(session, session.netId, "Lock has reached access limit!", 0, true);
+    return false;
+  }
+  if (lock.adminIds.includes(session.account.userId)) {
+    OnTalkBubble(session, session.netId, "I already have access!", 0, true);
+    return false;
+  }
+  lock.adminIds.push(session.account.userId);
+  console.log(
+    `[access] granted ${session.account.name} uid=${session.account.userId} tile=${tile.fg}@${offer.x},${offer.y} admins=${JSON.stringify(lock.adminIds)}`
+  );
+  const lockName = stripGtColors(ctx.itemsDb.get(tile.fg)?.name || "Lock");
+  for (const p of world.peers) {
+    OnConsoleMessage(p, `${session.account.name} was given access to a ${lockName}.`);
+  }
+  OnPlayPositioned(session, "audio/secret.wav");
+  ctx.dirty = true;
+  ctx.savePersistentState();
+  refreshWorldNames(world);
+  const upd = makeTileUpdatePacket(offer.x, offer.y, tile, Date.now());
+  for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+  notifyRenderWorldDirty(world.name);
+  return true;
+}
+function handleAcceptAccessDialog(ctx, session, kv) {
+  const btn = (kv.buttonClicked || "").trim();
+  console.log(`[access] acceptanswer ${session.account.name} btn=${btn} offers=${(session.accessOffers || []).length}`);
+  if (btn === "accept_yes" || btn === "Yes") {
+    grantPendingAccess(ctx, session);
+    return true;
+  }
+  if (btn === "accept_no" || btn === "No" || btn === "Cancel") {
+    session.accessOffers = [];
+    return true;
+  }
+  return true;
+}
+function handleTileEditDialogReturn(ctx, session, dlgName, kv) {
+  if (!session.pendingEditTile || !session.world) return false;
+  if (dlgName !== "save_tile_label" && dlgName !== "save_marker_id" && dlgName !== "door_edit" && dlgName !== "adventure_edit" && dlgName !== "password_reply" && dlgName !== "weather_picker" && dlgName !== "weatherspcl" && dlgName !== "xenonite_edit" && dlgName !== "lock_settings" && dlgName !== "lock_edit" && dlgName !== "sessionlength_dialog" && dlgName !== "changecat") {
+    return false;
+  }
+  const fallback = session.pendingEditTile;
+  const x = kv.tilex !== void 0 ? parseInt(kv.tilex, 10) : fallback.x;
+  const y = kv.tiley !== void 0 ? parseInt(kv.tiley, 10) : fallback.y;
+  session.pendingEditTile = null;
+  if (kv.buttonClicked === "Cancel") return true;
+  const world = session.world;
+  if (x < 0 || x >= world.width || y < 0 || y >= world.height) return true;
+  const tile = world.tiles[y * world.width + x];
+  if (!tile) return true;
+  if (dlgName === "save_tile_label") {
+    if (tile.extra?.kind === "sign" && canModifyWorldTile(session, world, tile, x, y, "wrench")) {
+      tile.extra.label = (kv.tile_label || "").replace(/\|/g, "").slice(0, 120);
+      ctx.dirty = true;
+      const upd = makeTileUpdatePacket(x, y, tile, Date.now());
+      for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+    }
+    return true;
+  }
+  if (dlgName === "save_marker_id") {
+    if (tile.extra?.kind === "sign" && ctx.itemsDb.get(tile.fg)?.isPathMarker && canModifyWorldTile(session, world, tile, x, y, "wrench")) {
+      const next = (kv.marker_id || "").replace(/\|/g, "").trim().toUpperCase().slice(0, 64);
+      tile.extra.id = next;
+      ctx.dirty = true;
+      OnTalkBubble(session, session.netId, next ? `Marker ID set to ${next}.` : "Marker ID cleared.", 0, true);
+    }
+    return true;
+  }
+  if (dlgName === "door_edit" || dlgName === "adventure_edit") {
+    if (tile.extra?.kind !== "door" || !canModifyWorldTile(session, world, tile, x, y, "wrench")) return true;
+    if (tile.fg === 6) {
+      OnConsoleMessage(session, "The Main Door always exits the world.");
+      return true;
+    }
+    if (tile.fg === ADVENTURE_GATEWAY_ID) {
+      const clean4 = (value, max) => String(value || "").replace(/\|/g, "").trim().slice(0, max);
+      if (kv.buttonClicked === "clear") {
+        tile.extra.stories = ["", "", "", "", ""];
+        tile.extra.buttons = ["", "", "", "", ""];
+        tile.extra.buttonDests = ["", "", "", "", ""];
+      } else if (kv.buttonClicked === "advdocs") {
+        return true;
+      } else {
+        tile.extra.stories = [0, 1, 2, 3, 4].map((i) => clean4(kv["story" + i], 128));
+        tile.extra.buttons = [0, 1, 2, 3, 4].map((i) => clean4(kv["button" + i], 128));
+        tile.extra.buttonDests = [0, 1, 2, 3, 4].map((i) => clean4(kv["doorid" + i], 64).toUpperCase());
+      }
+      ctx.dirty = true;
+      const upd2 = makeTileUpdatePacket(x, y, tile, Date.now());
+      for (const p of world.peers) p.peer.sendPacket(0, upd2, true);
+      notifyRenderWorldDirty(world.name);
+      OnTalkBubble(session, session.netId, "`2Adventure Update!", 0, true);
+      return true;
+    }
+    const clean3 = (value, max) => String(value || "").replace(/\|/g, "").trim().slice(0, max);
+    if (kv.door_name !== void 0 && tile.fg !== 10358) {
+      tile.extra.label = String(kv.door_name || "").replace(/\|/g, "").slice(0, 100);
+    }
+    if (kv.door_target !== void 0) {
+      tile.extra.destination = clean3(kv.door_target, 24).toUpperCase();
+    }
+    if (kv.door_id !== void 0) {
+      tile.extra.id = clean3(kv.door_id, 11).toUpperCase();
+    }
+    if (kv.checkbox_locked !== void 0) {
+      if (kv.checkbox_locked === "1") tile.flags |= TILE_FLAG_PUBLIC;
+      else tile.flags &= ~TILE_FLAG_PUBLIC;
+    }
+    ctx.dirty = true;
+    const upd = makeTileUpdatePacket(x, y, tile, Date.now());
+    for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+    notifyRenderWorldDirty(world.name);
+    return true;
+  }
+  if (dlgName === "weatherspcl") {
+    if (!canModifyWorldTile(session, world, tile, x, y, "wrench")) return true;
+    if (tile.fg === 3694) {
+      const r = Math.max(0, Math.min(255, parseInt((kv.red || "0").trim(), 10) || 0));
+      const g = Math.max(0, Math.min(255, parseInt((kv.green || "0").trim(), 10) || 0));
+      const b = Math.max(0, Math.min(255, parseInt((kv.blue || "0").trim(), 10) || 0));
+      if (r < 40 && g < 40 && b < 40) {
+        OnTalkBubble(session, session.netId, "You can't make a heatwave that dark (one of the colors must be 40+)!", 0, true);
+        return true;
+      }
+      tile.extra = { kind: "weatherBg", itemId: 14, r, g, b };
+    } else if (tile.fg === 5e3) {
+      const picked = parseInt((kv.choose || "14").trim(), 10);
+      if (Number.isFinite(picked) && ctx.itemsDb.get(picked)) {
+        tile.extra = { kind: "weatherBg", itemId: picked };
+      }
+    } else if (tile.fg === 3832) {
+      const prev = tile.extra?.kind === "weatherStuff" ? tile.extra : { itemId: 2, gravity: 50, spin: false, invert: false };
+      const picked = kv.choose !== void 0 ? parseInt(kv.choose.trim(), 10) : prev.itemId;
+      const nextItem = Number.isFinite(picked) && ctx.itemsDb.get(picked) ? picked : prev.itemId || 2;
+      const rawGrav = kv.gravity !== void 0 ? parseInt(kv.gravity.trim(), 10) : prev.gravity ?? 50;
+      const gravity = Number.isFinite(rawGrav) ? Math.max(-500, Math.min(500, rawGrav)) : prev.gravity ?? 50;
+      const spin = kv.spin !== void 0 ? kv.spin === "1" : Boolean(prev.spin);
+      const invert = kv.invert !== void 0 ? kv.invert === "1" : Boolean(prev.invert);
+      tile.extra = { kind: "weatherStuff", itemId: nextItem, gravity, spin, invert };
+    } else {
+      return true;
+    }
+    ctx.dirty = true;
+    const upd = makeTileUpdatePacket(x, y, tile, Date.now());
+    for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+    notifyRenderWorldDirty(world.name);
+    broadcastPositionedSfx(world, session.netId, "audio/switch.wav");
+    return true;
+  }
+  if (dlgName === "weather_picker") {
+    if (canModifyWorldTile(session, world, tile, x, y, "wrench")) {
+      const wId = Math.max(0, Math.min(85, parseInt((kv.weather_id || "0").trim(), 10) || 0));
+      world.weatherId = wId;
+      ctx.dirty = true;
+      broadcastSetCurrentWeather(world, wId);
+      broadcastPositionedSfx(world, session.netId, "audio/switch.wav");
+      OnConsoleMessage(session, `\`2Weather set to #${wId}!\`\``);
+    }
+    return true;
+  }
+  if (dlgName === "xenonite_edit") {
+    if (tile.fg !== 2072 || !canModifyWorldTile(session, world, tile, x, y, "wrench")) return true;
+    const readPower = (forceKey, blockKey) => {
+      const f = kv[forceKey] === "1";
+      const b = kv[blockKey] === "1";
+      if (f && b) return null;
+      return f ? 1 : b ? 2 : 0;
+    };
+    const doubleJump = readPower("checkbox_force_dbl", "checkbox_block_dbl");
+    const highJump = readPower("checkbox_force_hig", "checkbox_block_hig");
+    const heatResist = readPower("checkbox_force_asb", "checkbox_block_asb");
+    const strongPunch = readPower("checkbox_force_pun", "checkbox_block_pun");
+    const longPunch = readPower("checkbox_force_lng", "checkbox_block_lng");
+    const speedy = readPower("checkbox_force_spd", "checkbox_block_spd");
+    const longBuild = readPower("checkbox_force_lngb", "checkbox_block_lngb");
+    const powerups = kv.checkbox_block_pwr === "1" ? 1 : 0;
+    if (doubleJump === null || highJump === null || heatResist === null || strongPunch === null || longPunch === null || speedy === null || longBuild === null) {
+      OnTalkBubble(session, session.netId, "You can't force and block the same power!", 0, true);
+      return true;
+    }
+    const nextXeno = {
+      enabled: true,
+      doubleJump,
+      highJump,
+      heatResist,
+      strongPunch,
+      longPunch,
+      longBuild,
+      speedy,
+      powerups
+    };
+    world.xenonite = nextXeno;
+    ctx.dirty = true;
+    for (const p of world.peers) {
+      ctx.sendCharacterState(p);
+      OnTalkBubble(p, p.netId, "Xenonite has changed everyone's powers!", 0, true);
+      OnConsoleMessage(p, "`5Xenonite has changed everyone's powers!``");
+    }
+    broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
+    return true;
+  }
+  if (dlgName === "lock_settings" || dlgName === "lock_edit" || dlgName === "sessionlength_dialog" || dlgName === "changecat") {
+    if (tile.extra?.kind !== "lock") return true;
+    const lock = tile.extra;
+    const btn = kv.buttonClicked || "";
+    const isOwnerOrDev = lock.ownerUserId === session.account.userId || hasPermission(session.account, "debug");
+    if (btn === "removeaccess") {
+      if (lock.adminIds.includes(session.account.userId)) {
+        lock.adminIds = lock.adminIds.filter((id) => id !== session.account.userId);
+        ctx.dirty = true;
+        ctx.savePersistentState();
+        OnPlayPositioned(session, "audio/dialog_cancel.wav");
+        OnTalkBubble(session, session.netId, "I've removed my access!", 0, true);
+        const lockName = stripGtColors(ctx.itemsDb.get(tile.fg)?.name || "Lock");
+        broadcastConsoleMessage(world, `${session.account.name} removed their access from a ${lockName}`);
+        broadcastNameChanged(session);
+        const upd2 = makeTileUpdatePacket(x, y, tile, Date.now());
+        for (const p of world.peers) p.peer.sendPacket(0, upd2, true);
+        notifyRenderWorldDirty(world.name);
+      }
+      return true;
+    }
+    if (!isOwnerOrDev) return true;
+    if (dlgName === "sessionlength_dialog") {
+      if (tile.extra?.kind !== "lock" || tile.extra.ownerUserId !== session.account.userId && !hasPermission(session.account, "debug")) return true;
+      const mins = Math.max(0, Math.min(180, Number.parseInt(kv.session_minutes || "0", 10) || 0));
+      world.worldTimerEndMs = mins > 0 ? Date.now() + mins * 6e4 : 0;
+      ctx.dirty = true;
+      broadcastConsoleMessage(world, mins > 0 ? `\`2World Timer set to \`w${mins}\`\` minutes!\`\`` : "`2World Timer cleared.``");
+      return true;
+    }
+    if (dlgName === "changecat") {
+      if (tile.extra?.kind !== "lock" || tile.extra.ownerUserId !== session.account.userId && !hasPermission(session.account, "debug")) return true;
+      const cats = ["None", "Trade", "Social", "Parkour", "Farm", "Shop", "Game", "Art", "Story", "Music", "Storage"];
+      const picked = cats.find((c) => btn === `cat_${c}` || kv.category === c);
+      if (picked) {
+        world.worldCategory = picked;
+        ctx.dirty = true;
+        OnTalkBubble(session, session.netId, `World category set to \`2${picked}\`\`!`, 0, true);
+      }
+      return true;
+    }
+    if (dlgName === "lock_edit") {
+      lock.adminIds = lock.adminIds.filter((id) => kv[`acc_${id}`] !== "0");
+      if (kv.checkbox_public !== void 0) {
+        const isPub = kv.checkbox_public === "1";
+        lock.settings = isPub ? lock.settings | 128 : lock.settings & ~128;
+        if (isPub) tile.flags |= TILE_FLAG_PUBLIC;
+        else tile.flags &= ~TILE_FLAG_PUBLIC;
+        if (tile.fg === 202 || tile.fg === 204 || tile.fg === 206 || tile.fg === 4994) {
+          const originIdx = y * world.width + x;
+          const pubNow = Date.now();
+          for (let idx = 0; idx < world.tiles.length; idx++) {
+            const ct = world.tiles[idx];
+            if (ct.parentIndex === originIdx) {
+              if (isPub) ct.flags |= TILE_FLAG_PUBLIC;
+              else ct.flags &= ~TILE_FLAG_PUBLIC;
+              const cx = idx % world.width;
+              const cy = Math.floor(idx / world.width);
+              const cPkt = makeTileUpdatePacket(cx, cy, ct, pubNow);
+              for (const p of world.peers) p.peer.sendPacket(0, cPkt, true);
+            }
+          }
+        }
+      }
+      if (kv.checkbox_ignore !== void 0) {
+        lock.emptyAir = kv.checkbox_ignore === "1";
+      }
+      if (tile.fg === 4994) {
+        if (kv.checkbox_buildonly !== void 0) {
+          lock.buildOnly = kv.checkbox_buildonly === "1";
+          lock.settings = lock.buildOnly ? lock.settings | 64 : lock.settings & ~64;
+        }
+        if (kv.checkbox_admins !== void 0) lock.limitAdmins = kv.checkbox_admins === "1";
+      } else if (tile.fg !== 202 && tile.fg !== 204 && tile.fg !== 206) {
+        if (kv.checkbox_vending !== void 0) {
+          const nextVp = kv.checkbox_vending === "1";
+          if (!!world.allowAdminVending !== nextVp) {
+            world.allowAdminVending = nextVp;
+            broadcastConsoleMessage(world, `${session.account.name} has set the \`$Vending\`\` to ${nextVp ? "`$PUBLIC" : "`4PRIVATE``"}`);
+          }
+        }
+        if (kv.checkbox_disable_music !== void 0) world.disableMusicBlocks = kv.checkbox_disable_music === "1";
+        if (kv.checkbox_disable_music_render !== void 0) world.makeMusicInvisible = kv.checkbox_disable_music_render === "1";
+        if (kv.tempo !== void 0) {
+          const bpm = Number.parseInt(kv.tempo, 10);
+          if (Number.isFinite(bpm) && bpm !== (world.musicBpm ?? 100)) {
+            if (bpm < 20 || bpm > 200) {
+              OnTalkBubble(session, session.netId, "Tempo must be from 20-200 BPM.", 0, false);
+            } else {
+              world.musicBpm = bpm;
+            }
+          }
+        }
+        if (kv.checkbox_set_as_home_world !== void 0) {
+          const wantHome = kv.checkbox_set_as_home_world === "1";
+          if (wantHome && session.account.homeWorld !== world.name) {
+            session.account.homeWorld = world.name;
+            OnTalkBubble(session, session.netId, `${world.name} has been set as your home world!`, 0, false);
+          } else if (!wantHome && session.account.homeWorld === world.name) {
+            session.account.homeWorld = "";
+            OnTalkBubble(session, session.netId, `${world.name} has been removed as your home world!`, 0, false);
+          }
+        }
+        if (kv.minimum_entry_level !== void 0) {
+          const lvl = Number.parseInt(kv.minimum_entry_level, 10);
+          if (Number.isFinite(lvl) && lvl !== (world.entryLevel ?? 1)) {
+            if (lvl < 1) OnTalkBubble(session, session.netId, "Minimum entry level can't be lower than 1.", 0, false);
+            else if (lvl > 124) OnTalkBubble(session, session.netId, "Minimum entry level can't be higher than 124.", 0, false);
+            else {
+              world.entryLevel = lvl;
+              OnTalkBubble(session, session.netId, `Minimum entry level for this world is set to \`2Level ${lvl}\`\`.`, 0, false);
+            }
+          }
+        }
+        if (tile.fg === 4802) {
+          if (kv.checkbox_silence !== void 0) world.royalSilence = kv.checkbox_silence === "1";
+          if (kv.checkbox_rainbows !== void 0) world.royalRainbows = kv.checkbox_rainbows === "1";
+        }
+        if (btn === "sessionlength_dialog") {
+          session.pendingEditTile = { x, y };
+          const curLeft = world.worldTimerEndMs && world.worldTimerEndMs > Date.now() ? Math.ceil((world.worldTimerEndMs - Date.now()) / 6e4) : 0;
+          OnDialogRequest(
+            session,
+            `set_default_color|\`o
+add_label_with_icon|big|\`wSet World Timer\`\`|left|${tile.fg}|
+embed_data|tilex|${x}
+embed_data|tiley|${y}
+add_textbox|Set world timer in minutes (0 to disable, max 180).|left|
+add_text_input|session_minutes|Minutes:|${curLeft}|3|
+end_dialog|sessionlength_dialog|Cancel|OK|`
+          );
+          return true;
+        }
+        if (btn === "changecat") {
+          session.pendingEditTile = { x, y };
+          const cats = ["None", "Trade", "Social", "Parkour", "Farm", "Shop", "Game", "Art", "Story", "Music", "Storage"];
+          const buttons = cats.map((c) => `add_button|cat_${c}|${c === (world.worldCategory || "None") ? "`2" + c + "``" : c}|noflags|0|0|`).join("\n");
+          OnDialogRequest(
+            session,
+            `set_default_color|\`o
+add_label_with_icon|big|\`wWorld Category\`\`|left|${tile.fg}|
+embed_data|tilex|${x}
+embed_data|tiley|${y}
+${buttons}
+end_dialog|changecat|Cancel||`
+          );
+          return true;
+        }
+      }
+      const netId = Number(kv.playerNetID);
+      const target = [...world.peers].find((p) => p.netId === netId);
+      if (target) offerLockAccess(ctx, session, target, tile, lock, x, y);
+      if (btn === "recalcLock" && (tile.fg === 202 || tile.fg === 204 || tile.fg === 206 || tile.fg === 4994)) {
+        const lockedIndices = applyAreaLock(world, x, y);
+        const lockPkt = makeSendLockPacket(lock.ownerUserId, tile.fg, x, y, lockedIndices);
+        for (const p of world.peers) p.peer.sendPacket(0, lockPkt, true);
+        const updNow = Date.now();
+        for (const idx of lockedIndices) {
+          const lx = idx % world.width;
+          const ly = Math.floor(idx / world.width);
+          const lPkt = makeTileUpdatePacket(lx, ly, world.tiles[idx], updNow);
+          for (const p of world.peers) p.peer.sendPacket(0, lPkt, true);
+        }
+        broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
+      }
+      ctx.dirty = true;
+      ctx.savePersistentState();
+      refreshWorldNames(world);
+      const upd2 = makeTileUpdatePacket(x, y, tile, Date.now());
+      for (const p of world.peers) p.peer.sendPacket(0, upd2, true);
+      notifyRenderWorldDirty(world.name);
+      return true;
+    }
+    const adminName = (kv.lock_admin || "").trim();
+    if (adminName) {
+      const target = ctx.accounts.get(adminName.toLowerCase());
+      if (target) {
+        if (!tile.extra.adminIds.includes(target.userId)) {
+          tile.extra.adminIds.push(target.userId);
+        }
+        ctx.dirty = true;
+        OnConsoleMessage(session, `\`2Added \`w${target.name}\`2 to lock access!\`\``);
+        refreshWorldNames(world);
+      } else {
+        OnConsoleMessage(session, "`4Account not found!``");
+      }
+    }
+    const upd = makeTileUpdatePacket(x, y, tile, Date.now());
+    for (const p of world.peers) p.peer.sendPacket(0, upd, true);
+    notifyRenderWorldDirty(world.name);
+    return true;
+  }
+  return false;
+}
+
+// server/action/wrench.ts
+var lastWrenchTarget = /* @__PURE__ */ new WeakMap();
+function handleWrenchPlayer(ctx, session, kv) {
+  const world = session.world;
+  if (!world) return;
+  let targetNetId = parseInt((kv.netid || kv.netId || "0").trim(), 10);
+  if (!targetNetId) targetNetId = lastWrenchTarget.get(session) || 0;
+  if (!targetNetId) return;
+  const target = Array.from(world.peers).find((p) => p.netId === targetNetId);
+  if (!target) {
+    OnConsoleMessage(session, "`4Player not found!``");
+    return;
+  }
+  if (target === session) {
+    const acct = session.account, p = progression(acct);
+    const dlg2 = new DialogBuilder().setDefaultColor("`o").addPlayerInfo(displayName(session), p.level, p.xp, xpRequired(p.level)).addSpacer("small");
+    const accessOffer = pendingAccessOffer(ctx, session);
+    if (accessOffer) {
+      const offeredTile = world.tiles[accessOffer.y * world.width + accessOffer.x];
+      const offeredName = offeredTile ? (ctx.itemsDb.get(offeredTile.fg)?.name || "Lock").replace(/`./g, "") : "Lock";
+      dlg2.raw("add_button|acceptlock|`2Accept Access on " + offeredName + "``|noflags|0|0|");
+      dlg2.addSpacer("small");
+    }
+    dlg2.addSpacer("small").customSpacing(5, 10).customButton("notebook_edit", "gui_wrench_notebook").customButton("billboard_edit", "gui_wrench_edit_billboard").customButton("my_worlds", "gui_wrench_my_worlds").customButton("alist", "gui_wrench_achievements").customButton("emojis", "gui_wrench_growmojis").customButton("discord_link", "gui_wrench_auction").raw(`add_custom_label|${discordStatus(acct).linked ? `\`w@${discordStatus(acct).username}\`\`` : "`wNot Linked``"}|target:discord_link;top:0.80;left:0.5;size:${discordStatus(acct).username.length > 12 ? "tiny" : "small"}|`).customButton("title_edit", "gui_wrench_title");
+    const effects = getActiveEffectEntries(acct);
+    if (effects.length) dlg2.addTextbox("`wActive effects:``");
+    for (const effect of effects) {
+      const left = effect.expiresAt ? ` (\`w${formatEffectDuration(effect.expiresAt - Date.now())}\`o left)` : "";
+      dlg2.addLabelWithIcon("small", `\`w${effect.title}\`o` + left + "``", effect.icon);
+    }
+    dlg2.addSpacer("small").addTextbox(`Current world: \`w${world.name}\`\` (${Math.floor(session.x / 32)}, ${Math.floor(session.y / 32)}) (${world.peers.size} person)`).addTextbox(p.superSupporter ? "You are a `5Super Supporter`` and have the `wRecycler`` and `w/warp``." : "You are not yet a `2Supporter`` or `5Super Supporter``.");
+    OnDialogRequest(session, dlg2.addQuickExit().endDialog("popup", "", "Continue"));
+    return;
+  }
+  const level = progression(target.account).level;
+  const rankLabel = hasPermission(target.account, "debug") ? "Developer" : hasPermission(target.account, "moderate") ? "Moderator" : "Player";
+  const dlg = new DialogBuilder().embedData("netID", target.netId).setDefaultColor("`o").addLabelWithIcon("big", `\`b${displayName(target)}\`\`\`\`\`\` \`0(\`\`\`2${level}\`\`\`0)\`\``, 18).addSpacer("small").addButton("trade", "`wTrade``").addTextbox("(No Battle Leash equipped)");
+  if (canWorldAct(session, target, world)) {
+    dlg.addButton("kick", "`4Kick``").addButton("pull", "`5Pull``");
+    if (!hasPermission(target.account, "moderate")) dlg.addButton("worldban", "`4World Ban``");
+  }
+  if (hasPermission(session.account, "moderate") && target !== session && canModerate(session.account, target.account)) {
+    if (!target.account.ridBanned) {
+      dlg.addButton("ban_rid_public", "`4Public Ban RID``");
+      dlg.addButton("ban_rid_private", "`4Private Ban RID``");
+    }
+    if (isFrozen(target)) dlg.addButton("freeze_cancel", "`oUnfreeze``");
+    else dlg.addButton("freeze_start", "`2Freeze``");
+    dlg.addButton("punish_view", "`5Punish/View``");
+  }
+  lastWrenchTarget.set(session, target.netId);
+  const alreadyFriend = (session.account.friendIds || []).includes(target.account.userId);
+  if (!alreadyFriend) dlg.addButton("friend_add", "`wAdd as friend``");
+  if (alreadyFriend) {
+    const fm = session.account.friendMeta?.[String(target.account.userId)];
+    dlg.addButton("mute_player", fm?.mute ? "Unmute Player" : "Mute Player");
+    dlg.addButton("trade_block_player", fm?.blockTrade ? "Enable Trade" : "Disable Trade");
+  } else {
+    dlg.addButton("ignore_player", "Ignore Player");
+  }
+  dlg.addButton("view_worn_clothes", "`wView worn clothes``");
+  dlg.addQuickExit();
+  OnDialogRequest(session, dlg.endDialog("popup", "", "Continue"));
+}
+function formatEffectDuration(msLeft) {
+  const total = Math.max(0, Math.floor(msLeft / 1e3));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor(total % 86400 / 3600);
+  const minutes = Math.floor(total % 3600 / 60);
+  const seconds = total % 60;
+  const parts = [];
+  if (days) parts.push(`${days} days`);
+  if (hours) parts.push(`${hours} hours`);
+  if (minutes) parts.push(`${minutes} minutes`);
+  if (seconds || parts.length === 0) parts.push(`${seconds} seconds`);
+  return parts.join(", ");
+}
+function getActiveEffectEntries(account) {
+  const entries = [];
+  const seenTitles = /* @__PURE__ */ new Set();
+  const addEffect = (title, icon, expiresAt) => {
+    const key = title.trim().toLocaleLowerCase();
+    if (!key || seenTitles.has(key)) return;
+    seenTitles.add(key);
+    entries.push({ title, icon, expiresAt });
+  };
+  for (const mod of activeMods(account)) {
+    const expiresAt = account.playmods?.find((active) => active.id === mod.id)?.expiresAt;
+    const permanent = mod.id === "ghost-in-the-shell" || mod.id === "invisibility";
+    addEffect(mod.title, mod.icon, permanent ? void 0 : expiresAt);
+  }
+  for (const slot of account.inventory) {
+    if (!slot.equipped || slot.count <= 0) continue;
+    const wikiLabel = WEARABLE_MOD_LABELS_BY_ITEM[slot.itemId];
+    const explicitMessage = WEARABLE_MESSAGES[slot.itemId];
+    const titles = wikiLabel && wikiLabel !== "-" ? [wikiLabel] : explicitMessage ? [explicitMessage[0]] : WEARABLE_MODS_BY_ITEM[slot.itemId] || [];
+    for (const title of titles) addEffect(title, slot.itemId);
+  }
+  if (hasRaymanFist(account)) addEffect("Rayman's Fist", 5480);
+  return entries;
+}
+function openWornClothes(ctx, session, kv) {
+  const world = session.world;
+  if (!world) return false;
+  let netId = parseInt((kv.netid || kv.netId || "0").trim(), 10);
+  if (!netId) netId = lastWrenchTarget.get(session) || 0;
+  const target = Array.from(world.peers).find((p) => p.netId === netId);
+  if (!target) {
+    OnConsoleMessage(session, "`4Player not found!``");
+    return false;
+  }
+  const worn = getClothingVector(target.account, ctx.itemsDb);
+  const seen = /* @__PURE__ */ new Set();
+  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", `\`w\`2${displayName(target)}\`o's Clothes List\`\``, 1420).addSpacer("small");
+  let shown = 0;
+  for (const id of worn) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const def = ctx.itemsDb.get(id);
+    if (!def) continue;
+    dlg.addLabelWithIcon("small", `\`o${def.name}\`\``, id);
+    shown++;
+  }
+  if (shown === 0) dlg.addTextbox("`oNothing equipped.``");
+  dlg.embedData("netID", netId).addSpacer("small");
+  OnDialogRequest(session, dlg.endDialog("wrench_clothes", "Back", ""));
+  return true;
 }
 
 // server/commands/broadcast.ts
@@ -46368,916 +48039,45 @@ function handleGrowScanDialogReturn(ctx, session, kv) {
   return true;
 }
 
-// server/action/world-moderation.ts
-function canWorldAct(s, t, w) {
-  if (t.world !== w || s.world !== w) return false;
-  if (s === t) return w.ownerUserId === s.account.userId;
-  if (w.ownerUserId === s.account.userId) return true;
-  if (hasPermission(s.account, "moderate")) return canModerate(s.account, t.account);
-  if (hasPermission(t.account, "moderate")) return false;
-  const lock = w.tiles.find((x) => [242, 1796, 7188, 11550].includes(x.fg) && x.extra?.kind === "lock");
-  return !!lock && lock.extra?.kind === "lock" && lock.extra.adminIds.includes(s.account.userId) && t.account.userId !== w.ownerUserId && !lock.extra.adminIds.includes(t.account.userId);
-}
-function worldModerate(ctx, s, t, kind) {
-  const w = s.world;
-  if (kind === "worldban" && s === t) {
-    OnConsoleMessage(s, "You cannot world ban yourself.");
-    return;
-  }
-  if (kind === "worldban" && hasPermission(t.account, "moderate")) {
-    OnConsoleMessage(s, "Ranked players cannot be world banned.");
-    return;
-  }
-  if (!w || !canWorldAct(s, t, w)) {
-    OnConsoleMessage(s, "You cannot do that to this player.");
-    return;
-  }
-  if (kind === "pull") {
-    t.pullGeneration = (t.pullGeneration || 0) + 1;
-    const net2 = t.netId;
-    const ox = t.x, oy = t.y;
-    t.pullUntil = Date.now() + 250;
-    t.pullImmuneUntil = Date.now() + 1500;
-    const sendSpark = (x, y) => {
-      const pkt = makeParticleEffectPacket(1, x + 16, y + 16, 1, 0);
-      const raw = Buffer.concat([Buffer.from([4, 0, 0, 0]), pkt.subarray(4)]);
-      for (const p of w.peers) p.peer.sendPacket(0, raw, true);
-    };
-    sendSpark(ox, oy);
-    sendSpark(s.x, s.y);
-    t.x = s.x;
-    t.y = s.y;
-    broadcastSetPos(w, net2, t.x, t.y);
-    OnTextOverlay(t, `You were pulled by ${s.account.name}.`);
-    broadcastConsoleMessage(w, `${s.account.name} pulls ${t.account.name}!`);
-    broadcastPositionedSfx(w, net2, "audio/teleport.wav");
-  } else if (kind === "kick") {
-    broadcastConsoleMessage(w, `${s.account.name} kicks ${t.account.name}!`);
-    ctx.respawnPlayer(t, false);
-    OnPlayPositioned(t, "audio/teleport.wav");
-  } else {
-    w.worldBans ??= {};
-    w.worldBans[String(t.account.userId)] = Date.now() + 36e5;
-    ctx.dirty = true;
-    ctx.savePersistentState();
-    broadcastConsoleMessage(w, `${s.account.name} world bans ${t.account.name} for one hour.`);
-    ctx.exitToWorldSelect(t);
-    OnConsoleMessage(t, `You are banned from ${w.name} for one hour.`);
-    OnPlayPositioned(s, "audio/repair.wav");
+// server/onVariant/OnCountryState.ts
+function broadcastCountryState(session) {
+  const packet = makeVariantPacket(["OnCountryState", countryStateText(session.account)], session.netId);
+  for (const peer of liveSessions) {
+    peer.peer.sendPacket(0, packet, true);
   }
 }
 
-// server/action/dialog_return/tile_edit.ts
-var LOCK_CONVERT_CHAIN = [242, 1796, 7188, 11550];
-function convertPlacedLock(ctx, session, world, tx, ty) {
-  const tile = world.tiles[ty * world.width + tx];
-  const curId = tile.fg;
-  const idx = LOCK_CONVERT_CHAIN.indexOf(curId);
-  if (idx === -1) return;
-  const existingStack = session.account.inventory.some(
-    (s) => s.itemId === curId && s.count > 0 && s.count < 200
-  );
-  const usedSlots = session.account.inventory.filter((s) => s.count > 0).length;
-  if (!existingStack && usedSlots >= session.account.backpackSize) {
-    OnConsoleMessage(session, "`4You don't have enough room in your backpack!``");
-    return;
-  }
-  const nextId = LOCK_CONVERT_CHAIN[(idx + 1) % LOCK_CONVERT_CHAIN.length];
-  ctx.giveInventoryItem(session, curId, 1, true);
-  tile.fg = nextId;
-  tile.extra = {
-    kind: "lock",
-    settings: tile.extra?.kind === "lock" ? tile.extra.settings : 0,
-    ownerUserId: session.account.userId,
-    adminIds: tile.extra?.kind === "lock" ? tile.extra.adminIds : []
-  };
-  if (nextId === 242 || nextId === 1796 || nextId === 7188 || nextId === 11550) {
-    world.ownerUserId = session.account.userId;
-  }
-  ctx.dirty = true;
-  const upd = makeTileUpdatePacket(tx, ty, tile, Date.now());
-  for (const p of world.peers) p.peer.sendPacket(0, upd, true);
-  notifyRenderWorldDirty(world.name);
-  broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
-  OnConsoleMessage(
-    session,
-    `\`2Lock converted to \`w${ctx.itemsDb.get(nextId)?.name || "Lock"}\`\`!`
-  );
-}
-var ADVENTURE_GATEWAY_ID = 1682;
-var ADVENTURE_ITEM_IDS = {
-  I: 1698,
-  R: 1694,
-  T: 1702,
-  B: 1700,
-  K: 1696,
-  G: 4738,
-  P: 4716
-};
-function hasAdventureItem(session, itemId) {
-  const inventory = session.account.inventory;
-  if (!Array.isArray(inventory)) return false;
-  return inventory.some((slot) => slot && slot.itemId === itemId && slot.count > 0);
-}
-function adventureGatewayLine(session, raw) {
-  const text = String(raw || "");
-  if (!text) return null;
-  const letter = text[1];
-  const itemId = ADVENTURE_ITEM_IDS[letter];
-  if (itemId && (text[0] === "+" || text[0] === "#" || text[0] === "-")) {
-    const has = hasAdventureItem(session, itemId);
-    if (text[0] === "-") return has ? null : text.slice(2);
-    return has ? text.slice(2) : null;
-  }
-  return text;
-}
-function openAdventureGatewayEditDialog(session, tx, ty) {
-  if (!session.world) return;
-  const tile = session.world.tiles[ty * session.world.width + tx];
-  const door = tile?.extra?.kind === "door" ? tile.extra : void 0;
-  const clean3 = (value, max) => String(value || "").replace(/\|/g, "").slice(0, max);
-  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wGateway To Adventure``", ADVENTURE_GATEWAY_ID).embedData("tilex", tx).embedData("tiley", ty).addSmallText("Enter up to 5 lines of story text for players to read.", "left");
-  for (let i = 0; i < 5; i++) dlg.addTextInput("story" + i, "", clean3(door?.stories?.[i], 128), 128);
-  dlg.addSmallText("Add up to 5 buttons the player can push, and what Door ID they lead to.", "left");
-  for (let i = 0; i < 5; i++) {
-    dlg.addTextInput("button" + i, "Button " + (i + 1) + ":", clean3(door?.buttons?.[i], 128), 128);
-    dlg.addTextInput("doorid" + i, "- Target:", clean3(door?.buttonDests?.[i], 64), 64);
-  }
-  dlg.addSpacer("small").addButton("clear", "`4Clear All Text``", "noflags").addSpacer("small").addButton("advdocs", "How To Use Adventure Items", "noflags");
-  OnDialogRequest(session, dlg.endDialog("adventure_edit", "Cancel", "OK"));
-}
-function openAdventureGatewayDialog(session, tx, ty) {
-  if (!session.world) return;
-  const tile = session.world.tiles[ty * session.world.width + tx];
-  const door = tile?.extra?.kind === "door" ? tile.extra : void 0;
-  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wGateway to Adventure``", ADVENTURE_GATEWAY_ID).embedData("tilex", tx).embedData("tiley", ty).addSpacer("small");
-  for (let i = 0; i < 5; i++) {
-    const line = adventureGatewayLine(session, door?.stories?.[i] ?? "");
-    if (line) dlg.addTextbox(line, "left");
-  }
-  for (let i = 0; i < 5; i++) {
-    const label = adventureGatewayLine(session, door?.buttons?.[i] ?? "");
-    if (label) dlg.addButton("button" + i, label);
-  }
-  OnDialogRequest(session, dlg.endDialog("adventure_join", "Cancel", ""));
-}
-function handleAdventureGatewayReturn(ctx, session, kv) {
-  if (!session.world) return false;
-  const button = String(kv.buttonClicked || "");
-  if (!button.startsWith("button")) return false;
-  const index = parseInt(button.slice(6), 10);
-  if (!Number.isFinite(index) || index < 0 || index > 4) return false;
-  const tx = parseInt(String(kv.tilex ?? ""), 10);
-  const ty = parseInt(String(kv.tiley ?? ""), 10);
-  if (!Number.isFinite(tx) || !Number.isFinite(ty)) return false;
-  const world = session.world;
-  if (tx < 0 || tx >= world.width || ty < 0 || ty >= world.height) return false;
-  const tile = world.tiles[ty * world.width + tx];
-  if (!tile || tile.fg !== ADVENTURE_GATEWAY_ID || tile.extra?.kind !== "door") return false;
-  const target = String(tile.extra.buttonDests?.[index] ?? "").trim();
-  console.log(`[door] gateway button ${session.account.name} @${world.name} btn${index} target="${target}"`);
-  ctx.travelThroughDoor(session, target);
-  return true;
-}
-function openDoorSettingsDialog(ctx, session, tx, ty) {
-  if (!session.world) return;
-  session.pendingEditTile = { x: tx, y: ty };
-  const world = session.world;
-  const tile = world.tiles[ty * world.width + tx];
-  if (tile.fg === 6) {
-    session.pendingEditTile = null;
-    OnConsoleMessage(session, "The Main Door always exits the world.");
-    return;
-  }
-  if (tile.fg === ADVENTURE_GATEWAY_ID) {
-    openAdventureGatewayEditDialog(session, tx, ty);
-    return;
-  }
-  const door = tile.extra?.kind === "door" ? tile.extra : void 0;
-  const clean3 = (value, max) => String(value || "").replace(/\|/g, "").slice(0, max);
-  const isPassword = tile.fg === 762;
-  const isEntryBooth = tile.fg === 10358;
-  const itemName = ctx.itemsDb.get(tile.fg)?.name || "Door";
-  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", `\`wEdit ${itemName}\`\``, tile.fg);
-  if (isEntryBooth) {
-    dlg.addTextInput("door_name", "Price", String(door?.price ?? 0), 5);
-    dlg.addSmallText(
-      "Set a entry `2PRICE`` and the player must pay one time per entry! If you set `50`` it will be FREE. Maximum price is `2200`` World Locks!"
-    );
-  } else {
-    dlg.addTextInput("door_name", "Label", clean3(door?.label ?? "", 100), 100);
-  }
-  dlg.addTextInput("door_target", "Destination", clean3(door?.destination ?? "", 24), 24);
-  dlg.addSmallText("Enter a Destination in this format: `2WORLDNAME:ID``");
-  dlg.addSmallText("Leave `2WORLDNAME`` blank (:ID) to go to the door with `2ID`` in the `2Current World``.");
-  dlg.addTextInput("door_id", isPassword ? "Password" : "ID", clean3(door?.id ?? "", 11), 11);
-  if (!isPassword) {
-    dlg.addSmallText("Set a unique `2ID`` to target this door as a Destination from another!");
-  }
-  if (world.ownerUserId) {
-    dlg.addCheckbox("checkbox_locked", "Is open to public", (tile.flags & TILE_FLAG_PUBLIC) !== 0);
-  }
-  dlg.embedData("tilex", tx).embedData("tiley", ty);
-  OnDialogRequest(session, dlg.endDialog("door_edit", "Cancel", "OK"));
-}
-function handlePasswordDoorReturn(ctx, session, kv) {
-  const pending = session.pendingDoorTile;
-  session.pendingDoorTile = null;
-  if (!pending || !session.world) return;
-  if (kv.buttonClicked === "Cancel") return;
-  const world = session.world;
-  const { x, y } = pending;
-  if (x < 0 || x >= world.width || y < 0 || y >= world.height) return;
-  const tile = world.tiles[y * world.width + x];
-  if (!tile || tile.fg !== 762 || tile.extra?.kind !== "door") return;
-  const stored = String(tile.extra.id || "").trim().toUpperCase();
-  const entered = String(kv.password || "").trim().toUpperCase();
-  if (!stored) {
-    OnTalkBubble(session, session.netId, "No password has been set yet!", 0, true);
-    return;
-  }
-  if (!entered || entered !== stored) {
-    console.log(`[door] password wrong ${session.account.name} @${world.name} ${x},${y}`);
-    OnTalkBubble(session, session.netId, "`4Wrong password!``", 0, true);
-    return;
-  }
-  console.log(`[door] password ok ${session.account.name} @${world.name} ${x},${y}`);
-  const destination = String(tile.extra.destination || "").trim();
-  OnTalkBubble(
-    session,
-    session.netId,
-    "`2The door opens!``" + (destination ? "" : " But nothing is behind it."),
-    0,
-    true
-  );
-  OnPlayPositioned(session, "audio/door_open.wav");
-  if (destination) ctx.travelThroughDoor(session, destination);
-}
-function openSignEditDialog(session, tx, ty) {
-  if (!session.world) return;
-  session.pendingEditTile = { x: tx, y: ty };
-  const tile = session.world.tiles[ty * session.world.width + tx];
-  const label = tile.extra?.kind === "sign" ? tile.extra.label : "";
-  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wEdit Sign``", tile.fg || 20).addTextInput("tile_label", "Sign Text:", label.replace(/\|/g, ""), 100).endDialog("save_tile_label", "Cancel", "Apply");
-  OnDialogRequest(session, dlg);
-}
-function openPathMarkerDialog(ctx, session, tx, ty) {
-  if (!session.world) return;
-  session.pendingEditTile = { x: tx, y: ty };
-  const tile = session.world.tiles[ty * session.world.width + tx];
-  const def = ctx.itemsDb.get(tile.fg);
-  const current = tile.extra?.kind === "sign" ? String(tile.extra.id || "") : "";
-  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`w" + stripGtColors(def?.name || "Marker") + "``", tile.fg || 1684).addTextbox("Doors can lead here with `wWORLD:" + (current || "ID") + "``.").addTextInput("marker_id", "Door ID:", current.replace(/\|/g, ""), 64).endDialog("save_marker_id", "Cancel", "Apply");
-  OnDialogRequest(session, dlg);
-}
-function openWeatherPickerDialog(session, tx, ty, ctx) {
-  if (!session.world) return;
-  session.pendingEditTile = { x: tx, y: ty };
-  const tile = session.world.tiles[ty * session.world.width + tx];
-  const fg = tile?.fg || 0;
-  if (fg === 3694) {
-    const cur = tile.extra?.kind === "weatherBg" ? tile.extra : { r: 255, g: 120, b: 40 };
-    const dlg2 = [
-      "set_default_color|`o",
-      `add_label_with_icon|big|\`wWeather Machine - Heatwave\`\`|left|3694|`,
-      "add_spacer|small|",
-      `embed_data|tilex|${tx}`,
-      `embed_data|tiley|${ty}`,
-      "add_textbox|Adjust the color of your heat wave here, by including 0-255 of Red, Green, and Blue.|left|",
-      `add_text_input|red|Red|${cur.r ?? 255}|3|`,
-      `add_text_input|green|Green|${cur.g ?? 120}|3|`,
-      `add_text_input|blue|Blue|${cur.b ?? 40}|3|`,
-      "end_dialog|weatherspcl|Cancel|Okay|"
-    ].join("\n");
-    OnDialogRequest(session, dlg2);
-    return;
-  }
-  if (fg === 5e3 || fg === 3832) {
-    const itemId = fg === 5e3 ? tile.extra?.kind === "weatherBg" && tile.extra.itemId ? tile.extra.itemId : 14 : tile.extra?.kind === "weatherStuff" && tile.extra.itemId ? tile.extra.itemId : 2;
-    const itemName = stripGtColors(ctx?.itemsDb.get(itemId)?.name || (fg === 5e3 ? "Cave Background" : "Dirt"));
-    const lines = [
-      "set_default_color|`o",
-      `add_label_with_icon|big|\`w${fg === 5e3 ? "Weather Machine - Background" : "Weather Machine - Stuff"}\`\`|left|${fg}|`,
-      "add_spacer|small|",
-      `embed_data|tilex|${tx}`,
-      `embed_data|tiley|${ty}`
-    ];
-    if (fg === 5e3) {
-      lines.push("add_textbox|You can scan any Background Block to set it up in your weather machine.|left|");
-      lines.push(`add_item_picker|choose|Item: \`2${itemName}\`\`|Select any Background Block|`);
-    } else {
-      const ws = tile.extra?.kind === "weatherStuff" ? tile.extra : { gravity: 50, spin: false, invert: false };
-      lines.push(`add_item_picker|choose|Item: \`2${itemName}\`\`|Select any item to rain down|`);
-      lines.push(`add_text_input|gravity|Gravity:|${ws.gravity ?? 50}|5|`);
-      lines.push(`add_checkbox|spin|Spin Items|${ws.spin ? "1" : "0"}`);
-      lines.push(`add_checkbox|invert|Invert Sky Colors|${ws.invert ? "1" : "0"}`);
-    }
-    lines.push("end_dialog|weatherspcl|Cancel|Okay|");
-    OnDialogRequest(session, lines.join("\n"));
-    return;
-  }
-  const wId = session.world.weatherId;
-  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wWeather Machine``", fg || 932).addTextbox(`\`9Current World Weather ID: \`2#${wId}\`\``).addTextInput("weather_id", "Weather ID (0-85):", String(wId), 4).endDialog("weather_picker", "Cancel", "Apply");
-  OnDialogRequest(session, dlg);
-}
-function openXenoniteDialog(ctx, session, tx, ty) {
-  const world = session.world;
-  if (!world) return;
-  session.pendingEditTile = { x: tx, y: ty };
-  const x = world.xenonite || {
-    enabled: true,
-    doubleJump: 0,
-    highJump: 0,
-    heatResist: 0,
-    strongPunch: 0,
-    longPunch: 0,
-    longBuild: 0,
-    speedy: 0,
-    powerups: 0
-  };
-  const dlg = [
+// server/action/dialog_return/titles.ts
+function openTitleDialog(session) {
+  const owned = new Set(ownedTitleIds(session.account));
+  const active = new Set(activeTitleIds(session.account));
+  const list = TITLES.filter((title) => owned.has(title.id));
+  const out = [
     "set_default_color|`o",
-    "add_label_with_icon|big|`wXenonite Crystal``|left|2072|",
-    "add_textbox|This crystal can either grant or block super powers for all players in your world! Any power that's unchecked will work as normal - people will have the power if they equip an item with it.|left|",
-    "add_spacer|small|",
-    `embed_data|tilex|${tx}`,
-    `embed_data|tiley|${ty}`,
-    `add_checkbox|checkbox_force_dbl|Force Double Jump|${x.doubleJump === 1 ? 1 : 0}`,
-    `add_checkbox|checkbox_block_dbl|Block Double Jump|${x.doubleJump === 2 ? 1 : 0}`,
-    "add_spacer|small|",
-    `add_checkbox|checkbox_force_hig|Force High Jump|${x.highJump === 1 ? 1 : 0}`,
-    `add_checkbox|checkbox_block_hig|Block High Jump|${x.highJump === 2 ? 1 : 0}`,
-    "add_spacer|small|",
-    `add_checkbox|checkbox_force_asb|Force Heat Resist|${x.heatResist === 1 ? 1 : 0}`,
-    `add_checkbox|checkbox_block_asb|Block Heat Resist|${x.heatResist === 2 ? 1 : 0}`,
-    "add_spacer|small|",
-    `add_checkbox|checkbox_force_pun|Force Strong Punch|${x.strongPunch === 1 ? 1 : 0}`,
-    `add_checkbox|checkbox_block_pun|Block Strong Punch|${x.strongPunch === 2 ? 1 : 0}`,
-    "add_spacer|small|",
-    `add_checkbox|checkbox_force_lng|Force Long Punch|${x.longPunch === 1 ? 1 : 0}`,
-    `add_checkbox|checkbox_block_lng|Block Long Punch|${x.longPunch === 2 ? 1 : 0}`,
-    "add_spacer|small|",
-    `add_checkbox|checkbox_force_spd|Force Speedy|${x.speedy === 1 ? 1 : 0}`,
-    `add_checkbox|checkbox_block_spd|Block Speedy|${x.speedy === 2 ? 1 : 0}`,
-    "add_spacer|small|",
-    `add_checkbox|checkbox_force_lngb|Force Long Build|${x.longBuild === 1 ? 1 : 0}`,
-    `add_checkbox|checkbox_block_lngb|Block Long Build|${x.longBuild === 2 ? 1 : 0}`,
-    "add_spacer|small|",
-    `add_checkbox|checkbox_block_pwr|Block Use of Powerups|${x.powerups === 1 ? 1 : 0}`,
-    "end_dialog|xenonite_edit|Cancel|Update|"
-  ].join("\n");
-  OnDialogRequest(session, dlg);
+    `add_label|big|${list.length ? "Select Title:" : "No Titles Obtained"}|right|`
+  ];
+  for (const title of list) {
+    out.push(`add_checkbox|${title.slot}|'${title.label}'|${active.has(title.id) ? 1 : 0}|`);
+  }
+  out.push("add_spacer|small|", "add_button|ok|OK|noflags|0|0|", "end_dialog|title_edit|||", "add_quick_exit|");
+  OnDialogRequest(session, out.join("\n"));
 }
-function openLockSettingsDialog(ctx, session, tx, ty) {
-  if (!session.world) return;
-  session.pendingEditTile = { x: tx, y: ty };
-  const tile = session.world.tiles[ty * session.world.width + tx];
-  if (tile.extra?.kind !== "lock") return;
-  const lock = tile.extra;
-  const name = stripGtColors(ctx.itemsDb.get(tile.fg)?.name || "Lock");
-  const isOwnerOrDev = lock.ownerUserId === session.account.userId || hasPermission(session.account, "debug");
-  const isAdmin = lock.adminIds.includes(session.account.userId);
-  if (!isOwnerOrDev && !isAdmin) {
-    session.pendingEditTile = null;
-    return;
+function handleTitleDialogReturn(ctx, session, kv) {
+  const owned = new Set(ownedTitleIds(session.account));
+  let changed = false;
+  for (const title of TITLES) {
+    if (!owned.has(title.id)) continue;
+    const raw = kv[String(title.slot)];
+    const wanted = (raw ?? "0").trim() === "1";
+    if (wanted === isTitleActive(session.account, title.id)) continue;
+    setTitleActive(session.account, title.id, wanted);
+    changed = true;
   }
-  if (!isOwnerOrDev && isAdmin) {
-    const dlg2 = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`w" + name + "``", tile.fg || 242).raw(`embed_data|tilex|${tx}
-embed_data|tiley|${ty}
-add_spacer|small|
-`).addTextbox("You currently have access to this lock.").raw("add_button|removeaccess|`wRemove My Access``|noflags|0|0|\n").endDialog("lock_edit", "Cancel", "");
-    OnDialogRequest(session, dlg2);
-    return;
-  }
-  const isAreaLock = tile.fg === 202 || tile.fg === 204 || tile.fg === 206 || tile.fg === 4994;
-  const dlgBuilder = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "`wEdit " + name + "``", tile.fg || 242).raw("add_popup_name|LockEdit|\nadd_label|small|`wAccess list:``|left\n").raw(`embed_data|tilex|${tx}
-embed_data|tiley|${ty}
-add_spacer|small|
-`);
-  if (!lock.adminIds.length) {
-    dlgBuilder.raw("add_label|small|Currently, you're the only one with access.``|left\n");
-  }
-  for (const id of lock.adminIds) {
-    const account = ctx.findAccountByUserId(id);
-    dlgBuilder.raw(`add_checkbox|acc_${id}|${(account?.name || String(id)).replace(/[|\r\n]/g, " ")}|1|
-`);
-  }
-  dlgBuilder.raw("add_spacer|small|\nadd_player_picker|playerNetID|`wAdd``|\n");
-  const pubLabel = tile.fg === 4994 ? "Allow anyone to Build or Break" : "Allow anyone to Build and Break";
-  dlgBuilder.raw(`add_checkbox|checkbox_public|${pubLabel}|${lock.settings & 128 ? 1 : 0}|
-`);
-  if (isAreaLock) {
-    dlgBuilder.raw(`add_checkbox|checkbox_ignore|Ignore empty air|${lock.emptyAir ? 1 : 0}|
-`).raw("add_button|recalcLock|`wRe-apply lock``|noflags|0|0|\n");
-    if (tile.fg === 4994) {
-      dlgBuilder.raw("add_spacer|small|\nadd_smalltext|This lock allows Building or Breaking.|left|\nadd_smalltext|(ONLY if 'Allow anyone to Build or Break' is checked above)!|left|\nadd_spacer|small|\nadd_smalltext|Leaving this box unchecked only allows Breaking.|left|\n").raw(`add_checkbox|checkbox_buildonly|Only Allow Building!|${lock.buildOnly ? 1 : 0}|
-`).raw("add_smalltext|People with lock access can both build and break unless you check below. The lock owner can always build and break.|left|\n").raw(`add_checkbox|checkbox_admins|Admins Are Limited|${lock.limitAdmins ? 1 : 0}|
-`);
-    }
-  } else {
-    const world = session.world;
-    dlgBuilder.raw(`add_checkbox|checkbox_vending|Allow admins to edit vending|${world.allowAdminVending ? 1 : 0}|
-`).raw(`add_checkbox|checkbox_disable_music|Disable Custom Music Blocks|${world.disableMusicBlocks ? 1 : 0}|
-`).raw(`add_text_input|tempo|Music BPM|${world.musicBpm ?? 100}|3|
-`).raw(`add_checkbox|checkbox_disable_music_render|Make Custom Music Blocks invisible|${world.makeMusicInvisible ? 1 : 0}|
-`);
-    if (session.account.homeWorld) {
-      dlgBuilder.raw(`add_smalltext|Your current home world is: ${session.account.homeWorld}|left|
-`);
-    }
-    dlgBuilder.raw(`add_checkbox|checkbox_set_as_home_world|Set as Home World|${session.account.homeWorld === world.name ? 1 : 0}|
-`);
-    if (tile.fg === 4802) {
-      dlgBuilder.raw("add_label|small|Ye Royal Options|left\n").raw(`add_checkbox|checkbox_silence|Silence, Peasants!|${world.royalSilence ? 1 : 0}|
-`).raw(`add_checkbox|checkbox_rainbows|Royal Rainbows!|${world.royalRainbows ? 1 : 0}|
-`);
-    }
-    dlgBuilder.raw(`add_text_input|minimum_entry_level|World Level: |${world.entryLevel ?? 1}|3|
-`).raw("add_smalltext|Set minimum world entry level.|\n").raw("add_button|sessionlength_dialog|`wSet World Timer``|noflags|0|0|\n").raw(`add_button|changecat|\`wCategory: ${world.worldCategory || "None"}\`\`|noflags|0|0|
-`);
-  }
-  const dlg = dlgBuilder.endDialog("lock_edit", "Cancel", "OK");
-  OnDialogRequest(session, dlg);
-}
-function offerLockAccess(ctx, giver, target, tile, lock, x, y) {
-  const lockName = stripGtColors(ctx.itemsDb.get(tile.fg)?.name || "Lock");
-  if (target === giver) {
-    OnTalkBubble(giver, giver.netId, "I already have access!", 0, true);
-    return;
-  }
-  if (lock.adminIds.length >= 26) {
-    OnTalkBubble(giver, giver.netId, "Lock has reached access limit!", 0, true);
-    return;
-  }
-  if (lock.adminIds.includes(target.account.userId) || lock.ownerUserId === target.account.userId) {
-    OnTalkBubble(giver, giver.netId, `${target.account.name} already has access to the lock.`, 0, true);
-    return;
-  }
-  target.accessOffers ??= [];
-  if (target.accessOffers.some((o) => o.giverNetId === giver.netId && o.x === x && o.y === y)) return;
-  target.accessOffers.push({ giverNetId: giver.netId, x, y });
-  console.log(`[access] offer ${giver.account.name}->${target.account.name} lock=${tile.fg}@${x},${y} admins=${lock.adminIds.length}`);
-  OnTalkBubble(giver, giver.netId, `Offered ${target.account.name} access to lock.`, 0, true);
-  OnPlayPositioned(target, "audio/secret.wav");
-  OnConsoleMessage(
-    target,
-    `${giver.account.name} wants to add you to a ${lockName}. Wrench yourself to accept.`
-  );
-}
-function openAcceptAccessDialog(ctx, session, offer) {
-  const world = session.world;
-  if (!world) return true;
-  const tile = world.tiles[offer.y * world.width + offer.x];
-  if (!tile || tile.extra?.kind !== "lock") return true;
-  const lockName = stripGtColors(ctx.itemsDb.get(tile.fg)?.name || "Lock");
-  OnDialogRequest(
-    session,
-    [
-      "set_default_color|`o",
-      "add_label_with_icon|small|Accept Access To World|left|242|",
-      "add_smalltext|When you have access to a world, you are responsible for anything the world's owners or other admins do.|left|",
-      "add_smalltext|Don't accept access to a world unless it is from people you trust.|left|",
-      "add_smalltext|You can remove your access later by either wrenching the lock, or typing `2/unaccess`` to remove yourself from all locks in the world.|left|",
-      "add_spacer|small|",
-      `add_textbox|Are you sure you want to be added to this ${lockName}?|left|`,
-      "end_dialog|acceptaccess|No|Yes|"
-    ].join("\n")
-  );
-  return true;
-}
-function pendingAccessOffer(ctx, session) {
-  const world = session.world;
-  if (!world || !session.accessOffers?.length) return void 0;
-  session.accessOffers = session.accessOffers.filter((offer) => {
-    const tile = world.tiles[offer.y * world.width + offer.x];
-    return !!tile && tile.extra?.kind === "lock";
-  });
-  return session.accessOffers[0];
-}
-function showAcceptAccessDialog(ctx, session) {
-  const offer = pendingAccessOffer(ctx, session);
-  console.log(`[access] acceptclick ${session.account.name} offers=${JSON.stringify(session.accessOffers)} picked=${JSON.stringify(offer)}`);
-  if (!offer) {
-    OnTalkBubble(session, session.netId, "The lock owner has left!", 0, true);
-    return true;
-  }
-  return openAcceptAccessDialog(ctx, session, offer);
-}
-function grantPendingAccess(ctx, session) {
-  const world = session.world;
-  if (!world) return false;
-  const offers = session.accessOffers || [];
-  if (!offers.length) {
-    OnTalkBubble(session, session.netId, "The lock owner has left!", 0, true);
-    return false;
-  }
-  const offer = offers[offers.length - 1];
-  session.accessOffers = offers.filter((o) => o !== offer);
-  const tile = world.tiles[offer.y * world.width + offer.x];
-  if (!tile || tile.extra?.kind !== "lock") return false;
-  const lock = tile.extra;
-  const giver = [...world.peers].find((p) => p.netId === offer.giverNetId);
-  const giverStillControls = !!giver && (lock.ownerUserId === giver.account.userId || lock.adminIds.includes(giver.account.userId));
-  if (!giver || !giverStillControls) {
-    OnTalkBubble(session, session.netId, "The lock owner has left!", 0, true);
-    return false;
-  }
-  if (lock.adminIds.length >= 26) {
-    OnTalkBubble(session, session.netId, "Lock has reached access limit!", 0, true);
-    return false;
-  }
-  if (lock.adminIds.includes(session.account.userId)) {
-    OnTalkBubble(session, session.netId, "I already have access!", 0, true);
-    return false;
-  }
-  lock.adminIds.push(session.account.userId);
-  console.log(
-    `[access] granted ${session.account.name} uid=${session.account.userId} tile=${tile.fg}@${offer.x},${offer.y} admins=${JSON.stringify(lock.adminIds)}`
-  );
-  const lockName = stripGtColors(ctx.itemsDb.get(tile.fg)?.name || "Lock");
-  for (const p of world.peers) {
-    OnConsoleMessage(p, `${session.account.name} was given access to a ${lockName}.`);
-  }
-  OnPlayPositioned(session, "audio/secret.wav");
+  if (!changed) return;
   ctx.dirty = true;
-  ctx.savePersistentState();
-  refreshWorldNames(world);
-  const upd = makeTileUpdatePacket(offer.x, offer.y, tile, Date.now());
-  for (const p of world.peers) p.peer.sendPacket(0, upd, true);
-  notifyRenderWorldDirty(world.name);
-  return true;
-}
-function handleAcceptAccessDialog(ctx, session, kv) {
-  const btn = (kv.buttonClicked || "").trim();
-  console.log(`[access] acceptanswer ${session.account.name} btn=${btn} offers=${(session.accessOffers || []).length}`);
-  if (btn === "accept_yes" || btn === "Yes") {
-    grantPendingAccess(ctx, session);
-    return true;
-  }
-  if (btn === "accept_no" || btn === "No" || btn === "Cancel") {
-    session.accessOffers = [];
-    return true;
-  }
-  return true;
-}
-function handleTileEditDialogReturn(ctx, session, dlgName, kv) {
-  if (!session.pendingEditTile || !session.world) return false;
-  if (dlgName !== "save_tile_label" && dlgName !== "save_marker_id" && dlgName !== "door_edit" && dlgName !== "adventure_edit" && dlgName !== "password_reply" && dlgName !== "weather_picker" && dlgName !== "weatherspcl" && dlgName !== "xenonite_edit" && dlgName !== "lock_settings" && dlgName !== "lock_edit" && dlgName !== "sessionlength_dialog" && dlgName !== "changecat") {
-    return false;
-  }
-  const fallback = session.pendingEditTile;
-  const x = kv.tilex !== void 0 ? parseInt(kv.tilex, 10) : fallback.x;
-  const y = kv.tiley !== void 0 ? parseInt(kv.tiley, 10) : fallback.y;
-  session.pendingEditTile = null;
-  if (kv.buttonClicked === "Cancel") return true;
-  const world = session.world;
-  if (x < 0 || x >= world.width || y < 0 || y >= world.height) return true;
-  const tile = world.tiles[y * world.width + x];
-  if (!tile) return true;
-  if (dlgName === "save_tile_label") {
-    if (tile.extra?.kind === "sign" && canModifyWorldTile(session, world, tile, x, y, "wrench")) {
-      tile.extra.label = (kv.tile_label || "").replace(/\|/g, "").slice(0, 120);
-      ctx.dirty = true;
-      const upd = makeTileUpdatePacket(x, y, tile, Date.now());
-      for (const p of world.peers) p.peer.sendPacket(0, upd, true);
-    }
-    return true;
-  }
-  if (dlgName === "save_marker_id") {
-    if (tile.extra?.kind === "sign" && ctx.itemsDb.get(tile.fg)?.isPathMarker && canModifyWorldTile(session, world, tile, x, y, "wrench")) {
-      const next = (kv.marker_id || "").replace(/\|/g, "").trim().toUpperCase().slice(0, 64);
-      tile.extra.id = next;
-      ctx.dirty = true;
-      OnTalkBubble(session, session.netId, next ? `Marker ID set to ${next}.` : "Marker ID cleared.", 0, true);
-    }
-    return true;
-  }
-  if (dlgName === "door_edit" || dlgName === "adventure_edit") {
-    if (tile.extra?.kind !== "door" || !canModifyWorldTile(session, world, tile, x, y, "wrench")) return true;
-    if (tile.fg === 6) {
-      OnConsoleMessage(session, "The Main Door always exits the world.");
-      return true;
-    }
-    if (tile.fg === ADVENTURE_GATEWAY_ID) {
-      const clean4 = (value, max) => String(value || "").replace(/\|/g, "").trim().slice(0, max);
-      if (kv.buttonClicked === "clear") {
-        tile.extra.stories = ["", "", "", "", ""];
-        tile.extra.buttons = ["", "", "", "", ""];
-        tile.extra.buttonDests = ["", "", "", "", ""];
-      } else if (kv.buttonClicked === "advdocs") {
-        return true;
-      } else {
-        tile.extra.stories = [0, 1, 2, 3, 4].map((i) => clean4(kv["story" + i], 128));
-        tile.extra.buttons = [0, 1, 2, 3, 4].map((i) => clean4(kv["button" + i], 128));
-        tile.extra.buttonDests = [0, 1, 2, 3, 4].map((i) => clean4(kv["doorid" + i], 64).toUpperCase());
-      }
-      ctx.dirty = true;
-      const upd2 = makeTileUpdatePacket(x, y, tile, Date.now());
-      for (const p of world.peers) p.peer.sendPacket(0, upd2, true);
-      notifyRenderWorldDirty(world.name);
-      OnTalkBubble(session, session.netId, "`2Adventure Update!", 0, true);
-      return true;
-    }
-    const clean3 = (value, max) => String(value || "").replace(/\|/g, "").trim().slice(0, max);
-    if (kv.door_name !== void 0 && tile.fg !== 10358) {
-      tile.extra.label = String(kv.door_name || "").replace(/\|/g, "").slice(0, 100);
-    }
-    if (kv.door_target !== void 0) {
-      tile.extra.destination = clean3(kv.door_target, 24).toUpperCase();
-    }
-    if (kv.door_id !== void 0) {
-      tile.extra.id = clean3(kv.door_id, 11).toUpperCase();
-    }
-    if (kv.checkbox_locked !== void 0 && world.ownerUserId) {
-      if (kv.checkbox_locked === "1") tile.flags |= TILE_FLAG_PUBLIC;
-      else tile.flags &= ~TILE_FLAG_PUBLIC;
-    }
-    ctx.dirty = true;
-    const upd = makeTileUpdatePacket(x, y, tile, Date.now());
-    for (const p of world.peers) p.peer.sendPacket(0, upd, true);
-    notifyRenderWorldDirty(world.name);
-    return true;
-  }
-  if (dlgName === "weatherspcl") {
-    if (!canModifyWorldTile(session, world, tile, x, y, "wrench")) return true;
-    if (tile.fg === 3694) {
-      const r = Math.max(0, Math.min(255, parseInt((kv.red || "0").trim(), 10) || 0));
-      const g = Math.max(0, Math.min(255, parseInt((kv.green || "0").trim(), 10) || 0));
-      const b = Math.max(0, Math.min(255, parseInt((kv.blue || "0").trim(), 10) || 0));
-      if (r < 40 && g < 40 && b < 40) {
-        OnTalkBubble(session, session.netId, "You can't make a heatwave that dark (one of the colors must be 40+)!", 0, true);
-        return true;
-      }
-      tile.extra = { kind: "weatherBg", itemId: 14, r, g, b };
-    } else if (tile.fg === 5e3) {
-      const picked = parseInt((kv.choose || "14").trim(), 10);
-      if (Number.isFinite(picked) && ctx.itemsDb.get(picked)) {
-        tile.extra = { kind: "weatherBg", itemId: picked };
-      }
-    } else if (tile.fg === 3832) {
-      const prev = tile.extra?.kind === "weatherStuff" ? tile.extra : { itemId: 2, gravity: 50, spin: false, invert: false };
-      const picked = kv.choose !== void 0 ? parseInt(kv.choose.trim(), 10) : prev.itemId;
-      const nextItem = Number.isFinite(picked) && ctx.itemsDb.get(picked) ? picked : prev.itemId || 2;
-      const rawGrav = kv.gravity !== void 0 ? parseInt(kv.gravity.trim(), 10) : prev.gravity ?? 50;
-      const gravity = Number.isFinite(rawGrav) ? Math.max(-500, Math.min(500, rawGrav)) : prev.gravity ?? 50;
-      const spin = kv.spin !== void 0 ? kv.spin === "1" : Boolean(prev.spin);
-      const invert = kv.invert !== void 0 ? kv.invert === "1" : Boolean(prev.invert);
-      tile.extra = { kind: "weatherStuff", itemId: nextItem, gravity, spin, invert };
-    } else {
-      return true;
-    }
-    ctx.dirty = true;
-    const upd = makeTileUpdatePacket(x, y, tile, Date.now());
-    for (const p of world.peers) p.peer.sendPacket(0, upd, true);
-    notifyRenderWorldDirty(world.name);
-    broadcastPositionedSfx(world, session.netId, "audio/switch.wav");
-    return true;
-  }
-  if (dlgName === "weather_picker") {
-    if (canModifyWorldTile(session, world, tile, x, y, "wrench")) {
-      const wId = Math.max(0, Math.min(85, parseInt((kv.weather_id || "0").trim(), 10) || 0));
-      world.weatherId = wId;
-      ctx.dirty = true;
-      broadcastSetCurrentWeather(world, wId);
-      broadcastPositionedSfx(world, session.netId, "audio/switch.wav");
-      OnConsoleMessage(session, `\`2Weather set to #${wId}!\`\``);
-    }
-    return true;
-  }
-  if (dlgName === "xenonite_edit") {
-    if (tile.fg !== 2072 || !canModifyWorldTile(session, world, tile, x, y, "wrench")) return true;
-    const readPower = (forceKey, blockKey) => {
-      const f = kv[forceKey] === "1";
-      const b = kv[blockKey] === "1";
-      if (f && b) return null;
-      return f ? 1 : b ? 2 : 0;
-    };
-    const doubleJump = readPower("checkbox_force_dbl", "checkbox_block_dbl");
-    const highJump = readPower("checkbox_force_hig", "checkbox_block_hig");
-    const heatResist = readPower("checkbox_force_asb", "checkbox_block_asb");
-    const strongPunch = readPower("checkbox_force_pun", "checkbox_block_pun");
-    const longPunch = readPower("checkbox_force_lng", "checkbox_block_lng");
-    const speedy = readPower("checkbox_force_spd", "checkbox_block_spd");
-    const longBuild = readPower("checkbox_force_lngb", "checkbox_block_lngb");
-    const powerups = kv.checkbox_block_pwr === "1" ? 1 : 0;
-    if (doubleJump === null || highJump === null || heatResist === null || strongPunch === null || longPunch === null || speedy === null || longBuild === null) {
-      OnTalkBubble(session, session.netId, "You can't force and block the same power!", 0, true);
-      return true;
-    }
-    const nextXeno = {
-      enabled: true,
-      doubleJump,
-      highJump,
-      heatResist,
-      strongPunch,
-      longPunch,
-      longBuild,
-      speedy,
-      powerups
-    };
-    world.xenonite = nextXeno;
-    ctx.dirty = true;
-    for (const p of world.peers) {
-      ctx.sendCharacterState(p);
-      OnTalkBubble(p, p.netId, "Xenonite has changed everyone's powers!", 0, true);
-      OnConsoleMessage(p, "`5Xenonite has changed everyone's powers!``");
-    }
-    broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
-    return true;
-  }
-  if (dlgName === "lock_settings" || dlgName === "lock_edit" || dlgName === "sessionlength_dialog" || dlgName === "changecat") {
-    if (tile.extra?.kind !== "lock") return true;
-    const lock = tile.extra;
-    const btn = kv.buttonClicked || "";
-    const isOwnerOrDev = lock.ownerUserId === session.account.userId || hasPermission(session.account, "debug");
-    if (btn === "removeaccess") {
-      if (lock.adminIds.includes(session.account.userId)) {
-        lock.adminIds = lock.adminIds.filter((id) => id !== session.account.userId);
-        ctx.dirty = true;
-        ctx.savePersistentState();
-        OnPlayPositioned(session, "audio/dialog_cancel.wav");
-        OnTalkBubble(session, session.netId, "I've removed my access!", 0, true);
-        const lockName = stripGtColors(ctx.itemsDb.get(tile.fg)?.name || "Lock");
-        broadcastConsoleMessage(world, `${session.account.name} removed their access from a ${lockName}`);
-        broadcastNameChanged(session);
-        const upd2 = makeTileUpdatePacket(x, y, tile, Date.now());
-        for (const p of world.peers) p.peer.sendPacket(0, upd2, true);
-        notifyRenderWorldDirty(world.name);
-      }
-      return true;
-    }
-    if (!isOwnerOrDev) return true;
-    if (dlgName === "sessionlength_dialog") {
-      if (tile.extra?.kind !== "lock" || tile.extra.ownerUserId !== session.account.userId && !hasPermission(session.account, "debug")) return true;
-      const mins = Math.max(0, Math.min(180, Number.parseInt(kv.session_minutes || "0", 10) || 0));
-      world.worldTimerEndMs = mins > 0 ? Date.now() + mins * 6e4 : 0;
-      ctx.dirty = true;
-      broadcastConsoleMessage(world, mins > 0 ? `\`2World Timer set to \`w${mins}\`\` minutes!\`\`` : "`2World Timer cleared.``");
-      return true;
-    }
-    if (dlgName === "changecat") {
-      if (tile.extra?.kind !== "lock" || tile.extra.ownerUserId !== session.account.userId && !hasPermission(session.account, "debug")) return true;
-      const cats = ["None", "Trade", "Social", "Parkour", "Farm", "Shop", "Game", "Art", "Story", "Music", "Storage"];
-      const picked = cats.find((c) => btn === `cat_${c}` || kv.category === c);
-      if (picked) {
-        world.worldCategory = picked;
-        ctx.dirty = true;
-        OnTalkBubble(session, session.netId, `World category set to \`2${picked}\`\`!`, 0, true);
-      }
-      return true;
-    }
-    if (dlgName === "lock_edit") {
-      lock.adminIds = lock.adminIds.filter((id) => kv[`acc_${id}`] !== "0");
-      if (kv.checkbox_public !== void 0) {
-        const isPub = kv.checkbox_public === "1";
-        lock.settings = isPub ? lock.settings | 128 : lock.settings & ~128;
-        if (isPub) tile.flags |= TILE_FLAG_PUBLIC;
-        else tile.flags &= ~TILE_FLAG_PUBLIC;
-        if (tile.fg === 202 || tile.fg === 204 || tile.fg === 206 || tile.fg === 4994) {
-          const originIdx = y * world.width + x;
-          const pubNow = Date.now();
-          for (let idx = 0; idx < world.tiles.length; idx++) {
-            const ct = world.tiles[idx];
-            if (ct.parentIndex === originIdx) {
-              if (isPub) ct.flags |= TILE_FLAG_PUBLIC;
-              else ct.flags &= ~TILE_FLAG_PUBLIC;
-              const cx = idx % world.width;
-              const cy = Math.floor(idx / world.width);
-              const cPkt = makeTileUpdatePacket(cx, cy, ct, pubNow);
-              for (const p of world.peers) p.peer.sendPacket(0, cPkt, true);
-            }
-          }
-        }
-      }
-      if (kv.checkbox_ignore !== void 0) {
-        lock.emptyAir = kv.checkbox_ignore === "1";
-      }
-      if (tile.fg === 4994) {
-        if (kv.checkbox_buildonly !== void 0) {
-          lock.buildOnly = kv.checkbox_buildonly === "1";
-          lock.settings = lock.buildOnly ? lock.settings | 64 : lock.settings & ~64;
-        }
-        if (kv.checkbox_admins !== void 0) lock.limitAdmins = kv.checkbox_admins === "1";
-      } else if (tile.fg !== 202 && tile.fg !== 204 && tile.fg !== 206) {
-        if (kv.checkbox_vending !== void 0) {
-          const nextVp = kv.checkbox_vending === "1";
-          if (!!world.allowAdminVending !== nextVp) {
-            world.allowAdminVending = nextVp;
-            broadcastConsoleMessage(world, `${session.account.name} has set the \`$Vending\`\` to ${nextVp ? "`$PUBLIC" : "`4PRIVATE``"}`);
-          }
-        }
-        if (kv.checkbox_disable_music !== void 0) world.disableMusicBlocks = kv.checkbox_disable_music === "1";
-        if (kv.checkbox_disable_music_render !== void 0) world.makeMusicInvisible = kv.checkbox_disable_music_render === "1";
-        if (kv.tempo !== void 0) {
-          const bpm = Number.parseInt(kv.tempo, 10);
-          if (Number.isFinite(bpm) && bpm !== (world.musicBpm ?? 100)) {
-            if (bpm < 20 || bpm > 200) {
-              OnTalkBubble(session, session.netId, "Tempo must be from 20-200 BPM.", 0, false);
-            } else {
-              world.musicBpm = bpm;
-            }
-          }
-        }
-        if (kv.checkbox_set_as_home_world !== void 0) {
-          const wantHome = kv.checkbox_set_as_home_world === "1";
-          if (wantHome && session.account.homeWorld !== world.name) {
-            session.account.homeWorld = world.name;
-            OnTalkBubble(session, session.netId, `${world.name} has been set as your home world!`, 0, false);
-          } else if (!wantHome && session.account.homeWorld === world.name) {
-            session.account.homeWorld = "";
-            OnTalkBubble(session, session.netId, `${world.name} has been removed as your home world!`, 0, false);
-          }
-        }
-        if (kv.minimum_entry_level !== void 0) {
-          const lvl = Number.parseInt(kv.minimum_entry_level, 10);
-          if (Number.isFinite(lvl) && lvl !== (world.entryLevel ?? 1)) {
-            if (lvl < 1) OnTalkBubble(session, session.netId, "Minimum entry level can't be lower than 1.", 0, false);
-            else if (lvl > 124) OnTalkBubble(session, session.netId, "Minimum entry level can't be higher than 124.", 0, false);
-            else {
-              world.entryLevel = lvl;
-              OnTalkBubble(session, session.netId, `Minimum entry level for this world is set to \`2Level ${lvl}\`\`.`, 0, false);
-            }
-          }
-        }
-        if (tile.fg === 4802) {
-          if (kv.checkbox_silence !== void 0) world.royalSilence = kv.checkbox_silence === "1";
-          if (kv.checkbox_rainbows !== void 0) world.royalRainbows = kv.checkbox_rainbows === "1";
-        }
-        if (btn === "sessionlength_dialog") {
-          session.pendingEditTile = { x, y };
-          const curLeft = world.worldTimerEndMs && world.worldTimerEndMs > Date.now() ? Math.ceil((world.worldTimerEndMs - Date.now()) / 6e4) : 0;
-          OnDialogRequest(
-            session,
-            `set_default_color|\`o
-add_label_with_icon|big|\`wSet World Timer\`\`|left|${tile.fg}|
-embed_data|tilex|${x}
-embed_data|tiley|${y}
-add_textbox|Set world timer in minutes (0 to disable, max 180).|left|
-add_text_input|session_minutes|Minutes:|${curLeft}|3|
-end_dialog|sessionlength_dialog|Cancel|OK|`
-          );
-          return true;
-        }
-        if (btn === "changecat") {
-          session.pendingEditTile = { x, y };
-          const cats = ["None", "Trade", "Social", "Parkour", "Farm", "Shop", "Game", "Art", "Story", "Music", "Storage"];
-          const buttons = cats.map((c) => `add_button|cat_${c}|${c === (world.worldCategory || "None") ? "`2" + c + "``" : c}|noflags|0|0|`).join("\n");
-          OnDialogRequest(
-            session,
-            `set_default_color|\`o
-add_label_with_icon|big|\`wWorld Category\`\`|left|${tile.fg}|
-embed_data|tilex|${x}
-embed_data|tiley|${y}
-${buttons}
-end_dialog|changecat|Cancel||`
-          );
-          return true;
-        }
-      }
-      const netId = Number(kv.playerNetID);
-      const target = [...world.peers].find((p) => p.netId === netId);
-      if (target) offerLockAccess(ctx, session, target, tile, lock, x, y);
-      if (btn === "recalcLock" && (tile.fg === 202 || tile.fg === 204 || tile.fg === 206 || tile.fg === 4994)) {
-        const lockedIndices = applyAreaLock(world, x, y);
-        const lockPkt = makeSendLockPacket(lock.ownerUserId, tile.fg, x, y, lockedIndices);
-        for (const p of world.peers) p.peer.sendPacket(0, lockPkt, true);
-        const updNow = Date.now();
-        for (const idx of lockedIndices) {
-          const lx = idx % world.width;
-          const ly = Math.floor(idx / world.width);
-          const lPkt = makeTileUpdatePacket(lx, ly, world.tiles[idx], updNow);
-          for (const p of world.peers) p.peer.sendPacket(0, lPkt, true);
-        }
-        broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
-      }
-      ctx.dirty = true;
-      ctx.savePersistentState();
-      refreshWorldNames(world);
-      const upd2 = makeTileUpdatePacket(x, y, tile, Date.now());
-      for (const p of world.peers) p.peer.sendPacket(0, upd2, true);
-      notifyRenderWorldDirty(world.name);
-      return true;
-    }
-    const adminName = (kv.lock_admin || "").trim();
-    if (adminName) {
-      const target = ctx.accounts.get(adminName.toLowerCase());
-      if (target) {
-        if (!tile.extra.adminIds.includes(target.userId)) {
-          tile.extra.adminIds.push(target.userId);
-        }
-        ctx.dirty = true;
-        OnConsoleMessage(session, `\`2Added \`w${target.name}\`2 to lock access!\`\``);
-        refreshWorldNames(world);
-      } else {
-        OnConsoleMessage(session, "`4Account not found!``");
-      }
-    }
-    const upd = makeTileUpdatePacket(x, y, tile, Date.now());
-    for (const p of world.peers) p.peer.sendPacket(0, upd, true);
-    notifyRenderWorldDirty(world.name);
-    return true;
-  }
-  return false;
+  ctx.requestPlayersSave();
+  broadcastNameChanged(session);
+  broadcastCountryState(session);
 }
 
 // server/progression/commands.ts
@@ -47295,87 +48095,65 @@ function showAchievements(s) {
   OnDialogRequest(s, dlg.addQuickExit().endDialog("achievements", "Back", ""));
 }
 
-// server/action/wrench.ts
-function handleWrenchPlayer(ctx, session, kv) {
-  const world = session.world;
-  if (!world) return;
-  const targetNetId = parseInt((kv.netid || "0").trim(), 10);
-  if (!targetNetId) return;
-  const target = Array.from(world.peers).find((p) => p.netId === targetNetId);
-  if (!target) {
-    OnConsoleMessage(session, "`4Player not found!``");
-    return;
-  }
-  if (target === session) {
-    const acct = session.account, p = progression(acct);
-    const dlg2 = new DialogBuilder().setDefaultColor("`o").addPlayerInfo(displayName(session), p.level, p.xp, xpRequired(p.level)).addSpacer("small");
-    const accessOffer = pendingAccessOffer(ctx, session);
-    if (accessOffer) {
-      const offeredTile = world.tiles[accessOffer.y * world.width + accessOffer.x];
-      const offeredName = offeredTile ? (ctx.itemsDb.get(offeredTile.fg)?.name || "Lock").replace(/`./g, "") : "Lock";
-      dlg2.raw("add_button|acceptlock|`2Accept Access on " + offeredName + "``|noflags|0|0|");
-      dlg2.addSpacer("small");
-    }
-    dlg2.addSpacer("small").customSpacing(5, 10).customButton("notebook_edit", "gui_wrench_notebook").customButton("billboard_edit", "gui_wrench_edit_billboard").customButton("my_worlds", "gui_wrench_my_worlds").customButton("alist", "gui_wrench_achievements").customButton("emojis", "gui_wrench_growmojis").customButton("discord_link", "gui_wrench_auction").raw(`add_custom_label|${discordStatus(acct).linked ? `\`w@${discordStatus(acct).username}\`\`` : "`wNot Linked``"}|target:discord_link;top:0.80;left:0.5;size:${discordStatus(acct).username.length > 12 ? "tiny" : "small"}|`).customBreak().addSpacer("small").customSpacing(0, 0);
-    const effects = getActiveEffectEntries(acct);
-    if (effects.length) dlg2.addTextbox("`wActive effects:``");
-    for (const effect of effects) {
-      dlg2.addLabelWithIcon("small", `\`w${effect.title}\`\``, effect.icon);
-    }
-    dlg2.addSpacer("small").addButton("backpack_menu", `\`wOpen Backpack Storage (${(acct.storedItems || []).length}/${(acct.backpackLevel || 1) * 10})\`\``).addTextbox(`You have \`w${acct.backpackSize}\`\` backpack slots.`).addTextbox(`Current world: \`w${world.name}\`\` (${Math.floor(session.x / 32)}, ${Math.floor(session.y / 32)}) (${world.peers.size} person)`).addTextbox(p.superSupporter ? "You are a `5Super Supporter`` and have the `wRecycler`` and `w/warp``." : "You are not yet a `2Supporter`` or `5Super Supporter``.");
-    OnDialogRequest(session, dlg2.addQuickExit().endDialog("popup", "", "Continue"));
-    return;
-  }
-  const dlg = new DialogBuilder().embedData("netID", target.netId).setDefaultColor("`o").addLabelWithIcon("big", `${displayName(target)} \`0(\`\`\`2${progression(target.account).level}\`\`\`0)\`\``, 18).addSpacer("small").addButton("trade", "`wTrade``");
-  if (canWorldAct(session, target, world)) {
-    dlg.addButton("kick", "`4Kick``").addButton("pull", "`5Pull``");
-    if (!hasPermission(target.account, "moderate")) dlg.addButton("worldban", "`4World Ban``");
-  }
-  if (hasPermission(session.account, "moderate") && target !== session && canModerate(session.account, target.account)) {
-    if (!target.account.ridBanned) {
-      dlg.addButton("ban_rid_public", "`4Public Ban RID``");
-      dlg.addButton("ban_rid_private", "`4Private Ban RID``");
-    }
-    if (isFrozen(target)) dlg.addButton("freeze_cancel", "`oUnfreeze``");
-    else dlg.addButton("freeze_start", "`2Freeze``");
-    dlg.addButton("punish_view", "`5Punish/View``");
-  }
-  const alreadyFriend = (session.account.friendIds || []).includes(target.account.userId);
-  if (!alreadyFriend) dlg.addButton("friend_add", "`wAdd as friend``");
-  if (alreadyFriend) {
-    const fm = session.account.friendMeta?.[String(target.account.userId)];
-    dlg.addButton("mute_player", fm?.mute ? "Unmute Player" : "Mute Player");
-    dlg.addButton("trade_block_player", fm?.blockTrade ? "Enable Trade" : "Disable Trade");
-  } else {
-    dlg.addButton("ignore_player", "Ignore Player");
-  }
-  dlg.addQuickExit();
-  OnDialogRequest(session, dlg.endDialog("popup", "", "Continue"));
+// server/progression/growmoji-levels.ts
+var GROWMOJI_TIERS = [
+  { level: 1, emojis: ["sigh", "mad", "smile", "tongue", "wow", "no", "shy", "wink", "music", "lol", "yes", "love", "megaphone", "heart", "cool"] },
+  { level: 5, emojis: ["kiss"] },
+  { level: 10, emojis: ["agree"] },
+  { level: 15, emojis: ["see-no-evil"] },
+  { level: 20, emojis: ["dance"] },
+  { level: 25, emojis: ["build", "wl"] },
+  { level: 30, emojis: ["oops", "sleep", "punch"] },
+  { level: 35, emojis: ["bheart", "grow", "gems", "gtoken", "cry", "vend"] },
+  { level: 40, emojis: ["bunny", "cactus", "pine", "peace", "terror", "troll"] },
+  { level: 45, emojis: ["fireworks", "football", "party", "song", "ghost", "nuke"] },
+  { level: 50, emojis: ["halo", "lucky", "weary", "moyai", "plead", "evil", "alien"] },
+  { level: 60, emojis: ["pizza", "clap", "turkey", "gift", "cake", "heartarrow"] },
+  { level: 70, emojis: ["shamrock", "grin", "ill", "eyes", "fire", "flirty", "lightbulb", "moneymouth", "nerd", "skull", "trophy", "wilted"] }
+];
+var LEVEL_BY_EMOJI = /* @__PURE__ */ new Map();
+for (const tier of GROWMOJI_TIERS) {
+  for (const em of tier.emojis) if (!LEVEL_BY_EMOJI.has(em)) LEVEL_BY_EMOJI.set(em, tier.level);
 }
-function getActiveEffectEntries(account) {
-  const entries = [];
-  const seenTitles = /* @__PURE__ */ new Set();
-  const addEffect = (title, icon) => {
-    const key = title.trim().toLocaleLowerCase();
-    if (!key || seenTitles.has(key)) return;
-    seenTitles.add(key);
-    entries.push({ title, icon });
-  };
-  for (const mod of activeMods(account)) {
-    const expiresAt = account.playmods?.find((active) => active.id === mod.id)?.expiresAt ?? Date.now();
-    const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1e3));
-    const permanent = mod.id === "ghost-in-the-shell" || mod.id === "invisibility";
-    addEffect(permanent ? mod.title : `${mod.title} (${remaining}s left)`, mod.icon);
+var GROWMOJI_ITEM_NAMES = {
+  10114: "wl",
+  8028: "grow",
+  7698: "gems",
+  10116: "gtoken",
+  12544: "moyai",
+  12542: "plead"
+};
+var unlockedCache = /* @__PURE__ */ new Map();
+function unlockedGrowmojis(level) {
+  let set = unlockedCache.get(`l${level}`);
+  if (set) return set;
+  set = /* @__PURE__ */ new Set();
+  for (const tier of GROWMOJI_TIERS) {
+    if (level >= tier.level) for (const em of tier.emojis) set.add(em);
   }
-  for (const slot of account.inventory) {
-    if (!slot.equipped || slot.count <= 0) continue;
-    const wikiLabel = WEARABLE_MOD_LABELS_BY_ITEM[slot.itemId];
-    const explicitMessage = WEARABLE_MESSAGES[slot.itemId];
-    const titles = wikiLabel && wikiLabel !== "-" ? [wikiLabel] : explicitMessage ? [explicitMessage[0]] : WEARABLE_MODS_BY_ITEM[slot.itemId] || [];
-    for (const title of titles) addEffect(title, slot.itemId);
-  }
-  if (hasRaymanFist(account)) addEffect("Rayman's Fist", 5480);
-  return entries;
+  unlockedCache.set(`l${level}`, set);
+  return set;
+}
+function isKnownGrowmoji(name) {
+  return LEVEL_BY_EMOJI.has(name.trim().toLowerCase());
+}
+function growmojiLevel(name) {
+  return LEVEL_BY_EMOJI.get(name.trim().toLowerCase()) ?? 1;
+}
+function growmojiItemLevel(itemId) {
+  const name = GROWMOJI_ITEM_NAMES[itemId];
+  return name ? growmojiLevel(name) : 1;
+}
+function stripLockedGrowmojis(text, level) {
+  const allowed2 = unlockedGrowmojis(level);
+  const blocked = [];
+  const out = text.replace(/\(([a-z0-9-]+)\)/gi, (whole, name) => {
+    const key = name.toLowerCase();
+    if (!isKnownGrowmoji(key) || allowed2.has(key)) return whole;
+    blocked.push(key);
+    return "";
+  });
+  return { text: blocked.length ? out.replace(/\s{2,}/g, " ").trim() : text, blocked };
 }
 
 // server/commands/admin_commands.ts
@@ -47473,7 +48251,11 @@ function handleAdminCommand(ctx, session, cmd, parts, argStr) {
       OnConsoleMessage(session, "You need moderator rank or higher to use /nick.");
       return true;
     }
-    const newNick = argStr.replace(/[|\r\n\0]/g, "").trim();
+    const newNick = argStr.replace(/[^A-Za-z0-9 _]/g, "").replace(/\s+/g, " ").trim();
+    if (argStr.trim() && !newNick) {
+      OnConsoleMessage(session, "`4Nickname must be plain text (letters, numbers, spaces).");
+      return true;
+    }
     if (!newNick || newNick.toLowerCase() === session.account.name.toLowerCase()) {
       session.account.nickname = void 0;
       OnConsoleMessage(session, `Your name changed back to ${session.account.name}.`);
@@ -47504,6 +48286,76 @@ function handleAdminCommand(ctx, session, cmd, parts, argStr) {
     return true;
   }
   return false;
+}
+
+// server/titles/command.ts
+function findAccount2(ctx, query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return void 0;
+  const exact = ctx.accounts.get(q);
+  if (exact) return exact;
+  const matches = [...ctx.accounts.values()].filter((a) => a.name.toLowerCase().startsWith(q));
+  return matches.length === 1 ? matches[0] : void 0;
+}
+function refresh2(ctx, account) {
+  ctx.dirty = true;
+  ctx.requestPlayersSave();
+  const online = [...ctx.sessions].find((s) => s.account.userId === account.userId);
+  if (!online) return;
+  broadcastNameChanged(online);
+  broadcastCountryState(online);
+}
+function handleTitleCommand(ctx, session, cmd, parts, _argStr) {
+  if (cmd !== "title") return false;
+  const sub = (parts[1] || "").toLowerCase().trim();
+  if (!sub) {
+    openTitleDialog(session);
+    return true;
+  }
+  if (sub === "list") {
+    const owned = new Set(ownedTitleIds(session.account));
+    const rows = TITLES.map((t) => `\`${owned.has(t.id) ? "2" : "4"}${t.id}\`\` (${t.slot}) ${t.label}`);
+    OnConsoleMessage(session, `Titles: ${rows.join(", ")}`);
+    return true;
+  }
+  if (sub === "give" || sub === "grant" || sub === "take" || sub === "remove") {
+    if (!hasPermission(session.account, "grantItems")) {
+      OnConsoleMessage(session, "You need the grant items permission to hand out titles.");
+      return true;
+    }
+    const target = findAccount2(ctx, parts[2] || "");
+    const arg = (parts[3] || "").toLowerCase().trim();
+    if (!target || !arg) {
+      OnConsoleMessage(session, `Usage: /${sub === "give" || sub === "grant" ? "title give" : "title take"} \`$<player> <title id|all>\`o - /title list shows every id.`);
+      return true;
+    }
+    const grant = sub === "give" || sub === "grant";
+    const ids = arg === "all" ? TITLES.map((t) => t.id) : isTitleId(arg) ? [arg] : [];
+    if (!ids.length) {
+      OnConsoleMessage(session, `Unknown title \`$${arg}\`o - /title list shows every id.`);
+      return true;
+    }
+    for (const id of ids) setTitleOwned(target, id, grant);
+    refresh2(ctx, target);
+    OnConsoleMessage(
+      session,
+      grant ? `>> Gave ${ids.length === 1 ? TITLE_BY_ID.get(ids[0])?.label : "all titles"} to ${target.name}.` : `>> Removed ${ids.length === 1 ? TITLE_BY_ID.get(ids[0])?.label : "all titles"} from ${target.name}.`
+    );
+    return true;
+  }
+  if (isTitleId(sub)) {
+    const owned = ownedTitleIds(session.account);
+    if (!owned.includes(sub)) {
+      OnConsoleMessage(session, `You do not own the \`$${TITLE_BY_ID.get(sub)?.label}\`o title.`);
+      return true;
+    }
+    const on = !(session.account.titles?.active ?? []).includes(sub);
+    setTitleActive(session.account, sub, on);
+    refresh2(ctx, session.account);
+    return true;
+  }
+  OnConsoleMessage(session, "Usage: /title [list|<id>|give <player> <id|all>|take <player> <id|all>]");
+  return true;
 }
 
 // server/commands/player_commands.ts
@@ -47692,7 +48544,6 @@ function patchItemAppearance(input) {
 // server/client/dye-appearance.ts
 var OP_I32_CONST = 65;
 var OP_I64_CONST = 66;
-var OP_F32_CONST = 67;
 var OP_LOCAL_GET = 32;
 var OP_LOCAL_SET = 33;
 var OP_LOCAL_TEE = 34;
@@ -47702,7 +48553,6 @@ var OP_I32_LOAD = 40;
 var OP_I32_STORE = 54;
 var OP_I64_STORE = 55;
 var OP_I32_EQZ = 69;
-var OP_I32_EQ = 70;
 var OP_I32_LT_U = 73;
 var OP_I32_ADD = 106;
 var OP_I32_MUL = 108;
@@ -47855,7 +48705,8 @@ function build4565Prelude(pupilGlobalIdx) {
     0,
     OP_END,
     OP_END,
-    // local[2] = slotAddr for statePtr = local[0] + 516
+    // The eye renderer (func 1942) may key its lookup on either the embedded render state
+    // (NetAvatar + 516) or on the NetAvatar itself, so store both aliases of this avatar.
     ...encodeDyeSlotAddr(statePtrExpr, pupilGlobalIdx),
     OP_LOCAL_TEE,
     2,
@@ -47863,7 +48714,6 @@ function build4565Prelude(pupilGlobalIdx) {
     OP_I32_STORE,
     2,
     0,
-    // slot[4] = pkt[8] (pupil / lensColor)
     OP_LOCAL_GET,
     2,
     OP_LOCAL_GET,
@@ -47874,7 +48724,35 @@ function build4565Prelude(pupilGlobalIdx) {
     OP_I32_STORE,
     2,
     4,
-    // slot[8] = pkt[48] (sclera / eyeDropColor)
+    OP_LOCAL_GET,
+    2,
+    OP_LOCAL_GET,
+    1,
+    OP_I32_LOAD,
+    2,
+    ...encodeVarUint(48),
+    OP_I32_STORE,
+    2,
+    8,
+    // second alias: the NetAvatar pointer itself
+    ...encodeDyeSlotAddr([OP_LOCAL_GET, 0], pupilGlobalIdx),
+    OP_LOCAL_TEE,
+    2,
+    OP_LOCAL_GET,
+    0,
+    OP_I32_STORE,
+    2,
+    0,
+    OP_LOCAL_GET,
+    2,
+    OP_LOCAL_GET,
+    1,
+    OP_I32_LOAD,
+    2,
+    ...encodeVarUint(8),
+    OP_I32_STORE,
+    2,
+    4,
     OP_LOCAL_GET,
     2,
     OP_LOCAL_GET,
@@ -47897,55 +48775,16 @@ function build4565Prelude(pupilGlobalIdx) {
   ];
 }
 function build1942SlotTintExpr(pupilGlobalIdx, slotFieldOffset) {
-  const gIdx = encodeVarUint(pupilGlobalIdx);
-  const call366 = encodeVarUint(366);
-  const slotAddr = encodeDyeSlotAddr([OP_LOCAL_GET, 6], pupilGlobalIdx);
+  const readColor = [OP_LOCAL_GET, 6, OP_I32_LOAD, 2, ...encodeVarUint(1692)];
   return [
-    OP_GLOBAL_GET,
-    ...gIdx,
+    ...readColor,
     OP_I32_EQZ,
     OP_IF,
     BLOCK_I32,
     OP_LOCAL_GET,
     3,
     OP_ELSE,
-    ...slotAddr,
-    OP_I32_LOAD,
-    2,
-    0,
-    OP_LOCAL_GET,
-    6,
-    OP_I32_EQ,
-    OP_IF,
-    BLOCK_I32,
-    ...slotAddr,
-    OP_I32_LOAD,
-    2,
-    ...encodeVarUint(slotFieldOffset),
-    OP_I32_EQZ,
-    OP_IF,
-    BLOCK_I32,
-    OP_LOCAL_GET,
-    3,
-    OP_ELSE,
-    OP_LOCAL_GET,
-    3,
-    ...slotAddr,
-    OP_I32_LOAD,
-    2,
-    ...encodeVarUint(slotFieldOffset),
-    OP_F32_CONST,
-    0,
-    0,
-    128,
-    63,
-    OP_CALL,
-    ...call366,
-    OP_END,
-    OP_ELSE,
-    OP_LOCAL_GET,
-    3,
-    OP_END,
+    ...readColor,
     OP_END
   ];
 }
@@ -51650,7 +52489,8 @@ function patchClient(input, hideWarning, autofillLabel = "Autofill", serverName 
     }
     newBytes.copy(output, offset);
   }
-  const glued = installBlockGluePass(output);
+  const stomperPatched = patchSteamStomperNativePress(output);
+  const glued = installBlockGluePass(stomperPatched);
   const prePatched = Buffer.from(
     patchDyeAppearance(patchItemAppearance(hideTickerSetting(patchDisplayForegroundPass(glued))))
   );
@@ -51685,6 +52525,66 @@ function writeUleb4(n) {
     out.push(b);
   } while (v !== 0);
   return Buffer.from(out);
+}
+function patchSteamStomperNativePress(wasm) {
+  let pos = 8;
+  let importBody = -1;
+  let codeSecLenStart = -1;
+  let codeSecBodyStart = -1;
+  let codeSecEnd = -1;
+  while (pos < wasm.length) {
+    const sid = wasm[pos++];
+    const lenStart = pos;
+    const [secLen, bodyStart2] = readUleb4(wasm, pos);
+    const secEnd = bodyStart2 + secLen;
+    if (sid === 2) importBody = bodyStart2;
+    else if (sid === 10) {
+      codeSecLenStart = lenStart;
+      codeSecBodyStart = bodyStart2;
+      codeSecEnd = secEnd;
+      break;
+    }
+    pos = secEnd;
+  }
+  if (codeSecLenStart < 0 || codeSecBodyStart < 0 || importBody < 0) {
+    throw new Error("Steam Stomper patch: WASM import/code section missing");
+  }
+  const functionImports = countFuncImports2(wasm, importBody);
+  const targetFunc = 5010;
+  const targetBody = targetFunc - functionImports;
+  const [functionCount, bodyStart] = readUleb4(wasm, codeSecBodyStart);
+  if (targetBody < 0 || targetBody >= functionCount) {
+    throw new Error(`Steam Stomper patch: func ${targetFunc} missing`);
+  }
+  const oldGate = Buffer.from("20052a02b401430000c8425e450d00", "hex");
+  const newGate = Buffer.from("20052a02b40143000000005e450d00", "hex");
+  const bodies = [writeUleb4(functionCount)];
+  let cp = bodyStart;
+  let patched = false;
+  for (let i = 0; i < functionCount; i++) {
+    const [size, start] = readUleb4(wasm, cp);
+    const end = start + size;
+    let body = wasm.subarray(start, end);
+    cp = end;
+    if (i === targetBody) {
+      const at = body.indexOf(oldGate);
+      if (at < 0 || body.indexOf(oldGate, at + 1) !== -1) {
+        throw new Error("Steam Stomper patch: func 5010 collision-gate signature mismatch");
+      }
+      body = Buffer.from(body);
+      newGate.copy(body, at);
+      patched = true;
+    }
+    bodies.push(writeUleb4(body.length), body);
+  }
+  if (!patched) throw new Error("Steam Stomper patch: func 5010 was not patched");
+  const codeBody = Buffer.concat(bodies);
+  return Buffer.concat([
+    wasm.subarray(0, codeSecLenStart),
+    writeUleb4(codeBody.length),
+    codeBody,
+    wasm.subarray(codeSecEnd)
+  ]);
 }
 function patchDisplayForegroundPass(wasm) {
   let pos = 8;
@@ -51748,7 +52648,7 @@ function patchDisplayForegroundPass(wasm) {
   );
   const needle5029 = Buffer.from("200128020028020c110e00200d28029c034100109a03", "hex");
   const insert5029 = Buffer.from(
-    "41808119280200220c418481192802002204470440230041c0006b2206240041940a109903430000803f92430000003f94430000404094430000004192211c20064180808088043602242006201c38022803400240200c280200210b200b10f806221b43cdcccc3d5d0d00419481182802002203418c0e6a2202280204200b2f010c220141b4026c6a410020012002280208481b2202450d002301280230221245044020032802880e28029001410c6a21120b2006200b2a02043802142006201c200b2a020892380218200641306a2012200641146a10e8022006200629033037030c200b41046a21032006201b20122a0218943802082006201b20122a021494380204200d200b2f010c2003200641246a2201201b20064100200b4101410010f706200d200b2f010c20032001201b10c20d200b2d000e4102490d0020022d00044104460d00200d200b2f010c20032001200b41001080130b200c41046a220c2004470d000b200d28029c0341ecf9172a020041f0f9172a02004300000000410010e509200d28029c034100109a03200641c0006a24000b",
+    "41808119280200220c418481192802002204470440230041c0006b2206240041940a109903430000803f92430000003f94430000404094430000004192211c20064180808088043602242006201c38022803400240200c280200210b200b10f806221b43000000005b047d430000803f05201b0b211b419481182802002203418c0e6a2202280204200b2f010c220141b4026c6a410020012002280208481b2202450d002301280230221245044020032802880e28029001410c6a21120b2006200b2a02043802142006201c200b2a020892380218200641306a2012200641146a10e8022006200629033037030c200b41046a21032006201b20122a0218943802082006201b20122a021494380204200d200b2f010c2003200641246a2201201b20064100200b4101410010f706200d200b2f010c20032001201b10c20d200b2d000e4102490d0020022d00044104460d00200d200b2f010c20032001200b41001080130b200c41046a220c2004470d000b200d28029c0341ecf9172a020041f0f9172a02004300000000410010e509200d28029c034100109a03200641c0006a24000b",
     "hex"
   );
   let cp = codeSecBodyStart;
@@ -51806,63 +52706,23 @@ function patchMannequinExpression(wasm) {
     // follow the 7/7 swatch palette patched below or every tone falls back to the default branch.
     {
       fid: 1513,
-      old: Buffer.from("200241fff1f18205470d", "hex"),
-      replacement: Buffer.from("200241fff1f18a05470d", "hex")
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ffadcaa306460d", "hex"),
-      replacement: Buffer.from("200241ffafca9b06460d", "hex")
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ffe9aac407460d", "hex"),
-      replacement: Buffer.from("200241ffebaacc07460d", "hex")
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ff87d79478460d", "hex"),
-      replacement: Buffer.from("200241ff89d79478460d", "hex")
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ffc3b3b579460d", "hex"),
-      replacement: Buffer.from("200241ffc3afbd79460d", "hex")
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ffff8fd67a460d", "hex"),
-      replacement: Buffer.from("200241ffff93d67a460d", "hex")
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ffffbba67b470d", "hex"),
-      replacement: Buffer.from("200241fffdbb9e7b470d", "hex")
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ffff97c77c470d", "hex"),
-      replacement: Buffer.from("200241ffff9bc77c470d", "hex")
-    },
-    {
-      fid: 1513,
       old: Buffer.from("200241ff83a9d402460d", "hex"),
-      replacement: Buffer.from("200241ffe5f69e7a460d", "hex")
+      replacement: Buffer.from("200241ffe3f69e7a460d", "hex")
     },
     {
       fid: 1513,
       old: Buffer.from("200241ffafa99603470d", "hex"),
-      replacement: Buffer.from("200241ff8389b67c470d", "hex")
+      replacement: Buffer.from("200241ff8389ae7c470d", "hex")
     },
     {
       fid: 1513,
       old: Buffer.from("200241ffe3f69e7a470d", "hex"),
-      replacement: Buffer.from("200241ffafafd202470d", "hex")
+      replacement: Buffer.from("200241ffafafda02470d", "hex")
     },
     {
       fid: 1513,
       old: Buffer.from("200241ffafafda02460d", "hex"),
-      replacement: Buffer.from("200241ff83a5d402460d", "hex")
+      replacement: Buffer.from("200241ff83a9d402460d", "hex")
     },
     {
       fid: 1513,
@@ -51921,76 +52781,14 @@ function patchMannequinExpression(wasm) {
     },
     {
       fid: 2569,
-      old: Buffer.from("41fff1f182052000", "hex"),
-      replacement: Buffer.from("41fff1f18a052000", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffadcaa306200120022003200420", "hex"),
-      replacement: Buffer.from("41ffafca9b06200120022003200420", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffe9aac407200120022003200420", "hex"),
-      replacement: Buffer.from("41ffebaacc07200120022003200420", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ff87d79478200120022003200420", "hex"),
-      replacement: Buffer.from("41ff89d79478200120022003200420", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffc3b3b579200120022003200420", "hex"),
-      replacement: Buffer.from("41ffc3afbd79200120022003200420", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffff8fd67a200120022003200420", "hex"),
-      replacement: Buffer.from("41ffff93d67a200120022003200420", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffffbba67b200120022003200420", "hex"),
-      replacement: Buffer.from("41fffdbb9e7b200120022003200420", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffff97c77c200120022003200420", "hex"),
-      replacement: Buffer.from("41ffff9bc77c200120022003200420", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ff83a9d402200120022003200420", "hex"),
-      replacement: Buffer.from("41ffe5f69e7a200120022003200420", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffafa99603200120022003200420", "hex"),
-      replacement: Buffer.from("41ff8389b67c200120022003200420", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffe3f69e7a200120022003200420", "hex"),
-      replacement: Buffer.from("41ffafafd202200120022003200420", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffafafda02200120022003200420", "hex"),
-      replacement: Buffer.from("41ff83a5d402200120022003200420", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffffcb8105200120022003200420", "hex"),
-      replacement: Buffer.from("41ffd3c6aa7d200120022003200420", "hex")
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ff8389ae7c2001200220032004200b10352007280200200741003602004101470d180b", "hex"),
+      // Native Options "Tap to set skin color:" palette. The stock client builds 14 swatches;
+      // this span retunes slots 9..14 and expands the final swatch into five so the dialog
+      // shows the 7/7/4 grid with the exact setplannergt.com hexes:
+      // #785c50 #967264 #b48a78 #c39582 #e1ac96 #ffc3aa #ffceb4 #ffe5c8
+      // #b1dda3 #41c2c5 #d74b2b #418a2a #a951d5 #f0f0f0 #3c7ad2 #b1cbef #ff940b #ff3250
+      old: Buffer.from("41ff83a9d4022001200220032004200b10352007280200210820074100360200024020084101460d00230a2207410036020041b411200541ffafa996032001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffe3f69e7a2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffafafda022001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffffcb81052001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ff8389ae7c2001200220032004200b10352007280200200741003602004101470d180b", "hex"),
       replacement: Buffer.from(
-        // Native Options "Tap to set skin color:" palette: replace the 14 stock swatch colors with the
-        // exact 7/7 Growtopian + supporter tones and append the 4 Super Supporter tones (7/7/4 grid).
-        "41ffe1c3877f2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541fffbe89b7d2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffe3aefe7e2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffffd3dc002001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffc7ae89042001200220032004200b10352007280200200741003602004101470d180b",
+        "41ffe3f69e7a2001200220032004200b10352007280200210820074100360200024020084101460d00230a2207410036020041b411200541ff8389ae7c2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffafafda022001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ff83a9d4022001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffd3c6aa7d2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffe1c3877f2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541fff9e8937d2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffe3aefe7e2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffffd3dc002001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541a0ffcb81052001200220032004200b10352007280200200741003602004101470d180b",
         "hex"
       )
     },
@@ -54379,7 +55177,13 @@ var DISPLAY_BLOCK_TINTS = [
   [161, 161, 161]
   // 7: #a1a1a1 (actionType 37 crystal)
 ];
-var STEAM_VE26_ITEMS = /* @__PURE__ */ new Set([3262, 3264, 3266, 3268, 3496, 3498, 3558, 3772]);
+function hasVisualEffectSublayer(itemId, visualEffect, tileFlags = 0) {
+  if (visualEffect !== 26) return false;
+  return itemId !== 3772 || (tileFlags & TILE_FLAG_OPEN) !== 0;
+}
+function hasOpenStateSpriteFrame(itemId, actionType) {
+  return itemId !== 3772 && [2, 9, 13, 26, 31, 45, 51, 56, 77, 126].includes(actionType);
+}
 function getDisplayBlockTintRgb(ctx, displayedItemId) {
   if (displayedItemId <= 0) return [255, 255, 255];
   const meta2 = ctx.itemIcons.getItemSpriteMeta(displayedItemId);
@@ -54488,6 +55292,9 @@ function computeSpreadOffset(world, x, y, selfId, meta2, isBg) {
     return [x & 1, 0];
   }
   return [0, 0];
+}
+function computeSteamTubeFrameOffset(world, x, y) {
+  return computeSpreadOffset(world, x, y, 3260, { spreadType: 2 }, false);
 }
 function computeOverlayBitmask47(world, x, y, flagMask, oobMatches) {
   const hasFlag = (nx, ny) => {
@@ -55876,7 +56683,7 @@ function getTileCanvas(ctx, world, x, y, itemId, tile, isBg, darken = false, she
         dy = 0;
       }
     } else if ((tile.flags & TILE_FLAG_OPEN) !== 0) {
-      if ([2, 9, 13, 26, 31, 45, 51, 56, 77, 126].includes(meta2.actionType)) {
+      if (hasOpenStateSpriteFrame(itemId, meta2.actionType)) {
         const openCell = getItemCellCanvas(ctx, meta2, dx + 1, dy);
         if (openCell) dx += 1;
       }
@@ -55891,6 +56698,28 @@ function getTileCanvas(ctx, world, x, y, itemId, tile, isBg, darken = false, she
     }
     if (!canvas) canvas = getItemIconCanvas(ctx, itemId);
     if (!canvas) return null;
+  }
+  let steamTubeFrameKey = "";
+  if (!isBg && itemId === 3260 && sheetRowOffset === 0) {
+    const [frameDx, frameDy] = computeSteamTubeFrameOffset(world, x, y);
+    const frameCellDx = frameDx + 1;
+    const frame = getItemCellCanvas(ctx, meta2, frameCellDx, frameDy);
+    if (frame) {
+      const compositeKey = `steam-tubes:${dx},${dy}:${frameCellDx},${frameDy}`;
+      let composite = cellCanvasCache.get(compositeKey) ?? null;
+      if (!cellCanvasCache.has(compositeKey)) {
+        composite = (0, import_canvas2.createCanvas)(canvas.width, canvas.height);
+        const compositeCtx = composite.getContext("2d");
+        compositeCtx.drawImage(canvas, 0, 0);
+        compositeCtx.drawImage(frame, 0, 0);
+        cellCanvasCache.set(compositeKey, composite);
+        boundCache(cellCanvasCache, 4096);
+      }
+      if (composite) {
+        canvas = composite;
+        steamTubeFrameKey = `:steam-frame=${frameCellDx},${frameDy}`;
+      }
+    }
   }
   const displayTint = !isBg && meta2.actionType === 61 && tile.extra?.kind === "display" ? getDisplayBlockTintRgb(ctx, tile.extra.itemId) : null;
   const paint = paintRgbFromFlags(tile.flags);
@@ -55910,7 +56739,7 @@ function getTileCanvas(ctx, world, x, y, itemId, tile, isBg, darken = false, she
     }
     canvas = tintCanvas(
       canvas,
-      `tile:${itemId}:${dx},${dy + sheetRowOffset}:d=${darken ? 1 : 0}`,
+      `tile:${itemId}:${dx},${dy + sheetRowOffset}:d=${darken ? 1 : 0}${steamTubeFrameKey}`,
       tr,
       tg,
       tb
@@ -55918,7 +56747,7 @@ function getTileCanvas(ctx, world, x, y, itemId, tile, isBg, darken = false, she
   }
   const canFlip = (meta2.flags & 1) !== 0 || meta2.actionType === 145 || itemId === 3586 || itemId === 15616 || itemId === 4700;
   const flipX = canFlip && (tile.flags & TILE_FLAG_FLIPPED) !== 0;
-  return { canvas, flipX, cellKey: `${itemId}:${dx},${dy + sheetRowOffset}` };
+  return { canvas, flipX, cellKey: `${itemId}:${dx},${dy + sheetRowOffset}${steamTubeFrameKey}` };
 }
 function drawTransformed(g, canvas, x, y, w, h, flipX = false) {
   if (!flipX) {
@@ -56769,7 +57598,7 @@ function renderWorldBaseLayer(ctx, world, wasmAvatar, nowMs) {
         drawSeedOrTree(ctx, g, t, tx, ty, tile, nowMs, true);
         continue;
       }
-      if (meta2.visualEffect === 26 && !STEAM_VE26_ITEMS.has(t.fg)) {
+      if (hasVisualEffectSublayer(t.fg, meta2.visualEffect, t.flags)) {
         const backRes = getTileCanvas(ctx, world, tx, ty, t.fg, t, false, false, 1);
         if (backRes) {
           const backSh = silhouetteShadow(backRes.canvas, `fgsh:${backRes.cellKey}`);
@@ -56833,7 +57662,7 @@ function renderWorldBaseLayer(ctx, world, wasmAvatar, nowMs) {
           if (t.extra?.kind === "display") {
             drawDisplayBlockUnderlay(ctx, g, t, ox, oy, tile);
           }
-          if (meta2 && meta2.visualEffect === 26 && !STEAM_VE26_ITEMS.has(t.fg)) {
+          if (meta2 && hasVisualEffectSublayer(t.fg, meta2.visualEffect, t.flags)) {
             const backRes = getTileCanvas(ctx, world, tx, ty, t.fg, t, false, isBedrockRow, 1);
             if (backRes) {
               drawTransformed(g, backRes.canvas, ox, oy, tile, tile, backRes.flipX);
@@ -56910,7 +57739,7 @@ function renderWorldBaseLayer(ctx, world, wasmAvatar, nowMs) {
       if (t.extra?.kind === "display") {
         drawDisplayBlockUnderlay(ctx, g, t, ox, oy, tile);
       }
-      if (meta2.visualEffect === 26 && !STEAM_VE26_ITEMS.has(t.fg)) {
+      if (hasVisualEffectSublayer(t.fg, meta2.visualEffect, t.flags)) {
         const backRes = getTileCanvas(ctx, world, tx, ty, t.fg, t, false, isBedrockRow, 1);
         if (backRes) {
           drawTransformed(g, backRes.canvas, ox, oy, tile, tile, backRes.flipX);
@@ -57160,7 +57989,7 @@ function handleEnterGame(ctx, session) {
     if (!session.enteredGame || !session.world || session.world !== enteredWorld) return;
     RequestGazette(session);
     OnPlayPositioned(session, "audio/choir.wav", 400);
-  }, 1200);
+  }, 400);
   afterWorldLoad.unref?.();
 }
 
@@ -58608,8 +59437,9 @@ pId|${session.account.userId}
       const removed = world.objects.slice();
       world.objects = [];
       for (const drop of removed) {
-        const rmPkt = makeItemRemovePacket(drop.uid);
-        for (const p of world.peers) p.peer.sendPacket(0, rmPkt, true);
+        for (const p of world.peers) {
+          p.peer.sendPacket(0, makeItemRemovePacket(dropUidForPeer(p, drop.uid)), true);
+        }
       }
       OnConsoleMessage(session, `>> Removed all ${removed.length} dropped items.`);
       ctx.dirty = true;
@@ -58704,6 +59534,1096 @@ pId|${session.account.userId}
       return true;
     default:
       return false;
+  }
+}
+
+// server/gamePacket/anticheat.ts
+var GATE_IDS = /* @__PURE__ */ new Set([598, 4352, 4710, 4744, 6104, 10060]);
+function solidAtPoint(ctx, world, px, py, uid = 0) {
+  const tx = Math.floor((px + 10) / 32);
+  const ty = Math.floor((py + 15) / 32);
+  if (tx < 0 || ty < 0 || tx >= world.width || ty >= world.height) return false;
+  const tile = world.tiles[ty * world.width + tx];
+  if (!tile?.fg) return false;
+  const def = ctx.itemsDb.get(tile.fg);
+  if (!def) return true;
+  if (def.isDoor || tile.fg === 6) return false;
+  if (GATE_IDS.has(tile.fg) || def.actionType === 9) return (tile.flags & TILE_FLAG_OPEN) === 0;
+  if (def.actionType === 14 || def.collisionType === 0) return false;
+  return true;
+}
+function pathHitsSolid(ctx, world, x0, y0, x1, y1, uid = 0) {
+  const dist = Math.hypot(x1 - x0, y1 - y0);
+  const steps = Math.max(1, Math.ceil(dist / 8));
+  let sawFree = false;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const blocked = solidAtPoint(ctx, world, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, uid);
+    if (!blocked) sawFree = true;
+    else if (sawFree) return true;
+  }
+  return false;
+}
+function wrenchPathBlocked(world, x0, y0, x1, y1) {
+  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+  for (let i = 1; i < steps; i++) {
+    const x = Math.round(x0 + (x1 - x0) * i / steps);
+    const y = Math.round(y0 + (y1 - y0) * i / steps);
+    if (x === x0 && y === y0 || x === x1 && y === y1) continue;
+    if (world.tiles[y * world.width + x]?.fg) return true;
+  }
+  return false;
+}
+
+// server/database/recipes.ts
+var GTPS3_COMBINER_RECIPES = [
+  { ingredients: [[914, 5], [924, 4], [920, 2]], result: [926, 5] },
+  { ingredients: [[914, 6], [924, 3], [918, 4]], result: [1114, 1] },
+  { ingredients: [[914, 15], [920, 4], [918, 2]], result: [978, 4] },
+  { ingredients: [[917, 10], [924, 3], [918, 3]], result: [772, 1] },
+  { ingredients: [[917, 2], [920, 4], [918, 3]], result: [904, 1] },
+  { ingredients: [[924, 20], [920, 4], [918, 5]], result: [922, 1] },
+  { ingredients: [[914, 20], [916, 10], [922, 1]], result: [1162, 1] },
+  { ingredients: [[914, 10], [920, 2], [922, 1]], result: [1746, 5] },
+  { ingredients: [[914, 20], [918, 15], [922, 10]], result: [1542, 1] },
+  { ingredients: [[916, 8], [924, 4], [922, 1]], result: [2588, 1] },
+  { ingredients: [[916, 1], [918, 1], [922, 1]], result: [1866, 10] },
+  { ingredients: [[924, 3], [920, 3], [922, 3]], result: [908, 1] },
+  { ingredients: [[924, 4], [918, 3], [922, 1]], result: [1310, 1] },
+  { ingredients: [[920, 200], [918, 200], [922, 200]], result: [910, 1] },
+  { ingredients: [[914, 10], [922, 10], [1962, 10]], result: [4582, 1] },
+  { ingredients: [[916, 9], [924, 5], [1962, 1]], result: [4552, 1] },
+  { ingredients: [[6970, 50], [7006, 50], [6986, 50]], result: [6948, 1] },
+  // Heart of Gaia
+  { ingredients: [[7156, 20], [6986, 5], [7154, 5]], result: [7150, 1] },
+  { ingredients: [[7006, 10], [6970, 5], [6988, 5]], result: [7008, 1] },
+  { ingredients: [[6828, 2], [186, 100], [6972, 20]], result: [6934, 1] },
+  { ingredients: [[6834, 2], [186, 100], [6960, 2]], result: [6936, 1] },
+  { ingredients: [[6250, 2], [186, 100], [6978, 20]], result: [6930, 1] },
+  { ingredients: [[6940, 2], [186, 100], [6976, 2]], result: [6944, 1] },
+  { ingredients: [[6236, 1], [6962, 1], [6992, 5]], result: [6918, 1] },
+  { ingredients: [[6238, 1], [6960, 5], [7012, 1]], result: [6920, 1] },
+  { ingredients: [[6988, 100], [7010, 15], [6976, 50]], result: [6946, 1] },
+  // Unstable Tesseract
+  { ingredients: [[6244, 1], [260, 100], [6962, 2]], result: [6928, 1] },
+  { ingredients: [[6256, 1], [260, 100], [6994, 10]], result: [6932, 1] },
+  { ingredients: [[6238, 1], [260, 100], [6960, 2]], result: [6926, 1] },
+  { ingredients: [[7308, 1], [260, 100], [7012, 10]], result: [7306, 1] },
+  { ingredients: [[6926, 1], [6972, 1], [7010, 1]], result: [6922, 1] },
+  { ingredients: [[6240, 1], [6972, 1], [6992, 10]], result: [6924, 1] },
+  { ingredients: [[7158, 20], [7160, 3], [6978, 3]], result: [7152, 1] },
+  { ingredients: [[6994, 100], [6978, 100], [6964, 100]], result: [6950, 1] },
+  { ingredients: [[6980, 100], [6998, 100], [7016, 100]], result: [6952, 1] },
+  { ingredients: [[6984, 75], [7018, 75], [6968, 75]], result: [6954, 1] }
+];
+var GTPS3_FISHING_LOOT = {
+  2914: [846, 344, 8964, 3e3, 3e3, 3034, 3034, 3038, 3038, 3028, 3012],
+  3012: [3e3, 3e3, 3030, 3030, 3038, 3038, 3036, 3036, 846, 444, 8966, 344, 3028, 3022, 3014, 3e3, 3e3],
+  3014: [3030, 3030, 3026, 3026, 3038, 3038, 3e3, 3e3, 3032, 3032, 344, 444, 846, 8966, 8964, 3016],
+  3016: [846, 3026, 3026, 3038, 3038, 3032, 3032, 3036, 3036, 444, 1522, 8256, 8964, 3184, 1542, 3018],
+  3018: [5636, 846, 3036, 3036, 3034, 3034, 3032, 3032, 3024, 846, 3036, 3036, 3034, 3034, 3032, 3032, 3024, 3020],
+  3020: [5636, 1542, 3022, 1520, 1522, 3028, 3038, 3038, 3026, 3026, 3030, 3036, 3036, 3030, 7744, 3034],
+  5526: [3584, 8254, 5542, 5538, 5620, 5622, 5612, 5526, 5580, 3020, 11734],
+  5528: [5636, 3584, 5574, 8968, 5552, 5548, 5618, 5624, 5602, 5528, 5614, 8252, 11052, 5616, 3020]
+};
+var GTPS3_GEIGER_REWARDS = [
+  6416,
+  3196,
+  2206,
+  1500,
+  1498,
+  2806,
+  2804,
+  8270,
+  8272,
+  8274,
+  2244,
+  2246,
+  2242,
+  3792,
+  3306,
+  4676,
+  4678,
+  4680,
+  4682,
+  4652,
+  4650,
+  4648,
+  4646,
+  11186,
+  10086
+];
+function findCombinerRecipe(drops) {
+  if (drops.length !== 3) return null;
+  const dropMap = /* @__PURE__ */ new Map();
+  for (const d of drops) {
+    dropMap.set(d.itemId, (dropMap.get(d.itemId) || 0) + d.count);
+  }
+  for (const recipe of GTPS3_COMBINER_RECIPES) {
+    let matches = true;
+    for (const [ingId, reqCount] of recipe.ingredients) {
+      const avail = dropMap.get(ingId) || 0;
+      if (avail < reqCount) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches && recipe.ingredients.length === drops.length) {
+      return recipe;
+    }
+  }
+  return null;
+}
+var CRYSTAL_RAW = [
+  [2, 0, 0, 3, 0, 2254, 1],
+  [1, 1, 0, 3, 0, 2262, 1],
+  [2, 3, 0, 0, 0, 2942, 1],
+  [0, 0, 2, 3, 0, 2258, 1],
+  [0, 1, 1, 3, 0, 2264, 1],
+  [0, 3, 2, 0, 0, 2944, 1],
+  [0, 2, 0, 3, 0, 2256, 1],
+  [1, 0, 1, 3, 0, 2260, 1],
+  [3, 0, 2, 0, 0, 2940, 1],
+  [0, 0, 0, 0, 5, 2212, 1],
+  [2, 0, 2, 1, 0, 2972, 1],
+  [2, 1, 2, 0, 0, 2268, 1],
+  [0, 2, 0, 1, 2, 2266, 1],
+  [2, 0, 0, 0, 3, 2754, 1],
+  [1, 0, 0, 3, 1, 2756, 1],
+  [0, 3, 0, 2, 0, 2706, 1],
+  [1, 1, 1, 0, 2, 3180, 1],
+  [0, 0, 0, 2, 3, 4124, 1],
+  [3, 0, 0, 2, 0, 5268, 1],
+  [3, 1, 0, 1, 0, 5266, 1],
+  [0, 0, 0, 1, 4, 6848, 1],
+  [0, 0, 3, 2, 0, 6820, 1],
+  [0, 2, 3, 0, 0, 2272, 3],
+  [2, 0, 3, 0, 0, 2276, 5],
+  [0, 2, 1, 2, 0, 2252, 1],
+  [3, 0, 1, 1, 0, 2274, 1],
+  [1, 2, 2, 0, 0, 2270, 10],
+  [2, 1, 1, 1, 0, 2590, 5],
+  [2, 1, 1, 1, 0, 2812, 1],
+  [2, 2, 0, 1, 0, 3424, 1],
+  [2, 2, 1, 0, 0, 3770, 3],
+  [3, 2, 0, 0, 0, 3526, 20],
+  [2, 2, 0, 0, 1, 3582, 1],
+  [2, 0, 2, 0, 1, 4762, 1],
+  [2, 1, 0, 2, 0, 5204, 1],
+  [1, 0, 2, 2, 0, 5106, 1],
+  [1, 1, 1, 2, 0, 5104, 1],
+  [1, 2, 1, 1, 0, 5272, 10],
+  [1, 3, 1, 0, 1, 5274, 1],
+  [1, 1, 1, 3, 0, 5270, 1],
+  [1, 3, 1, 0, 0, 5280, 10],
+  [3, 0, 0, 1, 1, 392, 1],
+  [4, 0, 4, 5, 5, 12304, 1]
+];
+var GTPS3_CRYSTAL_RECIPES = CRYSTAL_RAW.map(([r, g, b, w, bk, resId, resCnt]) => ({
+  requirements: { 2242: r, 2244: g, 2246: b, 2248: w, 2250: bk },
+  result: [resId, resCnt]
+}));
+var GTPS3_GRINDER_RECIPES = {
+  326: { count: 30, prize: 4586 },
+  4422: { count: 20, prize: 4610 },
+  2564: { count: 20, prize: 4610 },
+  2566: { count: 20, prize: 4610 },
+  5372: { count: 20, prize: 4610 },
+  6956: { count: 1, prize: 6958 },
+  6972: { count: 5, prize: 6974 },
+  7002: { count: 12, prize: 7004 },
+  7050: { count: 20, prize: 7054 },
+  4668: { count: 50, prize: 4670 },
+  7012: { count: 1, prize: 7014 },
+  440: { count: 100, prize: 6314 },
+  880: { count: 50, prize: 4562 },
+  5348: { count: 100, prize: 5416 },
+  5350: { count: 100, prize: 5416 },
+  5352: { count: 100, prize: 5416 },
+  5354: { count: 100, prize: 5416 },
+  4578: { count: 1, prize: 4580 },
+  7460: { count: 25, prize: 7462 },
+  192: { count: 50, prize: 4564 },
+  1004: { count: 50, prize: 4564 },
+  4982: { count: 100, prize: 4984 },
+  4584: { count: 100, prize: 4570 },
+  712: { count: 1, prize: 4570 },
+  960: { count: 1, prize: 4570 },
+  2734: { count: 50, prize: 4764 },
+  6988: { count: 10, prize: 6990 },
+  4566: { count: 100, prize: 4568 },
+  6998: { count: 2, prize: 7e3 },
+  3404: { count: 20, prize: 4572 },
+  3836: { count: 20, prize: 4572 },
+  3406: { count: 10, prize: 4572 },
+  954: { count: 100, prize: 4572 },
+  10268: { count: 3, prize: 10272 }
+};
+
+// server/gamePacket/steam.ts
+var import_node_fs12 = __toESM(require("node:fs"));
+var import_node_path14 = __toESM(require("node:path"));
+var STEAM_GEAR = 3258;
+var STEAM_TUBES = 3260;
+var STEAM_PISTON = 3262;
+var STEAM_LIFTER_PISTON = 3264;
+var STEAM_BELLOWS = 3266;
+var STEAM_RISER_BELLOWS = 3268;
+var STEAM_STOMPER = 3270;
+var STEAM_VALVE = 3280;
+var STEAM_ORGAN = 3282;
+var STEAM_VENT = 3284;
+var STEAM_DOOR = 3286;
+var STEAM_COLLECTOR = 3412;
+var STEAM_SCRAMBLER = 3414;
+var STEAM_REVOLVER = 3496;
+var STEAM_LAUNCHER = 3498;
+var STEAM_ENGINE = 3558;
+var STEAM_PIPE = 3592;
+var STEAM_FUNNEL_A = 3752;
+var STEAM_FUNNEL_B = 3754;
+var STEAM_FUNNEL_C = 3756;
+var STEAM_CROSSOVER = 3766;
+var STEAM_CRANK = 3768;
+var STEAM_LAMP = 3770;
+var STEAM_SPIKES = 3772;
+var SPIRIT_STORAGE_UNIT = 3724;
+var DESTROYED_SPIRIT_UNIT = 3726;
+var GHOST_IN_A_JAR = 3722;
+var NUCLEAR_FUEL = 3196;
+var CONDUCTOR_IDS = /* @__PURE__ */ new Set([
+  STEAM_GEAR,
+  STEAM_TUBES,
+  STEAM_PISTON,
+  STEAM_LIFTER_PISTON,
+  STEAM_BELLOWS,
+  STEAM_RISER_BELLOWS,
+  STEAM_VALVE,
+  STEAM_ORGAN,
+  STEAM_COLLECTOR,
+  STEAM_SCRAMBLER,
+  STEAM_PIPE,
+  STEAM_FUNNEL_A,
+  STEAM_FUNNEL_B,
+  STEAM_FUNNEL_C,
+  STEAM_CROSSOVER,
+  STEAM_CRANK
+]);
+var CONDUCTOR_ACTION = 69;
+var SINK_IDS = /* @__PURE__ */ new Set([STEAM_DOOR, SPIRIT_STORAGE_UNIT, STEAM_SPIKES, STEAM_VENT, STEAM_LAMP, STEAM_LAUNCHER]);
+var BELOW_POWERED = /* @__PURE__ */ new Set([STEAM_SPIKES, STEAM_LAMP]);
+var PACKET_STEAM_PUNCH = 32;
+var DEFAULT_TILE_TRAVEL_MS = 70;
+var tileTravelMs = DEFAULT_TILE_TRAVEL_MS;
+var MAX_STEAM_STEPS = 256;
+var MAX_BURSTS_PER_WAVE = 48;
+var TRIGGER_COOLDOWN_MS = 900;
+var DOOR_COOLDOWN_MS = 500;
+var VENT_COOLDOWN_MS = 1e3;
+var UNIT_COOLDOWN_MS = 800;
+var BURST_TILE_COOLDOWN_MS = 120;
+var LAMP_BURN_MS = 1e4;
+var LAUNCHER_CHARGE_MS = 1e4;
+var SPIRIT_EXPLOSION_TABLE = [
+  13020,
+  12464,
+  3734,
+  3732,
+  3748,
+  3712,
+  3706,
+  3708,
+  3718,
+  11136,
+  3728,
+  10056,
+  3730,
+  3788,
+  3750,
+  3738,
+  6060,
+  3738,
+  6840,
+  3736,
+  7784,
+  9596,
+  9598,
+  12288
+];
+var spiritCharge = /* @__PURE__ */ new WeakMap();
+var triggerCooldown = /* @__PURE__ */ new WeakMap();
+var doorCooldown = /* @__PURE__ */ new WeakMap();
+var ventCooldown = /* @__PURE__ */ new WeakMap();
+var unitCooldown = /* @__PURE__ */ new WeakMap();
+var burstCooldown = /* @__PURE__ */ new WeakMap();
+var launcherCharge = /* @__PURE__ */ new WeakMap();
+var lampTimers = /* @__PURE__ */ new WeakMap();
+var waveGeneration = /* @__PURE__ */ new WeakMap();
+var waveBusyUntil = /* @__PURE__ */ new WeakMap();
+function chargeOf(world, index) {
+  return spiritCharge.get(world)?.get(index) ?? 0;
+}
+function setCharge(world, index, value) {
+  let map = spiritCharge.get(world);
+  if (!map) {
+    map = /* @__PURE__ */ new Map();
+    spiritCharge.set(world, map);
+  }
+  map.set(index, value);
+}
+function rateOk(store, world, index, ms, now) {
+  let map = store.get(world);
+  if (!map) {
+    map = /* @__PURE__ */ new Map();
+    store.set(world, map);
+  }
+  const last = map.get(index) ?? 0;
+  if (now - last < ms) return false;
+  map.set(index, now);
+  return true;
+}
+function tileAt(world, x, y) {
+  if (x < 0 || y < 0 || x >= world.width || y >= world.height) return void 0;
+  return world.tiles[y * world.width + x];
+}
+function isSteamConductor(tile, db) {
+  if (!tile || !tile.fg) return false;
+  if (CONDUCTOR_IDS.has(tile.fg)) return true;
+  return db?.get(tile.fg)?.actionType === CONDUCTOR_ACTION;
+}
+function isSteamSink(tile) {
+  return !!tile && SINK_IDS.has(tile.fg);
+}
+function isBelowPowered(tile) {
+  return !!tile && BELOW_POWERED.has(tile.fg);
+}
+function sendToWorld(world, packet) {
+  for (const p of world.peers) p.peer.sendPacket(0, packet, true);
+}
+function sendTile(world, x, y) {
+  const tile = tileAt(world, x, y);
+  if (!tile) return;
+  sendToWorld(world, makeTileUpdatePacket(x, y, tile, Date.now()));
+}
+var NEIGHBOURS = [[0, 1], [1, 0], [-1, 0], [0, -1]];
+function traceSteam(world, startX, startY, db) {
+  const steps = [];
+  const sinks = [];
+  const start = tileAt(world, startX, startY);
+  if (!start) return { steps, sink: null, sinks };
+  const scanned = /* @__PURE__ */ new Set([startY * world.width + startX]);
+  const queue2 = [{ x: startX, y: startY, tile: start, dist: 0, dirX: 0, dirY: 0 }];
+  for (let head = 0; head < queue2.length && steps.length < MAX_STEAM_STEPS; head++) {
+    const from = queue2[head];
+    for (const [dx, dy] of NEIGHBOURS) {
+      const nx = from.x + dx;
+      const ny = from.y + dy;
+      if (nx < 0 || ny < 0 || nx >= world.width || ny >= world.height) continue;
+      const index = ny * world.width + nx;
+      if (scanned.has(index)) continue;
+      const tile = tileAt(world, nx, ny);
+      if (!tile || !tile.fg) continue;
+      const sink = isSteamSink(tile);
+      if (sink && isBelowPowered(tile) && dy !== -1) continue;
+      if (!sink && !isSteamConductor(tile, db)) continue;
+      scanned.add(index);
+      const step = { x: nx, y: ny, tile, dist: from.dist + 1, dirX: dx, dirY: dy };
+      steps.push(step);
+      if (sink) {
+        sinks.push(step);
+        continue;
+      }
+      queue2.push(step);
+    }
+  }
+  sinks.sort((a, b) => a.dist - b.dist);
+  return { steps, sink: sinks[0] ?? null, sinks };
+}
+function steamBurst(world, x, y, scenario = 0, force = false) {
+  const index = y * world.width + x;
+  if (!force && !rateOk(burstCooldown, world, index, BURST_TILE_COOLDOWN_MS, Date.now())) return;
+  sendToWorld(world, buildTankPacket({ type: PACKET_STEAM_PUNCH, netId: 0, count2: scenario, punchX: x, punchY: y }));
+}
+var TILE_FLAG_STEAM_OPEN = 4194304;
+function applyDoorToggle(ctx, session, world, target, x, y) {
+  if ((target.flags & TILE_FLAG_STEAM_OPEN) !== 0) target.flags &= ~TILE_FLAG_STEAM_OPEN;
+  else target.flags |= TILE_FLAG_STEAM_OPEN;
+  ctx.dirty = true;
+  notifyRenderWorldDirty(world.name);
+  sendTile(world, x, y);
+  broadcastPositionedSfx(world, session.netId, "audio/hiss3.wav", 100);
+  steamBurst(world, x, y, 0);
+  const resend = () => {
+    const live = tileAt(world, x, y);
+    if (!live || live.fg !== STEAM_DOOR) return;
+    sendTile(world, x, y);
+  };
+  for (const delay of [250, 800]) {
+    const timer = setTimeout(resend, delay);
+    if (typeof timer.unref === "function") timer.unref();
+  }
+}
+function toggleSteamDoor(ctx, session, world, target, x, y) {
+  const index = y * world.width + x;
+  const now = Date.now();
+  if (!rateOk(doorCooldown, world, index, DOOR_COOLDOWN_MS, now)) return;
+  applyDoorToggle(ctx, session, world, target, x, y);
+  console.log(`[steam] door ${world.name} ${x},${y} ${(target.flags & TILE_FLAG_STEAM_OPEN) !== 0 ? "open" : "closed"}`);
+}
+function pickSpiritPrize(charge, exploChance) {
+  const value = charge * 5;
+  if (value <= 115) return 3734;
+  if (value <= 130) return 3732;
+  if (value <= 140) return 3748;
+  if (value <= 150) return 12464;
+  if (value <= 170) return [3712, 3706, 3708, 3718, 11136][Math.floor(Math.random() * 5)];
+  if (value <= 190) return 3728;
+  if (value <= 205) return 10056;
+  if (value <= 220) return 3730;
+  if (value === 225) return 3788;
+  if (value <= 240) return 3750;
+  if (value === 245) return 3738;
+  if (value <= 255) return 6060;
+  if (value <= 265 || exploChance * 5 >= 265) {
+    if (exploChance * 5 >= 265) return SPIRIT_EXPLOSION_TABLE[Math.floor(Math.random() * SPIRIT_EXPLOSION_TABLE.length)];
+    return 3738;
+  }
+  const drops = [6840];
+  if (value >= 270) drops.push(3736);
+  if (value >= 295) drops.push(7784);
+  if (value >= 369) drops.push(9598);
+  if (value >= 500) drops.push(9596);
+  if (value >= 850) drops.push(12288);
+  return drops[Math.floor(Math.random() * drops.length)];
+}
+function feedSpiritUnit(ctx, session, world, target, x, y) {
+  const index = y * world.width + x;
+  if (!rateOk(unitCooldown, world, index, UNIT_COOLDOWN_MS, Date.now())) return;
+  let scenario = 20;
+  const drop = world.objects.find(
+    (obj) => obj.itemId === GHOST_IN_A_JAR && Math.floor(obj.x / 32) === x && Math.floor(obj.y / 32) === y
+  );
+  if (drop) {
+    const exploChance = drop.count;
+    world.objects = world.objects.filter((obj) => obj.uid !== drop.uid);
+    sendToWorld(world, buildTankPacket({
+      type: PACKET_ITEM_CHANGE_OBJECT,
+      netId: -2,
+      targetNetId: -1,
+      value: drop.uid
+    }));
+    ctx.dirty = true;
+    const charge = chargeOf(world, index) + exploChance;
+    setCharge(world, index, charge);
+    if (charge * 5 >= 105) {
+      const explosionChance = (charge * 5 - 100) * 0.5;
+      if (explosionChance > Math.random() * 100) {
+        target.fg = DESTROYED_SPIRIT_UNIT;
+        const prize = pickSpiritPrize(charge, exploChance);
+        const prizeName = stripGtColors(ctx.itemsDb.get(prize)?.name || "prize");
+        spawnOrMergeWorldDrop(world, prize, 1, x * 32 + Math.floor(Math.random() * 17), y * 32 + Math.floor(Math.random() * 17));
+        const line = "`#[A `9Spirit Storage Unit`` exploded, bringing forth an `9" + prizeName + "`` from The Other Side!]``";
+        OnConsoleMessage(session, line);
+        for (const p of world.peers) {
+          if (p === session) continue;
+          OnConsoleMessage(p, line);
+        }
+        broadcastPositionedSfx(world, -1, "audio/bigboom.wav", 0);
+        sendToWorld(world, makeParticleEffectPacket(97, x * 32 + 16, y * 32 + 16, SPIRIT_STORAGE_UNIT, 0));
+        sendToWorld(world, makeParticleEffectPacket(108, x * 32 + 16, y * 32 + 16, 0, 0));
+        scenario = 22;
+      }
+      setCharge(world, index, 0);
+      notifyRenderWorldDirty(world.name);
+      sendTile(world, x, y);
+    }
+  }
+  steamBurst(world, x, y, scenario, scenario !== 0);
+}
+function toggleSpikes(ctx, world, x, y, trace) {
+  const cells = spikeCellsForWave(world, x, y, trace);
+  const raised = !cells.every(([cx, cy]) => isSpikeRaised(world, cx, cy));
+  for (const [cx, cy] of cells) {
+    const live = tileAt(world, cx, cy);
+    if (!live || live.fg !== STEAM_SPIKES) continue;
+    setSpikeRaised(world, cx, cy, raised);
+    ctx.dirty = true;
+    notifyRenderWorldDirty(world.name);
+    sendTile(world, cx, cy);
+    steamBurst(world, cx, cy, 0);
+    if (!raised) continue;
+    for (const p of world.peers) {
+      const px = Math.floor((p.x + 10) / 32);
+      const rows = [Math.floor((p.y + 15) / 32), Math.floor((p.y + 33) / 32)];
+      if (px === cx && rows.includes(cy)) applyHazardHit(ctx, p, "spike");
+    }
+  }
+  broadcastPositionedSfx(world, -1, raised ? "audio/hiss3.wav" : "audio/hiss4.wav", 0);
+}
+function spikeCellsForWave(world, x, y, trace) {
+  const cells = [];
+  const seen = /* @__PURE__ */ new Set();
+  const add = (cx, cy) => {
+    const key = cy * world.width + cx;
+    if (seen.has(key)) return;
+    seen.add(key);
+    cells.push([cx, cy]);
+  };
+  add(x, y);
+  for (const step of trace.sinks) {
+    if (step.tile.fg === STEAM_SPIKES) add(step.x, step.y);
+  }
+  const frontier = new Set(trace.steps.map((step) => step.y * world.width + step.x));
+  frontier.add(y * world.width + x);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const key of Array.from(frontier)) {
+      const cx = key % world.width;
+      const cy = Math.floor(key / world.width);
+      for (const [dx, dy] of NEIGHBOURS) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= world.width || ny >= world.height) continue;
+        const neighbour = tileAt(world, nx, ny);
+        if (!neighbour || neighbour.fg !== STEAM_SPIKES) continue;
+        const neighbourKey = ny * world.width + nx;
+        if (frontier.has(neighbourKey)) continue;
+        frontier.add(neighbourKey);
+        add(nx, ny);
+        grew = true;
+      }
+    }
+  }
+  return cells;
+}
+function ventSteam(world, x, y) {
+  const index = y * world.width + x;
+  if (!rateOk(ventCooldown, world, index, VENT_COOLDOWN_MS, Date.now())) return;
+  const until = Date.now() + 3e3;
+  for (const [nx, ny] of [[x, y], [x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+    if (!tileAt(world, nx, ny)) continue;
+    markVentHot(world, nx, ny, until);
+  }
+  sendTile(world, x, y);
+  broadcastPositionedSfx(world, -1, "audio/hiss3.wav", 0);
+  steamBurst(world, x, y, 0);
+}
+function chargeLamp(ctx, world, x, y) {
+  const tile = tileAt(world, x, y);
+  if (!tile) return;
+  tile.flags |= TILE_FLAG_OPEN;
+  ctx.dirty = true;
+  notifyRenderWorldDirty(world.name);
+  sendTile(world, x, y);
+  broadcastPositionedSfx(world, -1, "audio/switch.wav", 0);
+  steamBurst(world, x, y, 0);
+  let timers = lampTimers.get(world);
+  if (!timers) {
+    timers = /* @__PURE__ */ new Map();
+    lampTimers.set(world, timers);
+  }
+  const index = y * world.width + x;
+  const previous = timers.get(index);
+  if (previous) clearTimeout(previous);
+  const timer = setTimeout(() => {
+    const live = tileAt(world, x, y);
+    timers?.delete(index);
+    if (!live || live.fg !== STEAM_LAMP) return;
+    live.flags &= ~TILE_FLAG_OPEN;
+    ctx.dirty = true;
+    notifyRenderWorldDirty(world.name);
+    sendTile(world, x, y);
+  }, LAMP_BURN_MS);
+  if (typeof timer.unref === "function") timer.unref();
+  timers.set(index, timer);
+}
+function chargeLauncher(ctx, world, x, y) {
+  const tile = tileAt(world, x, y);
+  if (!tile) return;
+  let map = launcherCharge.get(world);
+  if (!map) {
+    map = /* @__PURE__ */ new Map();
+    launcherCharge.set(world, map);
+  }
+  map.set(y * world.width + x, Date.now() + LAUNCHER_CHARGE_MS);
+  tile.flags |= TILE_FLAG_OPEN;
+  ctx.dirty = true;
+  notifyRenderWorldDirty(world.name);
+  sendTile(world, x, y);
+  broadcastPositionedSfx(world, -1, "audio/hiss3.wav", 0);
+  steamBurst(world, x, y, 0);
+}
+function launcherIsCharged(world, x, y, now = Date.now()) {
+  const until = launcherCharge.get(world)?.get(y * world.width + x) ?? 0;
+  return until > now;
+}
+function bounceFromLauncher(world, session, x, y) {
+  session.y = Math.max(0, y * 32 - 3 * 32);
+  session.x = x * 32;
+  broadcastSetPos(world, session.netId, session.x, session.y);
+  broadcastPositionedSfx(world, session.netId, "audio/jump.wav", 0);
+  steamBurst(world, x, y, 0);
+}
+var STEAM_ORGAN_INSTRUMENTS = [
+  { id: "silent", label: "Silent", maxNote: 0 },
+  { id: "piano", label: "Piano", maxNote: 25 },
+  { id: "bass", label: "Bass", maxNote: 25 },
+  { id: "drum", label: "Drum", maxNote: 6 },
+  { id: "sax", label: "Sax", maxNote: 25 },
+  { id: "flute", label: "Flute", maxNote: 25 },
+  { id: "lyre", label: "Lyre", maxNote: 25 },
+  { id: "violin", label: "Violin", maxNote: 25 },
+  { id: "electric_guitar", label: "Electric Guitar", maxNote: 25 },
+  { id: "spanish_guitar", label: "Spanish Guitar", maxNote: 25 },
+  { id: "mexican_trumpet", label: "Mexican Trumpet", maxNote: 25 }
+];
+var STEAM_ORGAN_NOTE_LABELS = [
+  "Low Cb",
+  "Low C",
+  "Low C# / Db",
+  "Low D",
+  "Low D# / Eb",
+  "Low E",
+  "Low F",
+  "Low F# / Gb",
+  "Low G",
+  "Low G# / Ab",
+  "Low A",
+  "Low A# / Bb",
+  "Low B",
+  "Mid C",
+  "Mid C# / Db",
+  "Mid D",
+  "Mid D# / Eb",
+  "Mid E",
+  "Mid F",
+  "Mid F# / Gb",
+  "Mid G",
+  "Mid G# / Ab",
+  "Mid A",
+  "Mid A# / Bb",
+  "Hi C",
+  "Hi C# / Db"
+];
+var DEFAULT_ORGAN_SETTING = { instrument: "piano", note: 13 };
+function organSettingOf(tile) {
+  const extra = tile.extra;
+  if (!extra || extra.kind !== "steamOrgan") return { ...DEFAULT_ORGAN_SETTING };
+  const instrument = STEAM_ORGAN_INSTRUMENTS.some((i) => i.id === extra.instrument) ? String(extra.instrument) : DEFAULT_ORGAN_SETTING.instrument;
+  const maxNote = STEAM_ORGAN_INSTRUMENTS.find((i) => i.id === instrument)?.maxNote ?? 25;
+  const note = Number.isFinite(extra.note) ? Math.max(0, Math.min(maxNote, Math.floor(Number(extra.note)))) : 0;
+  return { instrument, note };
+}
+function setOrganSetting(tile, setting) {
+  const maxNote = STEAM_ORGAN_INSTRUMENTS.find((i) => i.id === setting.instrument)?.maxNote ?? 25;
+  tile.extra = {
+    kind: "steamOrgan",
+    instrument: setting.instrument,
+    note: Math.max(0, Math.min(maxNote, Math.floor(setting.note)))
+  };
+}
+var noteFileCache = /* @__PURE__ */ new Map();
+function assetExists(rootDir, rel) {
+  const cached = noteFileCache.get(rel);
+  if (cached !== void 0) return cached;
+  let exists = false;
+  try {
+    exists = import_node_fs12.default.existsSync(import_node_path14.default.join(rootDir, "data", "cache", rel));
+  } catch {
+    exists = false;
+  }
+  noteFileCache.set(rel, exists);
+  return exists;
+}
+function organSoundFile(ctx, setting) {
+  if (setting.instrument === "silent") return null;
+  const maxNote = STEAM_ORGAN_INSTRUMENTS.find((i) => i.id === setting.instrument)?.maxNote ?? 25;
+  const note = Math.max(0, Math.min(maxNote, Math.floor(setting.note)));
+  const direct = `audio/notes/${setting.instrument}_${note}.wav`;
+  if (assetExists(ctx.rootDir, direct)) return direct;
+  const piano = `audio/notes/piano_${Math.min(25, note)}.wav`;
+  if (assetExists(ctx.rootDir, piano)) return piano;
+  return "audio/piano_nice.wav";
+}
+function playOrganNote(ctx, world, tile, x, y) {
+  const file = organSoundFile(ctx, organSettingOf(tile));
+  if (file) broadcastPositionedSfx(world, -1, file, 0);
+  steamBurst(world, x, y, 0);
+}
+function openSteamOrganDialog(ctx, session, world, tile, tx, ty) {
+  if (!canModifyWorldTile(session, world, tile, tx, ty, "wrench")) {
+    OnTalkBubble(session, session.netId, "You must be in a world you have access to!", 0, true);
+    return;
+  }
+  const setting = organSettingOf(tile);
+  const inst = STEAM_ORGAN_INSTRUMENTS.find((i) => i.id === setting.instrument) ?? STEAM_ORGAN_INSTRUMENTS[1];
+  const noteLabel = STEAM_ORGAN_NOTE_LABELS[setting.note] ?? String(setting.note);
+  const lines = [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`wSteam Organ\`\`|left|${STEAM_ORGAN}|`,
+    "add_textbox|When steam passes through this block it plays a note. Use your wrench to pick the instrument and the note.|left|",
+    `add_textbox|Instrument: \`2${inst.label}\`\`    Note: \`2${noteLabel}\`\`|left|`,
+    "add_spacer|small|",
+    "add_button|organ_instrument|Change instrument|",
+    "add_button|organ_note|Change note|",
+    `embed_data|tilex|${tx}`,
+    `embed_data|tiley|${ty}`,
+    "end_dialog|steam_organ|Cancel|OK|"
+  ];
+  OnDialogRequest(session, lines.join("\n"));
+}
+function openOrganInstrumentDialog(session, setting, tx, ty) {
+  const lines = [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`wSteam Organ - Instrument\`\`|left|${STEAM_ORGAN}|`,
+    "add_textbox|Pick the instrument the organ plays with.|left|"
+  ];
+  for (const inst of STEAM_ORGAN_INSTRUMENTS) {
+    const mark = inst.id === setting.instrument ? "`2> " : "`o   ";
+    lines.push(`add_button|inst_${inst.id}|${mark}${inst.label}\`\`|`);
+  }
+  lines.push(`embed_data|tilex|${tx}`, `embed_data|tiley|${ty}`, "end_dialog|steam_organ_instrument|Back|", "");
+  OnDialogRequest(session, lines.join("\n"));
+}
+function openOrganNoteDialog(session, setting, tx, ty) {
+  const maxNote = STEAM_ORGAN_INSTRUMENTS.find((i) => i.id === setting.instrument)?.maxNote ?? 25;
+  const lines = [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`wSteam Organ - Note\`\`|left|${STEAM_ORGAN}|`,
+    "add_textbox|Pick the note the organ plays.|left|"
+  ];
+  for (let note = 0; note <= maxNote; note++) {
+    const label = STEAM_ORGAN_NOTE_LABELS[note] ?? String(note);
+    const mark = note === setting.note ? "`2> " : "`o   ";
+    lines.push(`add_button|note_${note}|${mark}${label}\`\`|`);
+  }
+  lines.push(`embed_data|tilex|${tx}`, `embed_data|tiley|${ty}`, "end_dialog|steam_organ_note|Back|", "");
+  OnDialogRequest(session, lines.join("\n"));
+}
+function handleSteamOrganDialogReturn(ctx, session, dlg, kv) {
+  const name = (dlg || "").toLowerCase();
+  if (!name.startsWith("steam_organ")) return false;
+  const world = session.world;
+  if (!world) return true;
+  const rawX = kv.tilex;
+  const rawY = kv.tiley;
+  if (rawX === void 0 || rawY === void 0) return true;
+  const tx = Number(rawX);
+  const ty = Number(rawY);
+  if (!Number.isInteger(tx) || !Number.isInteger(ty)) return true;
+  const tile = tileAt(world, tx, ty);
+  if (!tile || tile.fg !== STEAM_ORGAN) return true;
+  if (!canModifyWorldTile(session, world, tile, tx, ty, "wrench")) return true;
+  const setting = organSettingOf(tile);
+  const btn = (kv.buttonClicked || "").trim();
+  if (name === "steam_organ_instrument") {
+    if (btn.startsWith("inst_")) {
+      const id = btn.slice(5);
+      if (STEAM_ORGAN_INSTRUMENTS.some((i) => i.id === id)) {
+        setting.instrument = id;
+        setOrganSetting(tile, setting);
+        ctx.dirty = true;
+        sendTile(world, tx, ty);
+      }
+    }
+    openOrganInstrumentDialog(session, organSettingOf(tile), tx, ty);
+    return true;
+  }
+  if (name === "steam_organ_note") {
+    if (btn.startsWith("note_")) {
+      const note = Number(btn.slice(5));
+      if (Number.isFinite(note)) {
+        setting.note = note;
+        setOrganSetting(tile, setting);
+        ctx.dirty = true;
+        sendTile(world, tx, ty);
+      }
+    }
+    openOrganNoteDialog(session, organSettingOf(tile), tx, ty);
+    return true;
+  }
+  if (btn === "organ_instrument") {
+    openOrganInstrumentDialog(session, setting, tx, ty);
+    return true;
+  }
+  if (btn === "organ_note") {
+    openOrganNoteDialog(session, setting, tx, ty);
+    return true;
+  }
+  ctx.dirty = true;
+  sendTile(world, tx, ty);
+  return true;
+}
+function runSteamWave(ctx, session, world, trace, fireSink) {
+  const generation = (waveGeneration.get(world) ?? 0) + 1;
+  waveGeneration.set(world, generation);
+  const furthest = trace.steps.reduce((max, step) => Math.max(max, step.dist), 0);
+  waveBusyUntil.set(world, Date.now() + (furthest + 1) * tileTravelMs + 40);
+  const alive = () => (waveGeneration.get(world) ?? 0) === generation;
+  const runAt = (delayMs, fn) => {
+    if (delayMs <= 0) {
+      fn();
+      return;
+    }
+    const timer = setTimeout(fn, delayMs);
+    if (typeof timer.unref === "function") timer.unref();
+  };
+  let bursts = 0;
+  for (const step of trace.steps) {
+    runAt(step.dist * tileTravelMs, () => {
+      if (!alive()) return;
+      const live = tileAt(world, step.x, step.y);
+      if (!live || live.fg !== step.tile.fg) return;
+      if (live.fg === STEAM_ORGAN) playOrganNote(ctx, world, live, step.x, step.y);
+      if (bursts >= MAX_BURSTS_PER_WAVE) return;
+      bursts++;
+      steamBurst(world, step.x, step.y, 0);
+    });
+  }
+  if (!trace.sink) return;
+  const sink = trace.sink;
+  runAt(sink.dist * tileTravelMs, () => {
+    if (!alive()) return;
+    const live = tileAt(world, sink.x, sink.y);
+    if (!live || live.fg !== sink.tile.fg) return;
+    fireSink(live, sink.x, sink.y);
+  });
+}
+function propagateSteam(ctx, session, world, x, y) {
+  const trace = traceSteam(world, x, y, ctx.itemsDb);
+  broadcastPositionedSfx(world, -1, "audio/lil_hiss.wav", 0);
+  steamBurst(world, x, y, 0);
+  runSteamWave(ctx, session, world, trace, (tile, sx, sy) => {
+    if (tile.fg === STEAM_DOOR) toggleSteamDoor(ctx, session, world, tile, sx, sy);
+    else if (tile.fg === SPIRIT_STORAGE_UNIT) feedSpiritUnit(ctx, session, world, tile, sx, sy);
+    else if (tile.fg === STEAM_SPIKES) toggleSpikes(ctx, world, sx, sy, trace);
+    else if (tile.fg === STEAM_VENT) ventSteam(world, sx, sy);
+    else if (tile.fg === STEAM_LAMP) chargeLamp(ctx, world, sx, sy);
+    else if (tile.fg === STEAM_LAUNCHER) chargeLauncher(ctx, world, sx, sy);
+  });
+  return trace;
+}
+function handleSteamActivate(ctx, session, world, tile, tx, ty) {
+  if (tile.fg === STEAM_LAUNCHER) {
+    if (!launcherIsCharged(world, tx, ty)) return true;
+    bounceFromLauncher(world, session, tx, ty);
+    return true;
+  }
+  if (tile.fg !== STEAM_STOMPER && tile.fg !== STEAM_REVOLVER && tile.fg !== STEAM_PIPE) return false;
+  fireSteamTrigger(ctx, session, world, tx, ty);
+  return true;
+}
+function fireSteamTrigger(ctx, session, world, x, y) {
+  const now = Date.now();
+  if (now - (triggerCooldown.get(session) ?? 0) < TRIGGER_COOLDOWN_MS) return false;
+  triggerCooldown.set(session, now);
+  console.log(`[steam] trigger ${world.name} ${x},${y} fg=${tileAt(world, x, y)?.fg ?? 0}`);
+  propagateSteam(ctx, session, world, x, y);
+  return true;
+}
+var lastSteamStandingTile = /* @__PURE__ */ new WeakMap();
+function maybeSteamStep(ctx, session, _verticalSpeed = 0) {
+  const world = session.world;
+  if (!world) return;
+  const x = Math.floor((session.x + 10) / 32);
+  let hitY = -1;
+  for (const y of [Math.floor((session.y + 24) / 32), Math.floor((session.y + 33) / 32)]) {
+    const tile = tileAt(world, x, y);
+    if (!tile) continue;
+    if (tile.fg === STEAM_STOMPER) continue;
+    if (tile.fg === STEAM_REVOLVER) {
+      hitY = y;
+      break;
+    }
+  }
+  if (hitY < 0) {
+    lastSteamStandingTile.delete(session);
+    return;
+  }
+  const index = hitY * world.width + x;
+  if (lastSteamStandingTile.get(session) === index) return;
+  lastSteamStandingTile.set(session, index);
+  fireSteamTrigger(ctx, session, world, x, hitY);
+}
+function handleSteamEngine(ctx, session, world, tile, tx, ty, usedItemId) {
+  if (tile.fg !== STEAM_ENGINE) return false;
+  const carryingFuel = usedItemId === NUCLEAR_FUEL || session.account.inventory.some((slot) => slot.itemId === NUCLEAR_FUEL && slot.count > 0);
+  if (!carryingFuel) return false;
+  if (!ctx.consumeInventoryItem(session, NUCLEAR_FUEL, 1)) return false;
+  const heat = addEngineHeat(world, tx, ty, 500);
+  if (heat < 500) {
+    OnConsoleMessage(session, "`oThe Steam Engine is at " + heat + " degrees.``");
+    return true;
+  }
+  OnConsoleMessage(session, "`2The Steam Engine roars and pumps steam!``");
+  broadcastPositionedSfx(world, session.netId, "audio/hiss3.wav", 100);
+  propagateSteam(ctx, session, world, tx, ty);
+  return true;
+}
+function handleSteamPunch(ctx, session, world, tile, tx, ty) {
+  if (tile.fg !== STEAM_CRANK) return false;
+  tile.flags ^= TILE_FLAG_FLIPPED;
+  ctx.dirty = true;
+  notifyRenderWorldDirty(world.name);
+  sendTile(world, tx, ty);
+  broadcastPositionedSfx(world, session.netId, "audio/switch.wav", 0);
+  return true;
+}
+
+// server/gamePacket/player_moving.ts
+var MOVE_LOG_AT = /* @__PURE__ */ new Map();
+var MOVE_VIOLATIONS = /* @__PURE__ */ new Map();
+function handlePlayerMoving(session, rawData, tank, ctx) {
+  const world = session.world;
+  if (!world || session.respawnUntil && Date.now() < session.respawnUntil || session.pullUntil && Date.now() < session.pullUntil) return;
+  if (session.pendingOpenTileReplay) {
+    session.pendingOpenTileReplay = false;
+    try {
+      replayOpenTileStates(session, world, Date.now());
+      setTimeout(() => {
+        if (session.world === world) {
+          try {
+            replayOpenTileStates(session, world, Date.now());
+          } catch {
+          }
+        }
+      }, 1200);
+    } catch {
+    }
+  }
+  const nx = tank.x ?? session.x;
+  const ny = tank.y ?? session.y;
+  if (!Number.isFinite(nx) || !Number.isFinite(ny)) return;
+  if (nx < -32 || nx > world.width * 32 + 32 || ny < -32 || ny > world.height * 32 + 32) {
+    OnSetPos(session, session.x, session.y);
+    return;
+  }
+  if (ctx && session.warpUntil && Date.now() < session.warpUntil) {
+    session.lastSafeX = nx;
+    session.lastSafeY = ny;
+    session.x = nx;
+    session.y = ny;
+    return;
+  }
+  const oldX = session.x, oldY = session.y;
+  if (ctx && process.env.GT_MOVE_LOG === "1") {
+    const lastLog = MOVE_LOG_AT.get(session.netId) ?? 0;
+    if (Date.now() - lastLog > 400) {
+      MOVE_LOG_AT.set(session.netId, Date.now());
+      const dt = Math.floor((nx + 10) / 32);
+      const dty = Math.floor((ny + 15) / 32);
+      const dTile = world.tiles[dty * world.width + dt];
+      const dDef = dTile?.fg ? ctx.itemsDb.get(dTile.fg) : void 0;
+      console.log(
+        `[move] ${session.account.name} pos=${nx.toFixed(0)},${ny.toFixed(0)} tile=${dt},${dty} fg=${dTile?.fg ?? 0} col=${dDef?.collisionType ?? "-"} door=${!!dDef?.isDoor} block=${solidAtPoint(ctx, world, nx, ny)}`
+      );
+    }
+  }
+  if (ctx && !hasPermission(session.account, "moderate")) {
+    const uid = session.account.userId;
+    const dist = Math.hypot(nx - oldX, ny - oldY);
+    const insideSolid = solidAtPoint(ctx, world, nx, ny, uid);
+    const oldSolid = solidAtPoint(ctx, world, oldX, oldY, uid);
+    const tunnelled = pathHitsSolid(ctx, world, oldX, oldY, nx, ny, uid);
+    const escapeTooFar = oldSolid && dist > 64;
+    const teleport = dist > 224;
+    if (insideSolid || tunnelled || escapeTooFar || teleport) {
+      const now2 = Date.now();
+      const rec = MOVE_VIOLATIONS.get(session.netId) ?? { count: 0, first: now2 };
+      if (now2 - rec.first > 3e3) {
+        rec.count = 0;
+        rec.first = now2;
+      }
+      rec.count++;
+      MOVE_VIOLATIONS.set(session.netId, rec);
+      const reason = insideSolid ? "inside-solid" : tunnelled ? "tunnel" : escapeTooFar ? "escape" : "teleport";
+      const backX = oldSolid ? session.lastSafeX ?? oldX : oldX;
+      const backY = oldSolid ? session.lastSafeY ?? oldY : oldY;
+      session.pullUntil = Math.max(session.pullUntil ?? 0, now2 + (rec.count >= 8 ? 600 : 150));
+      session.x = backX;
+      session.y = backY;
+      console.log(
+        `[anticheat] rewind ${session.account.name} ${reason} ${nx.toFixed(0)},${ny.toFixed(0)} -> ${backX.toFixed(0)},${backY.toFixed(0)} #${rec.count}`
+      );
+      broadcastSetPos(world, session.netId, backX, backY);
+      return;
+    }
+    if (!insideSolid) {
+      session.lastSafeX = nx;
+      session.lastSafeY = ny;
+    }
+  }
+  session.x = nx;
+  session.y = ny;
+  if (nx !== oldX || ny !== oldY) {
+    session.activeEmotePoseUntil = 0;
+  }
+  if (session.brb && (nx !== oldX || ny !== oldY)) {
+    session.brb = false;
+    broadcastIconState(world, session, 0, true);
+  }
+  const flags = tank.flags ?? 0;
+  const nextFacingLeft = (flags & TANK_FLAG_FACING_LEFT) !== 0;
+  if (session.facingLeft !== nextFacingLeft) {
+    session.facingLeft = nextFacingLeft;
+    session.account.lastFacingLeft = nextFacingLeft ? true : void 0;
+    if (ctx) ctx.dirty = true;
+    notifyRenderWorldDirty(world.name, session.account.userId);
+  }
+  const now = Date.now();
+  const diedToHazard = ctx ? processMovementHazard(ctx, session, flags, oldX, oldY, now) : false;
+  if (!diedToHazard) {
+    tickSessionHazardRegen(session, now);
+    if (ctx) maybeSteamStep(ctx, session, tank.speedY ?? 0);
+  }
+  if (ctx && session.account.inventory.some((s) => s.itemId === 2204 && s.equipped)) {
+    const hasIrradiated = (session.account.playmods || []).some((m) => m.id === "irradiated" && m.expiresAt > now);
+    if (!hasIrradiated) {
+      if (!world.geigerTarget) {
+        world.geigerTarget = {
+          x: Math.floor(Math.random() * (world.width - 4) + 2) * 32,
+          y: Math.floor(Math.random() * (world.height - 10) + 2) * 32
+        };
+      }
+      if (now - (session.lastGeigerPingAt || 0) > 1500) {
+        session.lastGeigerPingAt = now;
+        const diff = Math.hypot(session.x - world.geigerTarget.x, session.y - world.geigerTarget.y) / 32;
+        if (diff <= 1) {
+          ctx.consumeInventoryItem(session, 2204, 1, true);
+          ctx.giveInventoryItem(session, 2286, 1, true);
+          const prizeId = GTPS3_GEIGER_REWARDS[Math.floor(Math.random() * GTPS3_GEIGER_REWARDS.length)];
+          ctx.giveInventoryItem(session, prizeId, 1, true);
+          if (!session.account.playmods) session.account.playmods = [];
+          session.account.playmods.push({ id: "irradiated", expiresAt: now + 30 * 60 * 1e3 });
+          ctx.savePlayersNow();
+          world.geigerTarget = {
+            x: Math.floor(Math.random() * (world.width - 4) + 2) * 32,
+            y: Math.floor(Math.random() * (world.height - 10) + 2) * 32
+          };
+          OnPlayPositioned(session, "audio/dialog_confirm.wav");
+          const prizeDef = ctx.itemsDb.get(prizeId);
+          const prizeName = prizeDef ? prizeDef.name : "Prize";
+          OnTalkBubble(session, session.netId, `\`2Found radiation! You got \`$${prizeName}\`\`!`, 0, true);
+          OnConsoleMessage(session, "You are aglow with radiation! (`$Irradiated`` mod added, `$30 mins`` left)");
+        } else {
+          OnPlayPositioned(session, "audio/geiger_click.wav");
+        }
+      }
+    }
+  }
+  if (world.peers.size > 1) {
+    const relay = Buffer.from(rawData);
+    relay.writeInt32LE(session.netId, 4 + 4);
+    if (session.invis) {
+      const stateOff = 4 + 12;
+      const bits = relay.readUInt32LE(stateOff) | INVIS_STATE_BITS;
+      relay.writeUInt32LE(bits >>> 0, stateOff);
+    }
+    for (const other2 of world.peers) {
+      if (other2 !== session) {
+        other2.peer.sendPacket(0, relay, false);
+      }
+    }
   }
 }
 
@@ -58891,8 +60811,9 @@ function runWorldEdit(ctx, session, cmd, parts, usage) {
     const uids = new Set(picked.map((o) => o.uid));
     world.objects = world.objects.filter((o) => !uids.has(o.uid));
     for (const drop of picked) {
-      const rm = makeItemRemovePacket(drop.uid);
-      for (const p of world.peers) p.peer.sendPacket(0, rm, true);
+      for (const p of world.peers) {
+        p.peer.sendPacket(0, makeItemRemovePacket(dropUidForPeer(p, drop.uid)), true);
+      }
     }
     OnConsoleMessage(session, "Terraforming world...");
     broadcastPositionedSfx(world, session.netId, "audio/terraform.wav");
@@ -59192,6 +61113,27 @@ function handleGrowtopiaDevCommand(ctx, session, cmd, parts) {
       OnConsoleMessage(session, `>> Weather changed to #${id}.`);
       return true;
     }
+    // `/export` is the alias to use while MagnoliaProxy is running: the proxy swallows
+    // `/exportworld` itself, so the chat report only shows when an alias reaches the server.
+    case "exportworld":
+    case "export": {
+      if (!world) {
+        OnConsoleMessage(session, "Enter a world first.");
+        return true;
+      }
+      exportWorldToChat(ctx, session, world);
+      return true;
+    }
+    case "importworld": {
+      if (!world || !controlsWorld2(session)) {
+        OnConsoleMessage(session, "Enter a world you manage first.");
+        return true;
+      }
+      const logs = importPendingWorlds(ctx);
+      if (logs.length === 0) OnConsoleMessage(session, ">> No world files waiting in data_store/imports.");
+      for (const line of logs) OnConsoleMessage(session, ">> " + line);
+      return true;
+    }
     case "renameworld": {
       if (!world) {
         OnConsoleMessage(session, "Enter a world first.");
@@ -59254,6 +61196,83 @@ function handleGrowtopiaDevCommand(ctx, session, cmd, parts) {
       ctx.sendInventory(session);
       ctx.savePlayersNow();
       OnConsoleMessage(session, ">> Removed all items.  You po again.");
+      return true;
+    }
+    // Test helper for lock decay: backdate an account's last login.
+    case "lockage":
+    case "lastseen": {
+      const target = ctx.accounts.get((parts[1] || "").toLowerCase()) || ctx.findOnlineSessionByName(parts[1] || "")?.account;
+      const days = Number(parts[2]);
+      if (!target || !Number.isFinite(days) || days < 0) {
+        OnConsoleMessage(session, "Usage: /lockage `$<player> <days>`o - Backdates that account's last login (lock decay test).");
+        return true;
+      }
+      target.lastSeen = Date.now() - Math.floor(days) * 864e5;
+      ctx.dirty = true;
+      ctx.savePlayersNow();
+      OnConsoleMessage(session, `>> ${target.name} last seen set to ${Math.floor(days)} days ago.  Punch the lock to test decay.`);
+      return true;
+    }
+    // TEMPORARY test tool (no rank needed): toggles the client noclip flag so a normal
+    // account can walk into blocks and prove the movement anticheat snaps it back.
+    case "noclip": {
+      if (!session.world) {
+        OnConsoleMessage(session, "Enter a world first.");
+        return true;
+      }
+      session.cheats.noclip = !session.cheats.noclip;
+      ctx.sendCharacterState(session);
+      if (!session.cheats.noclip && session.world && solidAtPoint(ctx, session.world, session.x, session.y, session.account.userId)) {
+        if (session.lastSafeX !== void 0 && session.lastSafeY !== void 0) {
+          session.x = session.lastSafeX;
+          session.y = session.lastSafeY;
+          broadcastSetPos(session.world, session.netId, session.x, session.y);
+        }
+      }
+      OnConsoleMessage(
+        session,
+        session.cheats.noclip ? "`2Noclip test ON.`o  Walk into a block - the server should snap you back." : "`4Noclip test OFF.`o  Movement anticheat is normal again."
+      );
+      return true;
+    }
+    // TEMPORARY self-test: feeds a fake movement packet into the anticheat and says
+    // whether it was rewound. Works for any rank, no hacked client needed.
+    case "actest": {
+      const w = session.world;
+      if (!w) {
+        OnConsoleMessage(session, "Enter a world first.");
+        return true;
+      }
+      const px = Math.floor((session.x + 10) / 32);
+      const py = Math.floor((session.y + 15) / 32);
+      let foundTx = -1, foundTy = -1;
+      for (let r = 1; r <= 10 && foundTx < 0; r++) {
+        for (let dy = -r; dy <= r && foundTx < 0; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const tx = px + dx, ty = py + dy;
+            if (tx < 0 || ty < 0 || tx >= w.width || ty >= w.height) continue;
+            const tile = w.tiles[ty * w.width + tx];
+            if (!tile?.fg) continue;
+            if (!solidAtPoint(ctx, w, tx * 32 - 10, ty * 32 - 15, session.account.userId)) continue;
+            foundTx = tx;
+            foundTy = ty;
+            break;
+          }
+        }
+      }
+      if (foundTx < 0) {
+        OnConsoleMessage(session, "No blocking foreground block nearby to test.");
+        return true;
+      }
+      const beforeX = session.x, beforeY = session.y;
+      const fake = { type: PACKET_STATE, x: foundTx * 32 - 10, y: foundTy * 32 - 15 };
+      handlePlayerMoving(session, Buffer.alloc(64), fake, ctx);
+      const rewound = session.x === beforeX && session.y === beforeY;
+      OnConsoleMessage(
+        session,
+        rewound ? `>> Anticheat PASS.  Tile ${foundTx},${foundTy} was refused and the position was rewound.` : `>> Anticheat FAIL.  Tile ${foundTx},${foundTy} was accepted.`
+      );
       return true;
     }
     case "setbit": {
@@ -59323,6 +61342,8 @@ var STAFF_ONLY = {
   dropall: "debug",
   setbit: "debug",
   getpos: "moderate",
+  lockage: "debug",
+  lastseen: "debug",
   note: "moderate",
   notes: "moderate",
   magic: "moderate",
@@ -59332,7 +61353,7 @@ var STAFF_ONLY = {
 function dispatchCommand(ctx, session, rawWithoutSlash) {
   const parts = rawWithoutSlash.trim().split(/\s+/);
   const typed = (parts[0] || "").toLowerCase();
-  const names = ["renderworld", "help", "?", "rank", "mods", "level", "achievements", "hidestatus", "msg", "tell", "w", "r", "rgo", "trade", "sb", "bc", "broadcast", "cb", "sdb", "radio", "go", "time", "who", "me", "find", "item", "search", "warp", "world", "worlds", "news", "gazette", "middle", "brb", "afk", "wave", "dance", "love", "sleep", "facepalm", "fp", "smh", "yes", "no", "omg", "idk", "shrug", "furious", "rolleyes", "foldarms", "fa", "stubborn", "fold", "dab", "sassy", "dance2", "march", "grumpy", "shy", "growid", "register", "flag", "door", "weather", "convert", "youtube", "yt", "kick", "pull", "freeze", "unfreeze", "ban", "worldban", "unban", "worldunban", "uba", "setlevel", "givexp", "kits", "kit", "gitem", "clearinv", "ghost", "cheats", "give", "ranks", "setrank", "rankreload", "quests", "daily", "phone", "locke", "rules", "discord", "status", "stats", "hide", "togglemods", "magic", "unequip", "trashall", "ridcheck", "warpto", "summon", "info", "freezeall", "pullall", "kickall", "banall", "removedrop", "fixworld", "resetworld", "banworld", "unbanworld", "unmute", "mute", "ipcheck", "1hit", "getpos", "note", "notes", "troll", "cheer", "wink", "shower", "mad", "lol", "laugh", "cry", "sad", "favrm", "boot", "setweather", "renameworld", "transferworld", "mail", "mailbox", "dungeon", "dungeons", "scrolls", "league", "standings", "dailyquest", "crazyjim", "sendmail", "testmail", "welcomemail", "auction", "modui", "moderndialog"];
+  const names = ["renderworld", "help", "?", "rank", "mods", "level", "achievements", "hidestatus", "msg", "tell", "w", "r", "rgo", "trade", "sb", "bc", "broadcast", "cb", "sdb", "radio", "go", "time", "who", "me", "find", "item", "search", "warp", "world", "worlds", "news", "gazette", "middle", "brb", "afk", "wave", "dance", "love", "sleep", "facepalm", "fp", "smh", "yes", "no", "omg", "idk", "shrug", "furious", "rolleyes", "foldarms", "fa", "stubborn", "fold", "dab", "sassy", "dance2", "march", "grumpy", "shy", "growid", "register", "flag", "door", "weather", "convert", "youtube", "yt", "kick", "pull", "freeze", "unfreeze", "ban", "worldban", "unban", "worldunban", "uba", "setlevel", "givexp", "kits", "kit", "gitem", "clearinv", "ghost", "cheats", "give", "ranks", "setrank", "rankreload", "quests", "daily", "phone", "locke", "rules", "discord", "status", "stats", "hide", "togglemods", "magic", "unequip", "trashall", "ridcheck", "warpto", "summon", "info", "freezeall", "pullall", "kickall", "banall", "removedrop", "fixworld", "resetworld", "banworld", "unbanworld", "unmute", "mute", "ipcheck", "1hit", "getpos", "note", "notes", "troll", "cheer", "wink", "shower", "mad", "lol", "laugh", "cry", "sad", "favrm", "boot", "setweather", "renameworld", "transferworld", "mail", "mailbox", "dungeon", "dungeons", "scrolls", "league", "standings", "dailyquest", "crazyjim", "sendmail", "testmail", "welcomemail", "auction", "modui", "moderndialog", "title"];
   const aliases = { k: "kick", p: "pull", b: "ban", ub: "unban", u: "unban" };
   const candidates = names.filter((n) => n.startsWith(typed));
   const cmd = names.includes(typed) ? typed : aliases[typed] || (candidates.length === 1 ? candidates[0] : typed);
@@ -59364,6 +61385,7 @@ function dispatchCommand(ctx, session, rawWithoutSlash) {
   if (handlePlayerCommand(ctx, session, cmd, parts, argStr)) return;
   if (handleDirtFarmCommand(ctx, session, cmd)) return;
   if (handleWorldCommand(ctx, session, cmd, argStr)) return;
+  if (handleTitleCommand(ctx, session, cmd, parts, argStr)) return;
   if (handleAdminCommand(ctx, session, cmd, parts, argStr)) return;
   if (handleGrowtopiaDevCommand(ctx, session, cmd, parts)) return;
   OnConsoleMessage(session, "`4Unknown command.`o Enter /? for a list of valid commands.");
@@ -59371,82 +61393,29 @@ function dispatchCommand(ctx, session, rawWithoutSlash) {
 
 // server/action/dialog_return/player_dialogs.ts
 function showGrowmojisDialog(session) {
-  const dlg = new DialogBuilder().setDefaultColor("`o").addLabelWithIcon("big", "Growmojis", 1366);
-  const emojis = [
-    "wl",
-    "yes",
-    "no",
-    "love",
-    "oops",
-    "shy",
-    "wink",
-    "tongue",
-    "agree",
-    "sleep",
-    "punch",
-    "music",
-    "build",
-    "megaphone",
-    "sigh",
-    "mad",
-    "wow",
-    "dance",
-    "see-no-evil",
-    "bheart",
-    "heart",
-    "grow",
-    "gems",
-    "kiss",
-    "gtoken",
-    "lol",
-    "smile",
-    "cool",
-    "cry",
-    "vend",
-    "bunny",
-    "cactus",
-    "pine",
-    "peace",
-    "terror",
-    "troll",
-    "evil",
-    "fireworks",
-    "football",
-    "alien",
-    "party",
-    "pizza",
-    "clap",
-    "song",
-    "ghost",
-    "nuke",
-    "halo",
-    "turkey",
-    "gift",
-    "cake",
-    "heartarrow",
-    "lucky",
-    "shamrock",
-    "grin",
-    "ill",
-    "eyes",
-    "weary",
-    "moyai",
-    "plead",
-    "fire",
-    "flirty",
-    "lightbulb",
-    "moneymouth",
-    "nerd",
-    "skull",
-    "trophy",
-    "wilted"
-  ];
-  for (const em of emojis) {
-    dlg.raw(`add_smalltext_forced| (${em}) |left|
-`);
+  const tiers = GROWMOJI_TIERS;
+  const level = progression(session.account).level;
+  let out = "";
+  out += "set_default_color|`o\n";
+  out += "add_label_with_icon|big|Growmojis|left|1366|\n";
+  out += "add_spacer|small|\n";
+  for (const tier of tiers) {
+    const unlocked = level >= tier.level;
+    if (!unlocked) {
+      out += "add_spacer|small|\n";
+      out += `add_smalltext|\`9You need to be level ${tier.level} to get this Growmoji.\`\`|left|
+`;
+    }
+    for (const em of tier.emojis) {
+      out += unlocked ? `add_smalltext_forced| (${em}) |left|
+` : `add_smalltext_forced_alpha| (${em}) |0.5|left|
+`;
+    }
   }
-  const dialogStr = dlg.addSpacer("small").addQuickExit().endDialog("growmoji_dialog", "", "Back");
-  OnDialogRequest(session, dialogStr);
+  out += "add_spacer|small|\n";
+  out += "add_quick_exit|\n";
+  out += "end_dialog|growmoji_dialog||Back|\n";
+  OnDialogRequest(session, out);
 }
 function openBillboardDialog(ctx, session) {
   const b = session.account.billboard || { itemId: 0, show: false, buying: false, priceWl: 1, perItem: true };
@@ -59688,6 +61657,10 @@ function handlePlayerDialogsReturn(ctx, session, dlgName, kv) {
     }
     if (btn === "billboard_edit") {
       openBillboardDialog(ctx, session);
+      return true;
+    }
+    if (btn === "title_edit") {
+      openTitleDialog(session);
       return true;
     }
     if (btn === "backpack_menu") {
@@ -60534,194 +62507,9 @@ function handleVendingDialogReturn(ctx, session, kv) {
   return true;
 }
 
-// server/database/recipes.ts
-var GTPS3_COMBINER_RECIPES = [
-  { ingredients: [[914, 5], [924, 4], [920, 2]], result: [926, 5] },
-  { ingredients: [[914, 6], [924, 3], [918, 4]], result: [1114, 1] },
-  { ingredients: [[914, 15], [920, 4], [918, 2]], result: [978, 4] },
-  { ingredients: [[917, 10], [924, 3], [918, 3]], result: [772, 1] },
-  { ingredients: [[917, 2], [920, 4], [918, 3]], result: [904, 1] },
-  { ingredients: [[924, 20], [920, 4], [918, 5]], result: [922, 1] },
-  { ingredients: [[914, 20], [916, 10], [922, 1]], result: [1162, 1] },
-  { ingredients: [[914, 10], [920, 2], [922, 1]], result: [1746, 5] },
-  { ingredients: [[914, 20], [918, 15], [922, 10]], result: [1542, 1] },
-  { ingredients: [[916, 8], [924, 4], [922, 1]], result: [2588, 1] },
-  { ingredients: [[916, 1], [918, 1], [922, 1]], result: [1866, 10] },
-  { ingredients: [[924, 3], [920, 3], [922, 3]], result: [908, 1] },
-  { ingredients: [[924, 4], [918, 3], [922, 1]], result: [1310, 1] },
-  { ingredients: [[920, 200], [918, 200], [922, 200]], result: [910, 1] },
-  { ingredients: [[914, 10], [922, 10], [1962, 10]], result: [4582, 1] },
-  { ingredients: [[916, 9], [924, 5], [1962, 1]], result: [4552, 1] },
-  { ingredients: [[6970, 50], [7006, 50], [6986, 50]], result: [6948, 1] },
-  // Heart of Gaia
-  { ingredients: [[7156, 20], [6986, 5], [7154, 5]], result: [7150, 1] },
-  { ingredients: [[7006, 10], [6970, 5], [6988, 5]], result: [7008, 1] },
-  { ingredients: [[6828, 2], [186, 100], [6972, 20]], result: [6934, 1] },
-  { ingredients: [[6834, 2], [186, 100], [6960, 2]], result: [6936, 1] },
-  { ingredients: [[6250, 2], [186, 100], [6978, 20]], result: [6930, 1] },
-  { ingredients: [[6940, 2], [186, 100], [6976, 2]], result: [6944, 1] },
-  { ingredients: [[6236, 1], [6962, 1], [6992, 5]], result: [6918, 1] },
-  { ingredients: [[6238, 1], [6960, 5], [7012, 1]], result: [6920, 1] },
-  { ingredients: [[6988, 100], [7010, 15], [6976, 50]], result: [6946, 1] },
-  // Unstable Tesseract
-  { ingredients: [[6244, 1], [260, 100], [6962, 2]], result: [6928, 1] },
-  { ingredients: [[6256, 1], [260, 100], [6994, 10]], result: [6932, 1] },
-  { ingredients: [[6238, 1], [260, 100], [6960, 2]], result: [6926, 1] },
-  { ingredients: [[7308, 1], [260, 100], [7012, 10]], result: [7306, 1] },
-  { ingredients: [[6926, 1], [6972, 1], [7010, 1]], result: [6922, 1] },
-  { ingredients: [[6240, 1], [6972, 1], [6992, 10]], result: [6924, 1] },
-  { ingredients: [[7158, 20], [7160, 3], [6978, 3]], result: [7152, 1] },
-  { ingredients: [[6994, 100], [6978, 100], [6964, 100]], result: [6950, 1] },
-  { ingredients: [[6980, 100], [6998, 100], [7016, 100]], result: [6952, 1] },
-  { ingredients: [[6984, 75], [7018, 75], [6968, 75]], result: [6954, 1] }
-];
-var GTPS3_FISHING_LOOT = {
-  2914: [846, 344, 8964, 3e3, 3e3, 3034, 3034, 3038, 3038, 3028, 3012],
-  3012: [3e3, 3e3, 3030, 3030, 3038, 3038, 3036, 3036, 846, 444, 8966, 344, 3028, 3022, 3014, 3e3, 3e3],
-  3014: [3030, 3030, 3026, 3026, 3038, 3038, 3e3, 3e3, 3032, 3032, 344, 444, 846, 8966, 8964, 3016],
-  3016: [846, 3026, 3026, 3038, 3038, 3032, 3032, 3036, 3036, 444, 1522, 8256, 8964, 3184, 1542, 3018],
-  3018: [5636, 846, 3036, 3036, 3034, 3034, 3032, 3032, 3024, 846, 3036, 3036, 3034, 3034, 3032, 3032, 3024, 3020],
-  3020: [5636, 1542, 3022, 1520, 1522, 3028, 3038, 3038, 3026, 3026, 3030, 3036, 3036, 3030, 7744, 3034],
-  5526: [3584, 8254, 5542, 5538, 5620, 5622, 5612, 5526, 5580, 3020, 11734],
-  5528: [5636, 3584, 5574, 8968, 5552, 5548, 5618, 5624, 5602, 5528, 5614, 8252, 11052, 5616, 3020]
-};
-var GTPS3_GEIGER_REWARDS = [
-  6416,
-  3196,
-  2206,
-  1500,
-  1498,
-  2806,
-  2804,
-  8270,
-  8272,
-  8274,
-  2244,
-  2246,
-  2242,
-  3792,
-  3306,
-  4676,
-  4678,
-  4680,
-  4682,
-  4652,
-  4650,
-  4648,
-  4646,
-  11186,
-  10086
-];
-function findCombinerRecipe(drops) {
-  if (drops.length !== 3) return null;
-  const dropMap = /* @__PURE__ */ new Map();
-  for (const d of drops) {
-    dropMap.set(d.itemId, (dropMap.get(d.itemId) || 0) + d.count);
-  }
-  for (const recipe of GTPS3_COMBINER_RECIPES) {
-    let matches = true;
-    for (const [ingId, reqCount] of recipe.ingredients) {
-      const avail = dropMap.get(ingId) || 0;
-      if (avail < reqCount) {
-        matches = false;
-        break;
-      }
-    }
-    if (matches && recipe.ingredients.length === drops.length) {
-      return recipe;
-    }
-  }
-  return null;
-}
-var CRYSTAL_RAW = [
-  [2, 0, 0, 3, 0, 2254, 1],
-  [1, 1, 0, 3, 0, 2262, 1],
-  [2, 3, 0, 0, 0, 2942, 1],
-  [0, 0, 2, 3, 0, 2258, 1],
-  [0, 1, 1, 3, 0, 2264, 1],
-  [0, 3, 2, 0, 0, 2944, 1],
-  [0, 2, 0, 3, 0, 2256, 1],
-  [1, 0, 1, 3, 0, 2260, 1],
-  [3, 0, 2, 0, 0, 2940, 1],
-  [0, 0, 0, 0, 5, 2212, 1],
-  [2, 0, 2, 1, 0, 2972, 1],
-  [2, 1, 2, 0, 0, 2268, 1],
-  [0, 2, 0, 1, 2, 2266, 1],
-  [2, 0, 0, 0, 3, 2754, 1],
-  [1, 0, 0, 3, 1, 2756, 1],
-  [0, 3, 0, 2, 0, 2706, 1],
-  [1, 1, 1, 0, 2, 3180, 1],
-  [0, 0, 0, 2, 3, 4124, 1],
-  [3, 0, 0, 2, 0, 5268, 1],
-  [3, 1, 0, 1, 0, 5266, 1],
-  [0, 0, 0, 1, 4, 6848, 1],
-  [0, 0, 3, 2, 0, 6820, 1],
-  [0, 2, 3, 0, 0, 2272, 3],
-  [2, 0, 3, 0, 0, 2276, 5],
-  [0, 2, 1, 2, 0, 2252, 1],
-  [3, 0, 1, 1, 0, 2274, 1],
-  [1, 2, 2, 0, 0, 2270, 10],
-  [2, 1, 1, 1, 0, 2590, 5],
-  [2, 1, 1, 1, 0, 2812, 1],
-  [2, 2, 0, 1, 0, 3424, 1],
-  [2, 2, 1, 0, 0, 3770, 3],
-  [3, 2, 0, 0, 0, 3526, 20],
-  [2, 2, 0, 0, 1, 3582, 1],
-  [2, 0, 2, 0, 1, 4762, 1],
-  [2, 1, 0, 2, 0, 5204, 1],
-  [1, 0, 2, 2, 0, 5106, 1],
-  [1, 1, 1, 2, 0, 5104, 1],
-  [1, 2, 1, 1, 0, 5272, 10],
-  [1, 3, 1, 0, 1, 5274, 1],
-  [1, 1, 1, 3, 0, 5270, 1],
-  [1, 3, 1, 0, 0, 5280, 10],
-  [3, 0, 0, 1, 1, 392, 1],
-  [4, 0, 4, 5, 5, 12304, 1]
-];
-var GTPS3_CRYSTAL_RECIPES = CRYSTAL_RAW.map(([r, g, b, w, bk, resId, resCnt]) => ({
-  requirements: { 2242: r, 2244: g, 2246: b, 2248: w, 2250: bk },
-  result: [resId, resCnt]
-}));
-var GTPS3_GRINDER_RECIPES = {
-  326: { count: 30, prize: 4586 },
-  4422: { count: 20, prize: 4610 },
-  2564: { count: 20, prize: 4610 },
-  2566: { count: 20, prize: 4610 },
-  5372: { count: 20, prize: 4610 },
-  6956: { count: 1, prize: 6958 },
-  6972: { count: 5, prize: 6974 },
-  7002: { count: 12, prize: 7004 },
-  7050: { count: 20, prize: 7054 },
-  4668: { count: 50, prize: 4670 },
-  7012: { count: 1, prize: 7014 },
-  440: { count: 100, prize: 6314 },
-  880: { count: 50, prize: 4562 },
-  5348: { count: 100, prize: 5416 },
-  5350: { count: 100, prize: 5416 },
-  5352: { count: 100, prize: 5416 },
-  5354: { count: 100, prize: 5416 },
-  4578: { count: 1, prize: 4580 },
-  7460: { count: 25, prize: 7462 },
-  192: { count: 50, prize: 4564 },
-  1004: { count: 50, prize: 4564 },
-  4982: { count: 100, prize: 4984 },
-  4584: { count: 100, prize: 4570 },
-  712: { count: 1, prize: 4570 },
-  960: { count: 1, prize: 4570 },
-  2734: { count: 50, prize: 4764 },
-  6988: { count: 10, prize: 6990 },
-  4566: { count: 100, prize: 4568 },
-  6998: { count: 2, prize: 7e3 },
-  3404: { count: 20, prize: 4572 },
-  3836: { count: 20, prize: 4572 },
-  3406: { count: 10, prize: 4572 },
-  954: { count: 100, prize: 4572 },
-  10268: { count: 3, prize: 10272 }
-};
-
 // server/action/dialog_return/world_blocks.ts
 var DISPLAY_SHELF_IDS2 = /* @__PURE__ */ new Set([3794, 10190, 10552]);
-var DONATION_BOX_IDS = /* @__PURE__ */ new Set([1452, 10784]);
+var DONATION_BOX_IDS = /* @__PURE__ */ new Set([1390, 1452, 10784]);
 var MAILBOX_IDS = /* @__PURE__ */ new Set([656, 1006]);
 var BULLETIN_BOARD_IDS = /* @__PURE__ */ new Set([658, 3524]);
 var STORAGE_BOX_IDS = /* @__PURE__ */ new Set([4516, 6286, 6288, 6290, 8878]);
@@ -62184,739 +63972,19 @@ end_dialog|storageboxpassword|Exit||`
   return false;
 }
 
-// server/gamePacket/steam.ts
-var import_node_fs12 = __toESM(require("node:fs"));
-var import_node_path14 = __toESM(require("node:path"));
-var STEAM_GEAR = 3258;
-var STEAM_TUBES = 3260;
-var STEAM_PISTON = 3262;
-var STEAM_LIFTER_PISTON = 3264;
-var STEAM_BELLOWS = 3266;
-var STEAM_RISER_BELLOWS = 3268;
-var STEAM_STOMPER = 3270;
-var STEAM_VALVE = 3280;
-var STEAM_ORGAN = 3282;
-var STEAM_VENT = 3284;
-var STEAM_DOOR = 3286;
-var STEAM_COLLECTOR = 3412;
-var STEAM_SCRAMBLER = 3414;
-var STEAM_REVOLVER = 3496;
-var STEAM_LAUNCHER = 3498;
-var STEAM_ENGINE = 3558;
-var STEAM_PIPE = 3592;
-var STEAM_FUNNEL_A = 3752;
-var STEAM_FUNNEL_B = 3754;
-var STEAM_FUNNEL_C = 3756;
-var STEAM_CROSSOVER = 3766;
-var STEAM_CRANK = 3768;
-var STEAM_LAMP = 3770;
-var STEAM_SPIKES = 3772;
-var SPIRIT_STORAGE_UNIT = 3724;
-var DESTROYED_SPIRIT_UNIT = 3726;
-var GHOST_IN_A_JAR = 3722;
-var NUCLEAR_FUEL = 3196;
-var CONDUCTOR_IDS = /* @__PURE__ */ new Set([
-  STEAM_GEAR,
-  STEAM_TUBES,
-  STEAM_PISTON,
-  STEAM_LIFTER_PISTON,
-  STEAM_BELLOWS,
-  STEAM_RISER_BELLOWS,
-  STEAM_VALVE,
-  STEAM_ORGAN,
-  STEAM_COLLECTOR,
-  STEAM_SCRAMBLER,
-  STEAM_PIPE,
-  STEAM_FUNNEL_A,
-  STEAM_FUNNEL_B,
-  STEAM_FUNNEL_C,
-  STEAM_CROSSOVER,
-  STEAM_CRANK
-]);
-var CONDUCTOR_ACTION = 69;
-var SINK_IDS = /* @__PURE__ */ new Set([STEAM_DOOR, SPIRIT_STORAGE_UNIT, STEAM_SPIKES, STEAM_VENT, STEAM_LAMP, STEAM_LAUNCHER]);
-var BELOW_POWERED = /* @__PURE__ */ new Set([STEAM_SPIKES, STEAM_LAMP]);
-var PACKET_STEAM_PUNCH = 32;
-var DEFAULT_TILE_TRAVEL_MS = 70;
-var tileTravelMs = DEFAULT_TILE_TRAVEL_MS;
-var MAX_STEAM_STEPS = 256;
-var MAX_BURSTS_PER_WAVE = 48;
-var TRIGGER_COOLDOWN_MS = 900;
-var DOOR_COOLDOWN_MS = 500;
-var VENT_COOLDOWN_MS = 1e3;
-var UNIT_COOLDOWN_MS = 800;
-var BURST_TILE_COOLDOWN_MS = 120;
-var STOMPER_PRESS_MS = 200;
-var STOMPER_RECOVER_MS = 350;
-var LAMP_BURN_MS = 1e4;
-var LAUNCHER_CHARGE_MS = 1e4;
-var SPIRIT_EXPLOSION_TABLE = [
-  13020,
-  12464,
-  3734,
-  3732,
-  3748,
-  3712,
-  3706,
-  3708,
-  3718,
-  11136,
-  3728,
-  10056,
-  3730,
-  3788,
-  3750,
-  3738,
-  6060,
-  3738,
-  6840,
-  3736,
-  7784,
-  9596,
-  9598,
-  12288
-];
-var spiritCharge = /* @__PURE__ */ new WeakMap();
-var triggerCooldown = /* @__PURE__ */ new WeakMap();
-var doorCooldown = /* @__PURE__ */ new WeakMap();
-var ventCooldown = /* @__PURE__ */ new WeakMap();
-var unitCooldown = /* @__PURE__ */ new WeakMap();
-var burstCooldown = /* @__PURE__ */ new WeakMap();
-var launcherCharge = /* @__PURE__ */ new WeakMap();
-var lampTimers = /* @__PURE__ */ new WeakMap();
-var waveGeneration = /* @__PURE__ */ new WeakMap();
-var waveBusyUntil = /* @__PURE__ */ new WeakMap();
-function chargeOf(world, index) {
-  return spiritCharge.get(world)?.get(index) ?? 0;
-}
-function setCharge(world, index, value) {
-  let map = spiritCharge.get(world);
-  if (!map) {
-    map = /* @__PURE__ */ new Map();
-    spiritCharge.set(world, map);
-  }
-  map.set(index, value);
-}
-function rateOk(store, world, index, ms, now) {
-  let map = store.get(world);
-  if (!map) {
-    map = /* @__PURE__ */ new Map();
-    store.set(world, map);
-  }
-  const last = map.get(index) ?? 0;
-  if (now - last < ms) return false;
-  map.set(index, now);
-  return true;
-}
-function tileAt(world, x, y) {
-  if (x < 0 || y < 0 || x >= world.width || y >= world.height) return void 0;
-  return world.tiles[y * world.width + x];
-}
-function isSteamConductor(tile, db) {
-  if (!tile || !tile.fg) return false;
-  if (CONDUCTOR_IDS.has(tile.fg)) return true;
-  return db?.get(tile.fg)?.actionType === CONDUCTOR_ACTION;
-}
-function isSteamSink(tile) {
-  return !!tile && SINK_IDS.has(tile.fg);
-}
-function isBelowPowered(tile) {
-  return !!tile && BELOW_POWERED.has(tile.fg);
-}
-function sendToWorld(world, packet) {
-  for (const p of world.peers) p.peer.sendPacket(0, packet, true);
-}
-function sendTile(world, x, y) {
-  const tile = tileAt(world, x, y);
-  if (!tile) return;
-  sendToWorld(world, makeTileUpdatePacket(x, y, tile, Date.now()));
-}
-var NEIGHBOURS = [[0, 1], [1, 0], [-1, 0], [0, -1]];
-function traceSteam(world, startX, startY, db) {
-  const steps = [];
-  const sinks = [];
-  const start = tileAt(world, startX, startY);
-  if (!start) return { steps, sink: null, sinks };
-  const scanned = /* @__PURE__ */ new Set([startY * world.width + startX]);
-  const queue2 = [{ x: startX, y: startY, tile: start, dist: 0, dirX: 0, dirY: 0 }];
-  for (let head = 0; head < queue2.length && steps.length < MAX_STEAM_STEPS; head++) {
-    const from = queue2[head];
-    for (const [dx, dy] of NEIGHBOURS) {
-      const nx = from.x + dx;
-      const ny = from.y + dy;
-      if (nx < 0 || ny < 0 || nx >= world.width || ny >= world.height) continue;
-      const index = ny * world.width + nx;
-      if (scanned.has(index)) continue;
-      const tile = tileAt(world, nx, ny);
-      if (!tile || !tile.fg) continue;
-      const sink = isSteamSink(tile);
-      if (sink && isBelowPowered(tile) && dy !== -1) continue;
-      if (!sink && !isSteamConductor(tile, db)) continue;
-      scanned.add(index);
-      const step = { x: nx, y: ny, tile, dist: from.dist + 1, dirX: dx, dirY: dy };
-      steps.push(step);
-      if (sink) {
-        sinks.push(step);
-        continue;
-      }
-      queue2.push(step);
-    }
-  }
-  sinks.sort((a, b) => a.dist - b.dist);
-  return { steps, sink: sinks[0] ?? null, sinks };
-}
-function steamBurst(world, x, y, scenario = 0, force = false) {
-  const index = y * world.width + x;
-  if (!force && !rateOk(burstCooldown, world, index, BURST_TILE_COOLDOWN_MS, Date.now())) return;
-  sendToWorld(world, buildTankPacket({ type: PACKET_STEAM_PUNCH, netId: 0, count2: scenario, punchX: x, punchY: y }));
-}
-var TILE_FLAG_STEAM_OPEN = 4194304;
-function applyDoorToggle(ctx, session, world, target, x, y) {
-  if ((target.flags & TILE_FLAG_STEAM_OPEN) !== 0) target.flags &= ~TILE_FLAG_STEAM_OPEN;
-  else target.flags |= TILE_FLAG_STEAM_OPEN;
-  ctx.dirty = true;
-  notifyRenderWorldDirty(world.name);
-  sendTile(world, x, y);
-  broadcastPositionedSfx(world, session.netId, "audio/hiss3.wav", 100);
-  steamBurst(world, x, y, 0);
-  const resend = () => {
-    const live = tileAt(world, x, y);
-    if (!live || live.fg !== STEAM_DOOR) return;
-    sendTile(world, x, y);
-  };
-  for (const delay of [250, 800]) {
-    const timer = setTimeout(resend, delay);
-    if (typeof timer.unref === "function") timer.unref();
-  }
-}
-function toggleSteamDoor(ctx, session, world, target, x, y) {
-  const index = y * world.width + x;
-  const now = Date.now();
-  if (!rateOk(doorCooldown, world, index, DOOR_COOLDOWN_MS, now)) return;
-  applyDoorToggle(ctx, session, world, target, x, y);
-  console.log(`[steam] door ${world.name} ${x},${y} ${(target.flags & TILE_FLAG_STEAM_OPEN) !== 0 ? "open" : "closed"}`);
-}
-function pickSpiritPrize(charge, exploChance) {
-  const value = charge * 5;
-  if (value <= 115) return 3734;
-  if (value <= 130) return 3732;
-  if (value <= 140) return 3748;
-  if (value <= 150) return 12464;
-  if (value <= 170) return [3712, 3706, 3708, 3718, 11136][Math.floor(Math.random() * 5)];
-  if (value <= 190) return 3728;
-  if (value <= 205) return 10056;
-  if (value <= 220) return 3730;
-  if (value === 225) return 3788;
-  if (value <= 240) return 3750;
-  if (value === 245) return 3738;
-  if (value <= 255) return 6060;
-  if (value <= 265 || exploChance * 5 >= 265) {
-    if (exploChance * 5 >= 265) return SPIRIT_EXPLOSION_TABLE[Math.floor(Math.random() * SPIRIT_EXPLOSION_TABLE.length)];
-    return 3738;
-  }
-  const drops = [6840];
-  if (value >= 270) drops.push(3736);
-  if (value >= 295) drops.push(7784);
-  if (value >= 369) drops.push(9598);
-  if (value >= 500) drops.push(9596);
-  if (value >= 850) drops.push(12288);
-  return drops[Math.floor(Math.random() * drops.length)];
-}
-function feedSpiritUnit(ctx, session, world, target, x, y) {
-  const index = y * world.width + x;
-  if (!rateOk(unitCooldown, world, index, UNIT_COOLDOWN_MS, Date.now())) return;
-  let scenario = 20;
-  const drop = world.objects.find(
-    (obj) => obj.itemId === GHOST_IN_A_JAR && Math.floor(obj.x / 32) === x && Math.floor(obj.y / 32) === y
-  );
-  if (drop) {
-    const exploChance = drop.count;
-    world.objects = world.objects.filter((obj) => obj.uid !== drop.uid);
-    sendToWorld(world, buildTankPacket({
-      type: PACKET_ITEM_CHANGE_OBJECT,
-      netId: -2,
-      targetNetId: -1,
-      value: drop.uid
-    }));
-    ctx.dirty = true;
-    const charge = chargeOf(world, index) + exploChance;
-    setCharge(world, index, charge);
-    if (charge * 5 >= 105) {
-      const explosionChance = (charge * 5 - 100) * 0.5;
-      if (explosionChance > Math.random() * 100) {
-        target.fg = DESTROYED_SPIRIT_UNIT;
-        const prize = pickSpiritPrize(charge, exploChance);
-        const prizeName = stripGtColors(ctx.itemsDb.get(prize)?.name || "prize");
-        spawnOrMergeWorldDrop(world, prize, 1, x * 32 + Math.floor(Math.random() * 17), y * 32 + Math.floor(Math.random() * 17));
-        const line = "`#[A `9Spirit Storage Unit`` exploded, bringing forth an `9" + prizeName + "`` from The Other Side!]``";
-        OnConsoleMessage(session, line);
-        for (const p of world.peers) {
-          if (p === session) continue;
-          OnConsoleMessage(p, line);
-        }
-        broadcastPositionedSfx(world, -1, "audio/bigboom.wav", 0);
-        sendToWorld(world, makeParticleEffectPacket(97, x * 32 + 16, y * 32 + 16, SPIRIT_STORAGE_UNIT, 0));
-        sendToWorld(world, makeParticleEffectPacket(108, x * 32 + 16, y * 32 + 16, 0, 0));
-        scenario = 22;
-      }
-      setCharge(world, index, 0);
-      notifyRenderWorldDirty(world.name);
-      sendTile(world, x, y);
-    }
-  }
-  steamBurst(world, x, y, scenario, scenario !== 0);
-}
-function toggleSpikes(ctx, world, x, y) {
-  const tile = tileAt(world, x, y);
-  if (!tile) return;
-  const raised = toggleSpikeRaised(world, x, y);
-  ctx.dirty = true;
-  notifyRenderWorldDirty(world.name);
-  sendTile(world, x, y);
-  broadcastPositionedSfx(world, -1, raised ? "audio/hiss3.wav" : "audio/hiss4.wav", 0);
-  steamBurst(world, x, y, 0);
-  if (!raised) return;
-  for (const p of world.peers) {
-    const px = Math.floor((p.x + 10) / 32);
-    const rows = [Math.floor((p.y + 15) / 32), Math.floor((p.y + 33) / 32)];
-    if (px === x && rows.includes(y)) applyHazardHit(ctx, p, "spike");
-  }
-}
-function ventSteam(world, x, y) {
-  const index = y * world.width + x;
-  if (!rateOk(ventCooldown, world, index, VENT_COOLDOWN_MS, Date.now())) return;
-  const until = Date.now() + 3e3;
-  for (const [nx, ny] of [[x, y], [x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-    if (!tileAt(world, nx, ny)) continue;
-    markVentHot(world, nx, ny, until);
-  }
-  sendTile(world, x, y);
-  broadcastPositionedSfx(world, -1, "audio/hiss3.wav", 0);
-  steamBurst(world, x, y, 0);
-}
-function chargeLamp(ctx, world, x, y) {
-  const tile = tileAt(world, x, y);
-  if (!tile) return;
-  tile.flags |= TILE_FLAG_OPEN;
-  ctx.dirty = true;
-  notifyRenderWorldDirty(world.name);
-  sendTile(world, x, y);
-  broadcastPositionedSfx(world, -1, "audio/switch.wav", 0);
-  steamBurst(world, x, y, 0);
-  let timers = lampTimers.get(world);
-  if (!timers) {
-    timers = /* @__PURE__ */ new Map();
-    lampTimers.set(world, timers);
-  }
-  const index = y * world.width + x;
-  const previous = timers.get(index);
-  if (previous) clearTimeout(previous);
-  const timer = setTimeout(() => {
-    const live = tileAt(world, x, y);
-    timers?.delete(index);
-    if (!live || live.fg !== STEAM_LAMP) return;
-    live.flags &= ~TILE_FLAG_OPEN;
-    ctx.dirty = true;
-    notifyRenderWorldDirty(world.name);
-    sendTile(world, x, y);
-  }, LAMP_BURN_MS);
-  if (typeof timer.unref === "function") timer.unref();
-  timers.set(index, timer);
-}
-function chargeLauncher(ctx, world, x, y) {
-  const tile = tileAt(world, x, y);
-  if (!tile) return;
-  let map = launcherCharge.get(world);
-  if (!map) {
-    map = /* @__PURE__ */ new Map();
-    launcherCharge.set(world, map);
-  }
-  map.set(y * world.width + x, Date.now() + LAUNCHER_CHARGE_MS);
-  tile.flags |= TILE_FLAG_OPEN;
-  ctx.dirty = true;
-  notifyRenderWorldDirty(world.name);
-  sendTile(world, x, y);
-  broadcastPositionedSfx(world, -1, "audio/hiss3.wav", 0);
-  steamBurst(world, x, y, 0);
-}
-function launcherIsCharged(world, x, y, now = Date.now()) {
-  const until = launcherCharge.get(world)?.get(y * world.width + x) ?? 0;
-  return until > now;
-}
-function bounceFromLauncher(world, session, x, y) {
-  session.y = Math.max(0, y * 32 - 3 * 32);
-  session.x = x * 32;
-  broadcastSetPos(world, session.netId, session.x, session.y);
-  broadcastPositionedSfx(world, session.netId, "audio/jump.wav", 0);
-  steamBurst(world, x, y, 0);
-}
-var STEAM_ORGAN_INSTRUMENTS = [
-  { id: "silent", label: "Silent", maxNote: 0 },
-  { id: "piano", label: "Piano", maxNote: 25 },
-  { id: "bass", label: "Bass", maxNote: 25 },
-  { id: "drum", label: "Drum", maxNote: 6 },
-  { id: "sax", label: "Sax", maxNote: 25 },
-  { id: "flute", label: "Flute", maxNote: 25 },
-  { id: "lyre", label: "Lyre", maxNote: 25 },
-  { id: "violin", label: "Violin", maxNote: 25 },
-  { id: "electric_guitar", label: "Electric Guitar", maxNote: 25 },
-  { id: "spanish_guitar", label: "Spanish Guitar", maxNote: 25 },
-  { id: "mexican_trumpet", label: "Mexican Trumpet", maxNote: 25 }
-];
-var STEAM_ORGAN_NOTE_LABELS = [
-  "Low Cb",
-  "Low C",
-  "Low C# / Db",
-  "Low D",
-  "Low D# / Eb",
-  "Low E",
-  "Low F",
-  "Low F# / Gb",
-  "Low G",
-  "Low G# / Ab",
-  "Low A",
-  "Low A# / Bb",
-  "Low B",
-  "Mid C",
-  "Mid C# / Db",
-  "Mid D",
-  "Mid D# / Eb",
-  "Mid E",
-  "Mid F",
-  "Mid F# / Gb",
-  "Mid G",
-  "Mid G# / Ab",
-  "Mid A",
-  "Mid A# / Bb",
-  "Hi C",
-  "Hi C# / Db"
-];
-var DEFAULT_ORGAN_SETTING = { instrument: "piano", note: 13 };
-function organSettingOf(tile) {
-  const extra = tile.extra;
-  if (!extra || extra.kind !== "steamOrgan") return { ...DEFAULT_ORGAN_SETTING };
-  const instrument = STEAM_ORGAN_INSTRUMENTS.some((i) => i.id === extra.instrument) ? String(extra.instrument) : DEFAULT_ORGAN_SETTING.instrument;
-  const maxNote = STEAM_ORGAN_INSTRUMENTS.find((i) => i.id === instrument)?.maxNote ?? 25;
-  const note = Number.isFinite(extra.note) ? Math.max(0, Math.min(maxNote, Math.floor(Number(extra.note)))) : 0;
-  return { instrument, note };
-}
-function setOrganSetting(tile, setting) {
-  const maxNote = STEAM_ORGAN_INSTRUMENTS.find((i) => i.id === setting.instrument)?.maxNote ?? 25;
-  tile.extra = {
-    kind: "steamOrgan",
-    instrument: setting.instrument,
-    note: Math.max(0, Math.min(maxNote, Math.floor(setting.note)))
-  };
-}
-var noteFileCache = /* @__PURE__ */ new Map();
-function assetExists(rootDir, rel) {
-  const cached = noteFileCache.get(rel);
-  if (cached !== void 0) return cached;
-  let exists = false;
-  try {
-    exists = import_node_fs12.default.existsSync(import_node_path14.default.join(rootDir, "data", "cache", rel));
-  } catch {
-    exists = false;
-  }
-  noteFileCache.set(rel, exists);
-  return exists;
-}
-function organSoundFile(ctx, setting) {
-  if (setting.instrument === "silent") return null;
-  const maxNote = STEAM_ORGAN_INSTRUMENTS.find((i) => i.id === setting.instrument)?.maxNote ?? 25;
-  const note = Math.max(0, Math.min(maxNote, Math.floor(setting.note)));
-  const direct = `audio/notes/${setting.instrument}_${note}.wav`;
-  if (assetExists(ctx.rootDir, direct)) return direct;
-  const piano = `audio/notes/piano_${Math.min(25, note)}.wav`;
-  if (assetExists(ctx.rootDir, piano)) return piano;
-  return "audio/piano_nice.wav";
-}
-function playOrganNote(ctx, world, tile, x, y) {
-  const file = organSoundFile(ctx, organSettingOf(tile));
-  if (file) broadcastPositionedSfx(world, -1, file, 0);
-  steamBurst(world, x, y, 0);
-}
-function openSteamOrganDialog(ctx, session, world, tile, tx, ty) {
-  if (!canModifyWorldTile(session, world, tile, tx, ty, "wrench")) {
-    OnTalkBubble(session, session.netId, "You must be in a world you have access to!", 0, true);
-    return;
-  }
-  const setting = organSettingOf(tile);
-  const inst = STEAM_ORGAN_INSTRUMENTS.find((i) => i.id === setting.instrument) ?? STEAM_ORGAN_INSTRUMENTS[1];
-  const noteLabel = STEAM_ORGAN_NOTE_LABELS[setting.note] ?? String(setting.note);
-  const lines = [
-    "set_default_color|`o",
-    `add_label_with_icon|big|\`wSteam Organ\`\`|left|${STEAM_ORGAN}|`,
-    "add_textbox|When steam passes through this block it plays a note. Use your wrench to pick the instrument and the note.|left|",
-    `add_textbox|Instrument: \`2${inst.label}\`\`    Note: \`2${noteLabel}\`\`|left|`,
-    "add_spacer|small|",
-    "add_button|organ_instrument|Change instrument|",
-    "add_button|organ_note|Change note|",
-    `embed_data|tilex|${tx}`,
-    `embed_data|tiley|${ty}`,
-    "end_dialog|steam_organ|Cancel|OK|"
-  ];
-  OnDialogRequest(session, lines.join("\n"));
-}
-function openOrganInstrumentDialog(session, setting, tx, ty) {
-  const lines = [
-    "set_default_color|`o",
-    `add_label_with_icon|big|\`wSteam Organ - Instrument\`\`|left|${STEAM_ORGAN}|`,
-    "add_textbox|Pick the instrument the organ plays with.|left|"
-  ];
-  for (const inst of STEAM_ORGAN_INSTRUMENTS) {
-    const mark = inst.id === setting.instrument ? "`2> " : "`o   ";
-    lines.push(`add_button|inst_${inst.id}|${mark}${inst.label}\`\`|`);
-  }
-  lines.push(`embed_data|tilex|${tx}`, `embed_data|tiley|${ty}`, "end_dialog|steam_organ_instrument|Back|", "");
-  OnDialogRequest(session, lines.join("\n"));
-}
-function openOrganNoteDialog(session, setting, tx, ty) {
-  const maxNote = STEAM_ORGAN_INSTRUMENTS.find((i) => i.id === setting.instrument)?.maxNote ?? 25;
-  const lines = [
-    "set_default_color|`o",
-    `add_label_with_icon|big|\`wSteam Organ - Note\`\`|left|${STEAM_ORGAN}|`,
-    "add_textbox|Pick the note the organ plays.|left|"
-  ];
-  for (let note = 0; note <= maxNote; note++) {
-    const label = STEAM_ORGAN_NOTE_LABELS[note] ?? String(note);
-    const mark = note === setting.note ? "`2> " : "`o   ";
-    lines.push(`add_button|note_${note}|${mark}${label}\`\`|`);
-  }
-  lines.push(`embed_data|tilex|${tx}`, `embed_data|tiley|${ty}`, "end_dialog|steam_organ_note|Back|", "");
-  OnDialogRequest(session, lines.join("\n"));
-}
-function handleSteamOrganDialogReturn(ctx, session, dlg, kv) {
-  const name = (dlg || "").toLowerCase();
-  if (!name.startsWith("steam_organ")) return false;
-  const world = session.world;
-  if (!world) return true;
-  const rawX = kv.tilex;
-  const rawY = kv.tiley;
-  if (rawX === void 0 || rawY === void 0) return true;
-  const tx = Number(rawX);
-  const ty = Number(rawY);
-  if (!Number.isInteger(tx) || !Number.isInteger(ty)) return true;
-  const tile = tileAt(world, tx, ty);
-  if (!tile || tile.fg !== STEAM_ORGAN) return true;
-  if (!canModifyWorldTile(session, world, tile, tx, ty, "wrench")) return true;
-  const setting = organSettingOf(tile);
-  const btn = (kv.buttonClicked || "").trim();
-  if (name === "steam_organ_instrument") {
-    if (btn.startsWith("inst_")) {
-      const id = btn.slice(5);
-      if (STEAM_ORGAN_INSTRUMENTS.some((i) => i.id === id)) {
-        setting.instrument = id;
-        setOrganSetting(tile, setting);
-        ctx.dirty = true;
-        sendTile(world, tx, ty);
-      }
-    }
-    openOrganInstrumentDialog(session, organSettingOf(tile), tx, ty);
-    return true;
-  }
-  if (name === "steam_organ_note") {
-    if (btn.startsWith("note_")) {
-      const note = Number(btn.slice(5));
-      if (Number.isFinite(note)) {
-        setting.note = note;
-        setOrganSetting(tile, setting);
-        ctx.dirty = true;
-        sendTile(world, tx, ty);
-      }
-    }
-    openOrganNoteDialog(session, organSettingOf(tile), tx, ty);
-    return true;
-  }
-  if (btn === "organ_instrument") {
-    openOrganInstrumentDialog(session, setting, tx, ty);
-    return true;
-  }
-  if (btn === "organ_note") {
-    openOrganNoteDialog(session, setting, tx, ty);
-    return true;
-  }
-  ctx.dirty = true;
-  sendTile(world, tx, ty);
-  return true;
-}
-function runSteamWave(ctx, session, world, trace, fireSink) {
-  const generation = (waveGeneration.get(world) ?? 0) + 1;
-  waveGeneration.set(world, generation);
-  const furthest = trace.steps.reduce((max, step) => Math.max(max, step.dist), 0);
-  waveBusyUntil.set(world, Date.now() + (furthest + 1) * tileTravelMs + 40);
-  const alive = () => (waveGeneration.get(world) ?? 0) === generation;
-  const runAt = (delayMs, fn) => {
-    if (delayMs <= 0) {
-      fn();
-      return;
-    }
-    const timer = setTimeout(fn, delayMs);
-    if (typeof timer.unref === "function") timer.unref();
-  };
-  let bursts = 0;
-  for (const step of trace.steps) {
-    runAt(step.dist * tileTravelMs, () => {
-      if (!alive()) return;
-      const live = tileAt(world, step.x, step.y);
-      if (!live || live.fg !== step.tile.fg) return;
-      if (live.fg === STEAM_ORGAN) playOrganNote(ctx, world, live, step.x, step.y);
-      if (bursts >= MAX_BURSTS_PER_WAVE) return;
-      bursts++;
-      steamBurst(world, step.x, step.y, 0);
-    });
-  }
-  if (!trace.sink) return;
-  const sink = trace.sink;
-  runAt(sink.dist * tileTravelMs, () => {
-    if (!alive()) return;
-    const live = tileAt(world, sink.x, sink.y);
-    if (!live || live.fg !== sink.tile.fg) return;
-    fireSink(live, sink.x, sink.y);
-  });
-}
-var stomperTokens = /* @__PURE__ */ new WeakMap();
-var stomperLastPress = /* @__PURE__ */ new WeakMap();
-var STOMPER_RELEASE_AT_MS = [STOMPER_PRESS_MS, 500, 800, 1100, 1500, 2e3];
-function stomperMap(store, world) {
-  let map = store.get(world);
-  if (!map) {
-    map = /* @__PURE__ */ new Map();
-    store.set(world, map);
-  }
-  return map;
-}
-function releaseStomper(ctx, world, x, y) {
-  const tile = tileAt(world, x, y);
-  if (!tile) return;
-  if ((tile.flags & TILE_FLAG_OPEN) !== 0) {
-    tile.flags &= ~TILE_FLAG_OPEN;
-    ctx.dirty = true;
-    notifyRenderWorldDirty(world.name);
-  }
-  sendTile(world, x, y);
-  console.log(`[steam] release ${world.name} ${x},${y}`);
-}
-function pressStomper(ctx, session, world, x, y) {
-  const tile = tileAt(world, x, y);
-  if (!tile) return;
-  const key = y * world.width + x;
-  const now = Date.now();
-  const lastPress = stomperMap(stomperLastPress, world);
-  if (now < (lastPress.get(key) ?? 0)) return;
-  lastPress.set(key, now + STOMPER_PRESS_MS + STOMPER_RECOVER_MS);
-  const tokens = stomperMap(stomperTokens, world);
-  const token = (tokens.get(key) ?? 0) + 1;
-  tokens.set(key, token);
-  tile.flags |= TILE_FLAG_OPEN;
-  ctx.dirty = true;
-  notifyRenderWorldDirty(world.name);
-  sendTile(world, x, y);
-  console.log(`[steam] press ${world.name} ${x},${y}`);
-  for (const delay of STOMPER_RELEASE_AT_MS) {
-    const timer = setTimeout(() => {
-      if (tokens.get(key) !== token) return;
-      releaseStomper(ctx, world, x, y);
-    }, delay);
-    if (typeof timer.unref === "function") timer.unref();
-  }
-}
-function propagateSteam(ctx, session, world, x, y) {
-  const trace = traceSteam(world, x, y, ctx.itemsDb);
-  if (tileAt(world, x, y)?.fg === STEAM_STOMPER) pressStomper(ctx, session, world, x, y);
-  broadcastPositionedSfx(world, -1, "audio/lil_hiss.wav", 0);
-  steamBurst(world, x, y, 0);
-  runSteamWave(ctx, session, world, trace, (tile, sx, sy) => {
-    if (tile.fg === STEAM_DOOR) toggleSteamDoor(ctx, session, world, tile, sx, sy);
-    else if (tile.fg === SPIRIT_STORAGE_UNIT) feedSpiritUnit(ctx, session, world, tile, sx, sy);
-    else if (tile.fg === STEAM_SPIKES) toggleSpikes(ctx, world, sx, sy);
-    else if (tile.fg === STEAM_VENT) ventSteam(world, sx, sy);
-    else if (tile.fg === STEAM_LAMP) chargeLamp(ctx, world, sx, sy);
-    else if (tile.fg === STEAM_LAUNCHER) chargeLauncher(ctx, world, sx, sy);
-  });
-  return trace;
-}
-function handleSteamActivate(ctx, session, world, tile, tx, ty) {
-  if (tile.fg === STEAM_LAUNCHER) {
-    if (!launcherIsCharged(world, tx, ty)) return true;
-    bounceFromLauncher(world, session, tx, ty);
-    return true;
-  }
-  if (tile.fg !== STEAM_STOMPER && tile.fg !== STEAM_REVOLVER && tile.fg !== STEAM_PIPE) return false;
-  fireSteamTrigger(ctx, session, world, tx, ty);
-  return true;
-}
-function fireSteamTrigger(ctx, session, world, x, y) {
-  const now = Date.now();
-  if (now - (triggerCooldown.get(session) ?? 0) < TRIGGER_COOLDOWN_MS) return false;
-  triggerCooldown.set(session, now);
-  console.log(`[steam] trigger ${world.name} ${x},${y} fg=${tileAt(world, x, y)?.fg ?? 0}`);
-  propagateSteam(ctx, session, world, x, y);
-  return true;
-}
-var lastVerticalSpeed = /* @__PURE__ */ new WeakMap();
-var lastSteamStandingTile = /* @__PURE__ */ new WeakMap();
-function maybeSteamStep(ctx, session, verticalSpeed = 0) {
-  const world = session.world;
-  if (!world) return;
-  const x = Math.floor((session.x + 10) / 32);
-  const airborne = Math.abs(verticalSpeed) > 0.5;
-  const previousVertical = lastVerticalSpeed.get(session) ?? 0;
-  lastVerticalSpeed.set(session, verticalSpeed);
-  const justLanded = !airborne && Math.abs(previousVertical) > 0.5;
-  let hitY = -1;
-  for (const y of [Math.floor((session.y + 24) / 32), Math.floor((session.y + 33) / 32)]) {
-    const tile = tileAt(world, x, y);
-    if (!tile) continue;
-    if (tile.fg === STEAM_STOMPER) {
-      if (!airborne && !justLanded) continue;
-      hitY = y;
-      break;
-    }
-    if (tile.fg === STEAM_REVOLVER) {
-      hitY = y;
-      break;
-    }
-  }
-  if (hitY < 0) {
-    lastSteamStandingTile.delete(session);
-    return;
-  }
-  const index = hitY * world.width + x;
-  if (lastSteamStandingTile.get(session) === index) return;
-  lastSteamStandingTile.set(session, index);
-  fireSteamTrigger(ctx, session, world, x, hitY);
-}
-function handleSteamEngine(ctx, session, world, tile, tx, ty, usedItemId) {
-  if (tile.fg !== STEAM_ENGINE) return false;
-  const carryingFuel = usedItemId === NUCLEAR_FUEL || session.account.inventory.some((slot) => slot.itemId === NUCLEAR_FUEL && slot.count > 0);
-  if (!carryingFuel) return false;
-  if (!ctx.consumeInventoryItem(session, NUCLEAR_FUEL, 1)) return false;
-  const heat = addEngineHeat(world, tx, ty, 500);
-  if (heat < 500) {
-    OnConsoleMessage(session, "`oThe Steam Engine is at " + heat + " degrees.``");
-    return true;
-  }
-  OnConsoleMessage(session, "`2The Steam Engine roars and pumps steam!``");
-  broadcastPositionedSfx(world, session.netId, "audio/hiss3.wav", 100);
-  propagateSteam(ctx, session, world, tx, ty);
-  return true;
-}
-function handleSteamPunch(ctx, session, world, tile, tx, ty) {
-  if (tile.fg !== STEAM_CRANK) return false;
-  tile.flags ^= TILE_FLAG_FLIPPED;
-  ctx.dirty = true;
-  notifyRenderWorldDirty(world.name);
-  sendTile(world, tx, ty);
-  broadcastPositionedSfx(world, session.netId, "audio/switch.wav", 0);
-  return true;
-}
-
 // server/action/dialog_return/index.ts
 function handleDialogReturn(ctx, session, kv) {
   const dlg = (kv.dialog_name || "").trim();
   if (!dlg) return;
   const dlgLower = dlg.toLowerCase();
+  if ((kv.buttonClicked || "") === "view_worn_clothes") {
+    openWornClothes(ctx, session, kv);
+    return;
+  }
+  if (dlgLower === "wrench_clothes") {
+    handleWrenchPlayer(ctx, session, kv);
+    return;
+  }
   if (dlgLower === "roles" || dlgLower === "role_ranks" || dlgLower === "role_players" || dlgLower === "role_rank" || dlgLower === "role_player" || dlgLower === "role_create") {
     if (!hasPermission(session.account, "setRanks")) return;
   }
@@ -62942,6 +64010,10 @@ function handleDialogReturn(ctx, session, kv) {
   }
   if (dlgLower === "role_create" || dlgLower === "role_edit" || dlgLower === "role_delete") {
     handleRoleManageDialog(ctx, session, dlgLower, kv);
+    return;
+  }
+  if (dlgLower === "title_edit") {
+    handleTitleDialogReturn(ctx, session, kv);
     return;
   }
   if (dlg.toLowerCase() === "acceptaccess") {
@@ -70803,9 +71875,11 @@ msg|${/^\/(msg|r)(\s|$)/i.test(trimmed) ? "CT:[MSG]_ " : ""}\`6${echo}\`\`
       return;
     }
   }
-  const clean3 = sanitizeChatText(trimmed, 120);
+  const { text: typed, blocked } = stripLockedGrowmojis(trimmed, progression(session.account).level);
+  if (blocked.length > 0 && !typed.trim()) return;
+  const clean3 = sanitizeChatText(typed, 120);
   if (!clean3) return;
-  recordPlayerChatSmiley(ctx, session, trimmed, true);
+  recordPlayerChatSmiley(ctx, session, typed, true);
   if (session.brb || session.iconState === 1) {
     session.brb = false;
     broadcastIconState(world, session, 0, true);
@@ -70928,10 +72002,11 @@ function sendSuperMainAccept(ctx, peer) {
 function createSessionForAccount(ctx, peer, account) {
   ctx.ranks.apply(account);
   for (const existingSession of Array.from(ctx.sessions)) {
-    if (existingSession.account.userId === account.userId && existingSession.peer !== peer) {
-      ctx.leaveCurrentWorld(existingSession);
-      ctx.sessions.delete(existingSession);
-      liveSessions.delete(existingSession);
+    if (existingSession.account.userId !== account.userId) continue;
+    ctx.leaveCurrentWorld(existingSession);
+    ctx.sessions.delete(existingSession);
+    liveSessions.delete(existingSession);
+    if (existingSession.peer !== peer) {
       existingSession.peer.userData = null;
       existingSession.peer.sendDisconnect();
     }
@@ -71227,26 +72302,110 @@ function handleCallFunction(_ctx, _session, _extendedData) {
 
 // server/gamePacket/item_activate_object.ts
 var GEM_ITEM_ID = 112;
+function collectGemDrop(ctx, session, world, uid) {
+  const idx = world.objects.findIndex((o) => o.uid === uid);
+  if (idx === -1) {
+    console.log(`[take] MISS uid=${uid} world=${world.name} objs=${world.objects.length} uids=${world.objects.slice(0, 12).map((o) => o.uid).join(",")}`);
+    return false;
+  }
+  const obj = world.objects[idx];
+  if (obj.itemId !== GEM_ITEM_ID) return false;
+  world.objects.splice(idx, 1);
+  session.account.gems += obj.count;
+  ctx.dirty = true;
+  for (const p of world.peers) {
+    const clientUid = uidForPeer(p, obj.uid);
+    p.peer.sendPacket(0, makeItemCollectPacket(session.netId, clientUid), true);
+    markTaken(p, clientUid);
+  }
+  notifyRenderWorldDirty(world.name);
+  ctx.requestWorldSave();
+  recordProgress(ctx, session, void 0, 0);
+  return true;
+}
+function findDropNearPlayer(world, session) {
+  const px = Math.floor((session.x + 10) / 32);
+  const py = Math.floor((session.y + 15) / 32);
+  let bestTile = -1;
+  let bestTileScore = Infinity;
+  let bestAny = -1;
+  let bestAnyDist = Infinity;
+  for (let i = 0; i < world.objects.length; i++) {
+    const o = world.objects[i];
+    const pixels = Math.hypot(o.x + 8 - session.x, o.y + 8 - session.y);
+    if (pixels < bestAnyDist) {
+      bestAnyDist = pixels;
+      bestAny = i;
+    }
+    const dx = Math.abs(Math.floor((o.x + 8) / 32) - px);
+    const dy = Math.abs(Math.floor((o.y + 8) / 32) - py);
+    if (dx > 1 || dy > 1 || pixels > 120) continue;
+    const score = (dx + dy) * 1e3 + pixels;
+    if (score < bestTileScore) {
+      bestTileScore = score;
+      bestTile = i;
+    }
+  }
+  if (bestTile !== -1) return bestTile;
+  return bestAnyDist <= 120 ? bestAny : -1;
+}
+function uidForPeer(peer, serverUid) {
+  return dropUidForPeer(peer, serverUid);
+}
+function markTaken(peer, clientUid) {
+  if (!peer.takenDropUids) peer.takenDropUids = /* @__PURE__ */ new Set();
+  if (peer.takenDropUids.size > 512) peer.takenDropUids.clear();
+  peer.takenDropUids.add(clientUid);
+}
 function handleItemActivateObject(ctx, session, uid, forceDistance = false) {
   const world = session.world;
   if (!world) return;
-  const idx = world.objects.findIndex((o) => o.uid === uid);
-  if (idx === -1) return;
+  if (uid > 0 && session.takenDropUids?.has(uid)) return;
+  let idx = world.objects.findIndex((o) => o.uid === uid);
+  if (idx === -1 && uid > 65535) {
+    const pos = (uid & 65535) - 1;
+    const cand = pos >= 0 && pos < world.objects.length ? world.objects[pos] : void 0;
+    if (cand && Math.hypot(cand.x - session.x, cand.y - session.y) <= 160) {
+      idx = pos;
+      session.dropUidPrefix = uid >>> 16;
+      if (!session.dropUidAlias) session.dropUidAlias = /* @__PURE__ */ new Map();
+      session.dropUidAlias.set(cand.uid, uid);
+      console.log(`[take] map-uid ${uid} -> ${cand.uid} prefix=${session.dropUidPrefix}`);
+    }
+  }
+  if (idx === -1) {
+    idx = findDropNearPlayer(world, session);
+    if (idx === -1) {
+      console.log(`[take] MISS(no-obj) uid=${uid} world=${world.name} objs=${world.objects.length} pos=${Math.round(session.x)},${Math.round(session.y)}`);
+      return;
+    }
+    const near = world.objects[idx];
+    if (uid > 0 && uid !== near.uid) {
+      if (!session.dropUidAlias) session.dropUidAlias = /* @__PURE__ */ new Map();
+      session.dropUidAlias.set(near.uid, uid);
+      console.log(`[take] alias ${near.uid} -> ${uid} item=${near.itemId} n=${near.count}`);
+    }
+  }
   const obj = world.objects[idx];
-  if (!forceDistance && Math.hypot(session.x - obj.x, session.y - obj.y) > 160) return;
-  if (isIllegalItem(ctx.itemsDb.get(obj.itemId)) && !hasPermission(session.account, "debug")) return;
-  if (obj.itemId === GEM_ITEM_ID) {
-    world.objects.splice(idx, 1);
-    session.account.gems += obj.count;
-    recordProgress(ctx, session, void 0, 0);
-    ctx.dirty = true;
-    ctx.savePlayersNow();
-    const collectPkt2 = makeItemCollectPacket(session.netId, obj.uid);
-    for (const p of world.peers) p.peer.sendPacket(0, collectPkt2, true);
-    notifyRenderWorldDirty(world.name);
-    OnSetBux(session);
+  const dist = Math.hypot(session.x - obj.x, session.y - obj.y);
+  console.log(`[take] req uid=${uid} item=${obj.itemId} n=${obj.count} d=${Math.round(dist)} pos=${Math.round(session.x)},${Math.round(session.y)} obj=${Math.round(obj.x)},${Math.round(obj.y)}`);
+  if (!forceDistance && dist > 160) {
+    console.log(`[take] FAR uid=${uid} d=${Math.round(dist)}`);
     return;
   }
+  if (isIllegalItem(ctx.itemsDb.get(obj.itemId)) && !hasPermission(session.account, "debug")) return;
+  if (obj.itemId === GEM_ITEM_ID) {
+    if (!collectGemDrop(ctx, session, world, obj.uid)) return;
+    OnSetBux(session);
+    ctx.requestPlayersSave();
+    return;
+  }
+  takeGroundItem(ctx, session, world, obj);
+}
+function takeGroundItem(ctx, session, world, obj) {
+  const idx = world.objects.findIndex((o) => o.uid === obj.uid);
+  if (idx === -1) return false;
+  if (obj.itemId === GEM_ITEM_ID) return false;
   const existingSlot = session.account.inventory.find((s) => s.itemId === obj.itemId);
   let canTake = 0;
   if (existingSlot) {
@@ -71254,26 +72413,29 @@ function handleItemActivateObject(ctx, session, uid, forceDistance = false) {
   } else if (session.account.inventory.length < session.account.backpackSize) {
     canTake = Math.min(200, obj.count);
   }
-  if (canTake <= 0) return;
+  if (canTake <= 0) return false;
   const def = ctx.itemsDb.get(obj.itemId);
   const itemName = def ? stripGtColors(def.name) : `Item #${obj.itemId}`;
   if (canTake < obj.count) {
     obj.count -= canTake;
-    ctx.giveInventoryItem(session, obj.itemId, canTake, true);
+    ctx.giveInventoryItem(session, obj.itemId, canTake, true, false);
     ctx.dirty = true;
-    const shrinkPkt = makeItemModifyObjectPacket(
-      obj.uid,
-      obj.itemId,
-      obj.count,
-      obj.x,
-      obj.y,
-      obj.flags
-    );
-    for (const p of world.peers) p.peer.sendPacket(0, shrinkPkt, true);
+    for (const p of world.peers) {
+      const shrinkPkt = makeItemModifyObjectPacket(
+        uidForPeer(p, obj.uid),
+        obj.itemId,
+        obj.count,
+        obj.x,
+        obj.y,
+        obj.flags
+      );
+      p.peer.sendPacket(0, shrinkPkt, true);
+    }
     notifyRenderWorldDirty(world.name);
     OnPlayPositioned(session, "audio/object_collect.wav");
     OnConsoleMessage(session, `Collected \`w${canTake} ${itemName}\`\`.`);
-    return;
+    ctx.requestPlayersSave();
+    return true;
   }
   const taken = obj.count;
   world.objects.splice(idx, 1);
@@ -71287,119 +72449,82 @@ function handleItemActivateObject(ctx, session, uid, forceDistance = false) {
     });
   }
   ctx.dirty = true;
-  ctx.savePlayersNow();
-  const collectPkt = makeItemCollectPacket(session.netId, obj.uid);
-  for (const p of world.peers) p.peer.sendPacket(0, collectPkt, true);
+  for (const p of world.peers) {
+    const clientUid = uidForPeer(p, obj.uid);
+    p.peer.sendPacket(0, makeItemCollectPacket(session.netId, clientUid), true);
+    markTaken(p, clientUid);
+  }
   notifyRenderWorldDirty(world.name);
   logCctvEvent(world, session, "took", `${taken} ${itemName}`);
   OnConsoleMessage(session, `Collected \`w${taken} ${itemName}\`\`.`);
+  ctx.requestPlayersSave();
+  return true;
 }
 
-// server/gamePacket/player_moving.ts
-function handlePlayerMoving(session, rawData, tank, ctx) {
-  const world = session.world;
-  if (!world || session.respawnUntil && Date.now() < session.respawnUntil || session.pullUntil && Date.now() < session.pullUntil) return;
-  if (session.pendingOpenTileReplay) {
-    session.pendingOpenTileReplay = false;
-    try {
-      replayOpenTileStates(session, world, Date.now());
-      setTimeout(() => {
-        if (session.world === world) {
-          try {
-            replayOpenTileStates(session, world, Date.now());
-          } catch {
-          }
-        }
-      }, 1200);
-    } catch {
-    }
+// server/gamePacket/dye-color.ts
+var DYE_SPEC = {
+  3822: [65535, 16, -16, -16, false],
+  3824: [16711935, -16, 16, -16, false],
+  3826: [4278190335, -16, -16, 16, false],
+  3828: [255, -16, -16, -16, false],
+  3830: [4294967295, 32, 32, 32, true],
+  5458: [65535, 16, -16, -16, false],
+  5460: [16711935, -16, 16, -16, false],
+  5462: [4278190335, -16, -16, 16, false],
+  5464: [255, -16, -16, -16, false],
+  5466: [4294967295, 32, 32, 32, true],
+  6760: [65535, 32, -16, -16, false],
+  6762: [16711935, -16, 32, -16, false],
+  6764: [4278190335, -16, -16, 32, false],
+  6766: [255, -32, -32, -32, false],
+  6768: [4294967295, 32, 32, 32, true]
+};
+function resolveDyeColor(kind, currentColorRaw, spec) {
+  const [targetColorRaw, baseDr, baseDg, baseDb, isCleaner] = spec;
+  const targetColor = targetColorRaw >>> 0;
+  const currentColor = (currentColorRaw && currentColorRaw !== 0 ? currentColorRaw : 4294967295) >>> 0;
+  if (currentColor === targetColor) {
+    return { currentColor, targetColor, nextColor: currentColor, alreadyAtTarget: true };
   }
-  const nx = tank.x ?? session.x;
-  const ny = tank.y ?? session.y;
-  if (!Number.isFinite(nx) || !Number.isFinite(ny)) return;
-  if (nx < -32 || nx > world.width * 32 + 32 || ny < -32 || ny > world.height * 32 + 32) {
-    OnSetPos(session, session.x, session.y);
-    return;
+  let dr = baseDr;
+  let dg = baseDg;
+  let db = baseDb;
+  if (kind === "lenses" && !isCleaner && currentColor === 4294967295) {
+    dr *= 9;
+    dg *= 9;
+    db *= 9;
   }
-  const oldX = session.x, oldY = session.y;
-  session.x = nx;
-  session.y = ny;
-  if (nx !== oldX || ny !== oldY) {
-    session.activeEmotePoseUntil = 0;
-  }
-  if (session.brb && (nx !== oldX || ny !== oldY)) {
-    session.brb = false;
-    broadcastIconState(world, session, 0, true);
-  }
-  const flags = tank.flags ?? 0;
-  const nextFacingLeft = (flags & TANK_FLAG_FACING_LEFT) !== 0;
-  if (session.facingLeft !== nextFacingLeft) {
-    session.facingLeft = nextFacingLeft;
-    session.account.lastFacingLeft = nextFacingLeft ? true : void 0;
-    if (ctx) ctx.dirty = true;
-    notifyRenderWorldDirty(world.name, session.account.userId);
-  }
-  const now = Date.now();
-  const diedToHazard = ctx ? processMovementHazard(ctx, session, flags, oldX, oldY, now) : false;
-  if (!diedToHazard) {
-    tickSessionHazardRegen(session, now);
-    if (ctx) maybeSteamStep(ctx, session, tank.speedY ?? 0);
-  }
-  if (ctx && session.account.inventory.some((s) => s.itemId === 2204 && s.equipped)) {
-    const hasIrradiated = (session.account.playmods || []).some((m) => m.id === "irradiated" && m.expiresAt > now);
-    if (!hasIrradiated) {
-      if (!world.geigerTarget) {
-        world.geigerTarget = {
-          x: Math.floor(Math.random() * (world.width - 4) + 2) * 32,
-          y: Math.floor(Math.random() * (world.height - 10) + 2) * 32
-        };
-      }
-      if (now - (session.lastGeigerPingAt || 0) > 1500) {
-        session.lastGeigerPingAt = now;
-        const diff = Math.hypot(session.x - world.geigerTarget.x, session.y - world.geigerTarget.y) / 32;
-        if (diff <= 1) {
-          ctx.consumeInventoryItem(session, 2204, 1, true);
-          ctx.giveInventoryItem(session, 2286, 1, true);
-          const prizeId = GTPS3_GEIGER_REWARDS[Math.floor(Math.random() * GTPS3_GEIGER_REWARDS.length)];
-          ctx.giveInventoryItem(session, prizeId, 1, true);
-          if (!session.account.playmods) session.account.playmods = [];
-          session.account.playmods.push({ id: "irradiated", expiresAt: now + 30 * 60 * 1e3 });
-          ctx.savePlayersNow();
-          world.geigerTarget = {
-            x: Math.floor(Math.random() * (world.width - 4) + 2) * 32,
-            y: Math.floor(Math.random() * (world.height - 10) + 2) * 32
-          };
-          OnPlayPositioned(session, "audio/dialog_confirm.wav");
-          const prizeDef = ctx.itemsDb.get(prizeId);
-          const prizeName = prizeDef ? prizeDef.name : "Prize";
-          OnTalkBubble(session, session.netId, `\`2Found radiation! You got \`$${prizeName}\`\`!`, 0, true);
-          OnConsoleMessage(session, "You are aglow with radiation! (`$Irradiated`` mod added, `$30 mins`` left)");
-        } else {
-          OnPlayPositioned(session, "audio/geiger_click.wav");
-        }
-      }
-    }
-  }
-  if (world.peers.size > 1) {
-    const relay = Buffer.from(rawData);
-    relay.writeInt32LE(session.netId, 4 + 4);
-    if (session.invis) {
-      const stateOff = 4 + 12;
-      const bits = relay.readUInt32LE(stateOff) | INVIS_STATE_BITS;
-      relay.writeUInt32LE(bits >>> 0, stateOff);
-    }
-    for (const other2 of world.peers) {
-      if (other2 !== session) {
-        other2.peer.sendPacket(0, relay, false);
-      }
-    }
-  }
+  const a = currentColor & 255 || 255;
+  const r = Math.max(0, Math.min(255, (currentColor >>> 8 & 255) + dr));
+  const g = Math.max(0, Math.min(255, (currentColor >>> 16 & 255) + dg));
+  const b = Math.max(0, Math.min(255, (currentColor >>> 24 & 255) + db));
+  const nextColor = (b << 24 | g << 16 | r << 8 | a) >>> 0;
+  return { currentColor, targetColor, nextColor, alreadyAtTarget: false };
 }
 
 // server/gamePacket/tile_change_req.ts
 var GEM_ITEM_ID2 = 112;
+function rollGemDrop(rarity) {
+  if (Math.random() < 0.03) return 100;
+  const maxGems = Math.max(1, Math.min(250, Math.round((rarity || 1) * 2)));
+  return 1 + Math.floor(Math.random() * maxGems);
+}
 var AREA_LOCK_IDS2 = /* @__PURE__ */ new Set([202, 204, 206, 4994]);
 var PUNCH_GATE_IDS = /* @__PURE__ */ new Set([598, 4352, 4710, 4744, 6104, 10060]);
+var WORLD_SAVE_TIMERS = /* @__PURE__ */ new Map();
+function scheduleWorldSave(ctx, worldName) {
+  if (WORLD_SAVE_TIMERS.has(worldName)) return;
+  const timer = setTimeout(() => {
+    WORLD_SAVE_TIMERS.delete(worldName);
+    try {
+      ctx.savePersistentState();
+    } catch {
+      ctx.dirty = true;
+    }
+  }, 2e3);
+  if (timer.unref) timer.unref();
+  WORLD_SAVE_TIMERS.set(worldName, timer);
+}
 var WORLD_LOCK_TIER_IDS2 = /* @__PURE__ */ new Set([
   242,
   1796,
@@ -71503,26 +72628,46 @@ function lockedMessage(ctx, world, tile, tx, ty, mode = "place", uid = 0) {
       }
     }
   }
-  const name = (ctx.findAccountByUserId(id)?.name || "someone").replace(/[^A-Za-z0-9_]/g, "");
-  return "That area is owned by `w" + name + "``";
+  const owner = ctx.findAccountByUserId(id);
+  const name = owner ? decoratedName(owner) : "`wsomeone";
+  return "That area is owned by " + name + "``";
 }
-var DYE_SPEC = {
-  3822: [65535, 16, -16, -16, false],
-  3824: [16711935, -16, 16, -16, false],
-  3826: [4278190335, -16, -16, 16, false],
-  3828: [255, -16, -16, -16, false],
-  3830: [4294967295, 32, 32, 32, true],
-  5458: [65535, 16, -16, -16, false],
-  5460: [16711935, -16, 16, -16, false],
-  5462: [4278190335, -16, -16, 16, false],
-  5464: [255, -16, -16, -16, false],
-  5466: [4294967295, 32, 32, 32, true],
-  6760: [65535, 32, -16, -16, false],
-  6762: [16711935, -16, 32, -16, false],
-  6764: [4278190335, -16, -16, 32, false],
-  6766: [255, -32, -32, -32, false],
-  6768: [4294967295, 32, 32, 32, true]
-};
+var WRENCH_MAX_TILES = 3;
+function relativeDayText(ts) {
+  if (!ts || ts <= 0) return null;
+  const days = Math.floor((Date.now() - ts) / 864e5);
+  if (days <= 0) return "today";
+  return days === 1 ? "1 day ago" : `${days} days ago`;
+}
+function lockPunchMessage(ctx, tile, itemId) {
+  const extra = tile.extra?.kind === "lock" ? tile.extra : void 0;
+  const owner = extra ? ctx.findAccountByUserId(extra.ownerUserId) : void 0;
+  const lockName = stripGtColors(ctx.itemsDb.get(itemId)?.name || "Lock");
+  const ownerName = owner ? decoratedName(owner) : "someone";
+  let msg = ownerName + "'s `$" + lockName + "`w. (`4No access`w)";
+  const played = relativeDayText(owner?.lastSeen);
+  if (played) msg += ` (Last played ${played})`;
+  let latest = 0;
+  for (const id of extra?.adminIds ?? []) {
+    const admin = ctx.findAccountByUserId(id);
+    if (admin?.lastSeen && admin.lastSeen > latest) latest = admin.lastSeen;
+  }
+  const adminPlayed = relativeDayText(latest);
+  if (adminPlayed) msg += ` (Someone with access to the lock played ${adminPlayed})`;
+  return msg;
+}
+var LOCK_DECAY_DAYS = 180;
+function lockDecayDays(ctx, tile) {
+  if (tile.extra?.kind !== "lock") return null;
+  let newest = 0;
+  for (const id of [tile.extra.ownerUserId, ...tile.extra.adminIds]) {
+    const seen = ctx.findAccountByUserId(id)?.lastSeen ?? 0;
+    if (seen > newest) newest = seen;
+  }
+  if (!newest) return null;
+  const days = Math.floor((Date.now() - newest) / 864e5);
+  return days >= LOCK_DECAY_DAYS ? days : null;
+}
 function useDyeItem(ctx, session, world, itemId, tx, ty, playerTileX, playerTileY) {
   const isHair = HAIR_DYE_ITEMS2.has(itemId);
   const kind = isHair ? "hair" : itemId >= 6760 ? "lenses" : "drops";
@@ -71547,26 +72692,15 @@ function useDyeItem(ctx, session, world, itemId, tx, ty, playerTileX, playerTile
     );
     return true;
   }
-  const [targetColorRaw, baseDr, baseDg, baseDb, isCleaner] = spec;
-  const targetColor = targetColorRaw >>> 0;
+  const isCleaner = spec[4];
   const curRaw = kind === "hair" ? session.account.hairColor : kind === "drops" ? session.account.eyeColor : session.account.pupilColor;
-  const cur = (curRaw && curRaw !== 0 ? curRaw : 4294967295) >>> 0;
-  if (cur === targetColor) {
+  const { targetColor, nextColor: rampedColor, alreadyAtTarget } = resolveDyeColor(kind, curRaw, spec);
+  if (alreadyAtTarget) {
     const alreadyMsg = kind === "hair" ? isCleaner ? "Your hair is already clean!" : "Your hair is already that color!" : kind === "drops" ? isCleaner ? "Your eyes are already clean!" : "Your eyes are already that color!" : isCleaner ? "Your lenses are already clean!" : "Your pupils are already that color!";
     OnTalkBubble(session, session.netId, alreadyMsg, 0, true);
     return true;
   }
-  let dr = baseDr, dg = baseDg, db = baseDb;
-  if (kind === "lenses" && !isCleaner && cur === 4294967295) {
-    dr *= 9;
-    dg *= 9;
-    db *= 9;
-  }
-  const a = cur & 255 || 255;
-  const r = Math.max(0, Math.min(255, (cur >>> 8 & 255) + dr));
-  const g = Math.max(0, Math.min(255, (cur >>> 16 & 255) + dg));
-  const b = Math.max(0, Math.min(255, (cur >>> 24 & 255) + db));
-  const nextColor = (b << 24 | g << 16 | r << 8 | a) >>> 0;
+  const nextColor = kind === "hair" ? rampedColor : targetColor;
   if (!ctx.consumeInventoryItem(session, itemId, 1, true)) return true;
   if (kind === "hair") {
     session.account.hairColor = nextColor;
@@ -71577,11 +72711,9 @@ function useDyeItem(ctx, session, world, itemId, tx, ty, playerTileX, playerTile
     OnTalkBubble(session, session.netId, isCleaner ? "Your hair got cleaner!" : "You dyed your hair!", 0, true);
   } else if (kind === "drops") {
     session.account.eyeColor = nextColor;
-    broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
     OnTalkBubble(session, session.netId, isCleaner ? "Your eyes got cleaner!" : "You used eye drops!", 0, true);
   } else {
     session.account.pupilColor = isCleaner && nextColor === 4294967295 ? 0 : nextColor;
-    broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
     OnTalkBubble(
       session,
       session.netId,
@@ -71715,7 +72847,6 @@ function usePaintBucket(ctx, session, world, tile, tx, ty, itemId) {
     if (!ctx.consumeInventoryItem(session, itemId, 1, true)) return true;
     tile.flags = tile.flags & ~TILE_FLAG_PAINT_MASK | bits;
   }
-  broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
   broadcastTileUpdate2(ctx, world, tx, ty, tile);
   broadcastPaintParticle(world, tx, ty, PAINT_PARTICLE_COLOR[itemId] ?? 0);
   return true;
@@ -71728,9 +72859,24 @@ function doorDialogZoom(session) {
   session.peer.sendPacket(0, makeVariantPacket(["OnZoomCamera", { type: "f32", value: 1e4 }, { type: "i32", value: 1e3 }], -1, 250), true);
   session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", { type: "i32", value: 0 }], netId, 250), true);
 }
+function answerDoorDenied(session, bubble2) {
+  if (bubble2) OnTalkBubble(session, session.netId, bubble2, 0, true);
+  const netId = session.netId;
+  session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", { type: "i32", value: 1 }], netId, 250), true);
+  session.peer.sendPacket(0, makeVariantPacket(["OnSetPos", { type: "vec2", x: session.x, y: session.y }], netId, 250), true);
+  session.peer.sendPacket(0, makeVariantPacket(["OnZoomCamera", { type: "f32", value: 1e4 }, { type: "i32", value: 1e3 }], -1, 250), true);
+  session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", { type: "i32", value: 0 }], netId, 250), true);
+}
 function useDoorTile(ctx, session, world, tile, tx, ty) {
   const now = Date.now();
-  if (now - (lastDoorUseAt.get(session) ?? 0) < DOOR_USE_COOLDOWN_MS) return true;
+  if (tile.fg === 6 && session.doorGraceUntil && now < session.doorGraceUntil) {
+    answerDoorDenied(session);
+    return true;
+  }
+  if (now - (lastDoorUseAt.get(session) ?? 0) < DOOR_USE_COOLDOWN_MS) {
+    answerDoorDenied(session);
+    return true;
+  }
   lastDoorUseAt.set(session, now);
   if (tile.fg === 6) {
     OnPlayPositioned(session, "audio/door_open.wav");
@@ -71741,8 +72887,9 @@ function useDoorTile(ctx, session, world, tile, tx, ty) {
   const isPublic = (tile.flags & TILE_FLAG_PUBLIC) !== 0;
   const hasAccess = canModifyWorldTile(session, world, tile, tx, ty, "wrench");
   if (!isPublic && !hasAccess) {
-    OnTalkBubble(session, session.netId, "The door is locked.", 0, true);
+    console.log(`[door] denied ${session.account.name} @${world.name} ${tx},${ty} fg=${tile.fg}`);
     OnPlayPositioned(session, "audio/punch_locked.wav");
+    answerDoorDenied(session, "The door is locked.");
     return true;
   }
   if (tile.fg === 1682) {
@@ -71770,14 +72917,29 @@ function handleTileActivateRequest(ctx, session, tank) {
   if (!world) return;
   const tx = tank.punchX ?? -1;
   const ty = tank.punchY ?? -1;
+  if (session.respawnUntil && Date.now() < session.respawnUntil) {
+    const delay = session.respawnUntil - Date.now() + 60;
+    const queuedWorld = world;
+    setTimeout(() => {
+      if (session.world !== queuedWorld) return;
+      handleTileActivateRequest(ctx, session, tank);
+    }, delay).unref?.();
+    return;
+  }
   if (tx < 0 || tx >= world.width || ty < 0 || ty >= world.height) return;
   const tile = world.tiles[ty * world.width + tx];
   const def = tile.fg ? ctx.itemsDb.get(tile.fg) : ctx.itemsDb.get(tile.bg);
   if (tile.fg === STEAM_DOOR) return;
   if (tile.fg === 6 || def?.isDoor) {
     if (tile.fg === 6) {
-      if (Math.floor((session.x + 10) / 32) !== tx || Math.floor((session.y + 15) / 32) !== ty) return;
-    } else if (Math.abs(session.x + 10 - (tx * 32 + 16)) > 48 || Math.abs(session.y + 15 - (ty * 32 + 16)) > 64) return;
+      if (Math.floor((session.x + 10) / 32) !== tx || Math.floor((session.y + 15) / 32) !== ty) {
+        answerDoorDenied(session);
+        return;
+      }
+    } else if (Math.abs(session.x + 10 - (tx * 32 + 16)) > 48 || Math.abs(session.y + 15 - (ty * 32 + 16)) > 64) {
+      answerDoorDenied(session);
+      return;
+    }
     useDoorTile(ctx, session, world, tile, tx, ty);
     return;
   }
@@ -71787,13 +72949,12 @@ function handleTileActivateRequest(ctx, session, tank) {
     session.account.spawnWorld = world.name;
     session.account.spawnX = tx * 32;
     session.account.spawnY = ty * 32;
-    ctx.savePlayersNow();
+    session.checkpointWorld = world.name;
     session.peer.sendPacket(
       0,
       makeVariantPacket(["SetRespawnPos", { type: "i32", value: tx + ty * world.width }], session.netId),
       true
     );
-    OnConsoleMessage(session, "`2Checkpoint saved!``");
     return;
   }
   if (handleSteamActivate(ctx, session, world, tile, tx, ty)) return;
@@ -71881,6 +73042,31 @@ function handleTileChangeRequest(ctx, session, tank) {
   const tile = world.tiles[ty * world.width + tx];
   const now = Date.now();
   if (itemId === 32) {
+    const px = Math.floor(playerTileX);
+    const py = Math.floor(playerTileY);
+    const tileGap = Math.max(Math.abs(tx - px), Math.abs(ty - py));
+    if (!hasPermission(session.account, "debug") && (tileGap > WRENCH_MAX_TILES || tileGap > 1 && wrenchPathBlocked(world, px, py, tx, ty))) {
+      OnPlayPositioned(session, "audio/punch_locked.wav");
+      OnTalkBubble(session, session.netId, "Something is blocking the way, get closer.", 0, true);
+      return;
+    }
+    if (tile.extra?.kind === "lock" && !hasPermission(session.account, "moderate")) {
+      const uid = session.account.userId;
+      if (tile.extra.ownerUserId !== uid && !tile.extra.adminIds.includes(uid)) {
+        OnPlayPositioned(session, "audio/punch_locked.wav");
+        OnTalkBubble(session, session.netId, "I'm `4unable `wto pick the lock.", 0, true);
+        return;
+      }
+    }
+    if (!tile.fg && !tile.bg) return;
+    const standingHere = Math.floor(playerTileX) === tx && Math.floor(playerTileY) === ty;
+    const publicWrench = tile.fg === 2978 || tile.fg === 9268 || tile.fg === 2946 || DONATION_BOX_IDS.has(tile.fg) || MAILBOX_IDS.has(tile.fg) || BULLETIN_BOARD_IDS.has(tile.fg) || DISPLAY_SHELF_IDS2.has(tile.fg) || MANNEQUIN_IDS2.has(tile.fg) || PORTRAIT_IDS2.has(tile.fg);
+    if (!publicWrench && !canModifyWorldTile(session, world, tile, tx, ty, "wrench")) {
+      if (standingHere) return;
+      OnPlayPositioned(session, "audio/punch_locked.wav");
+      OnTalkBubble(session, session.netId, lockedMessage(ctx, world, tile, tx, ty, "wrench", session.account.userId), 0, true);
+      return;
+    }
     if (tile.extra?.kind === "door") {
       if (!canModifyWorldTile(session, world, tile, tx, ty, "wrench")) {
         OnTalkBubble(session, session.netId, lockedMessage(ctx, world, tile, tx, ty, "wrench", session.account.userId), 0, true);
@@ -72069,11 +73255,17 @@ function handleTileChangeRequest(ctx, session, tank) {
           drop.count -= reqCount;
           if (drop.count <= 0) {
             world.objects = world.objects.filter((o) => o.uid !== drop.uid);
-            const rmPkt = makeItemRemovePacket(drop.uid);
-            for (const p of world.peers) p.peer.sendPacket(0, rmPkt, true);
+            for (const p of world.peers) {
+              p.peer.sendPacket(0, makeItemRemovePacket(dropUidForPeer(p, drop.uid)), true);
+            }
           } else {
-            const modPkt = makeItemModifyObjectPacket(drop.uid, drop.itemId, drop.count, drop.x, drop.y, drop.flags);
-            for (const p of world.peers) p.peer.sendPacket(0, modPkt, true);
+            for (const p of world.peers) {
+              p.peer.sendPacket(
+                0,
+                makeItemModifyObjectPacket(dropUidForPeer(p, drop.uid), drop.itemId, drop.count, drop.x, drop.y, drop.flags),
+                true
+              );
+            }
           }
         }
         spawnOrMergeWorldDrop(world, recipe.result[0], recipe.result[1], tx * 32 + 16, ty * 32 + 16, session.netId);
@@ -72139,11 +73331,7 @@ function handleTileChangeRequest(ctx, session, tank) {
         if (opening) tile.flags |= TILE_FLAG_OPEN;
         else tile.flags &= ~TILE_FLAG_OPEN;
         ctx.dirty = true;
-        try {
-          ctx.savePersistentState();
-        } catch {
-          ctx.dirty = true;
-        }
+        scheduleWorldSave(ctx, world.name);
         broadcastTileUpdate2(ctx, world, tx, ty, tile);
         notifyRenderWorldDirty(world.name);
         const resendIdx = ty * world.width + tx;
@@ -72236,8 +73424,28 @@ function handleTileChangeRequest(ctx, session, tank) {
       }
       if (!hasPermission(session.account, "debug") && !canModifyWorldTile(session, world, bt, bx, by, "break")) {
         const allowBuildLockPunch = canModifyWorldTile(session, world, bt, bx, by, "place") || bt.fg === 4994 && bt.extra?.kind === "lock" && ((bt.extra.settings & 128) !== 0 || bt.extra.adminIds.includes(session.account.userId));
+        const decayDays = AREA_LOCK_IDS2.has(bId) ? lockDecayDays(ctx, bt) : null;
+        if (decayDays !== null) {
+          const decayedOwner = bt.extra?.kind === "lock" ? ctx.findAccountByUserId(bt.extra.ownerUserId) : void 0;
+          finalizeTileBreak(ctx, session, world, bx, by, bt, bDef, bId, true, true);
+          const who = decayedOwner ? decoratedName(decayedOwner) : "someone";
+          broadcastTalkBubble(
+            world,
+            session.netId,
+            "`5INACTIVELOCK: `w" + who + "'s `wlock `4disintegrates `wdue to last playing `5" + decayDays + "`w days ago",
+            0,
+            true
+          );
+          broadcastConsoleMessage(
+            world,
+            "`5INACTIVELOCK: `o" + who + "'s `olock `4disintegrates `odue to last playing `5" + decayDays + "`o days ago"
+          );
+          return false;
+        }
         OnPlayPositioned(session, "audio/punch_locked.wav");
-        OnTalkBubble(session, session.netId, lockedMessage(ctx, world, bt, bx, by, "break", session.account.userId), 0, true);
+        if (bt.extra?.kind === "lock" || bDef.isLock) {
+          OnTalkBubble(session, session.netId, lockPunchMessage(ctx, bt, bId), 0, true);
+        }
         if (allowBuildLockPunch) {
           const dmgPkt2 = buildTankPacket({
             type: PACKET_TILE_APPLY_DAMAGE,
@@ -72585,6 +73793,12 @@ function handleTileChangeRequest(ctx, session, tank) {
     scheduleMaturitySync(itemId, originalGrowSec * (1 - discount));
   } else {
     if (GROWMOJI_ITEMS.has(itemId)) {
+      const needLevel = growmojiItemLevel(itemId);
+      const playerLevel = progression(session.account).level;
+      if (playerLevel < needLevel) {
+        OnConsoleMessage(session, `\`4You need to be level ${needLevel} to use this Growmoji.\`\``);
+        return;
+      }
       ctx.consumeInventoryItem(session, itemId, 1, true);
       OnEmoticonDataChanged(session, true);
       return;
@@ -72838,16 +74052,14 @@ function harvestWorldTree(ctx, session, world, tx, ty, tile, def) {
   }
   const gemChance = rarity <= 1 ? 0.35 : Math.min(0.95, 0.45 + rarity * 0.02);
   if (Math.random() < gemChance) {
-    const maxGems = Math.max(1, Math.min(25, Math.ceil(rarity / 4)));
-    const gemCount = 1 + Math.floor(Math.random() * maxGems);
-    spawnOrMergeWorldDrop(world, GEM_ITEM_ID2, gemCount, tx * 32 + 10, ty * 32 + 8, -1);
+    spawnOrMergeWorldDrop(world, GEM_ITEM_ID2, rollGemDrop(rarity), tx * 32 + 10, ty * 32 + 8, -1);
   }
 }
 function isAutoPickupBlock(targetId, def) {
   if (!def || targetId <= 0) return false;
   return (def.flags & ITEM_FLAG_AUTO_PICKUP) !== 0;
 }
-function finalizeTileBreak(ctx, session, world, tx, ty, tile, def, targetId, suppressDrops = false) {
+function finalizeTileBreak(ctx, session, world, tx, ty, tile, def, targetId, suppressDrops = false, instantVanish = false) {
   const brokenWasWorldLock = tile.extra?.kind === "lock" && WORLD_LOCK_TIER_IDS2.has(targetId);
   let unlockedIndices = [];
   if (AREA_LOCK_IDS2.has(targetId)) {
@@ -72900,17 +74112,25 @@ function finalizeTileBreak(ctx, session, world, tx, ty, tile, def, targetId, sup
     }
   }
   if (suppressDrops) {
-    const broken = makeTileChangePacket(session.netId, tx, ty, 18);
     const update = makeTileUpdatePacket(tx, ty, tile, Date.now());
-    for (const p of world.peers) {
-      p.peer.sendPacket(0, broken, true);
-      p.peer.sendPacket(0, update, true);
+    if (instantVanish) {
+      for (const p of world.peers) p.peer.sendPacket(0, update, true);
+    } else {
+      const broken = makeTileChangePacket(session.netId, tx, ty, 18);
+      for (const p of world.peers) {
+        p.peer.sendPacket(0, broken, true);
+        p.peer.sendPacket(0, update, true);
+      }
     }
     notifyRenderWorldDirty(world.name);
     return;
   }
   const breakPkt = makeTileChangePacket(session.netId, tx, ty, 18);
   for (const p of world.peers) p.peer.sendPacket(0, breakPkt, true);
+  if (def.isDoor || tile.extra?.kind === "door" || PUNCH_GATE_IDS.has(targetId) || def.actionType === 9) {
+    const vanish = makeTileUpdatePacket(tx, ty, tile, Date.now());
+    for (const p of world.peers) p.peer.sendPacket(0, vanish, true);
+  }
   if ((tile.flags & TILE_FLAG_GLUE) !== 0) {
     const gluedUpdate = makeTileUpdatePacket(tx, ty, tile, Date.now());
     for (const p of world.peers) p.peer.sendPacket(0, gluedUpdate, true);
@@ -72955,11 +74175,11 @@ function finalizeTileBreak(ctx, session, world, tx, ty, tile, def, targetId, sup
     if (mods.some((m) => m.luckyBreaks) && Math.random() < 0.1) {
       spawnOrMergeWorldDrop(world, targetId, 1, tx * 32 + 6, ty * 32 + 8, -1);
     }
-    if (Math.random() < 0.55 && def.rarity > 0) {
-      let gemAmt = Math.max(1, Math.min(25, Math.ceil((def.rarity || 1) / 3)));
+    if (Math.random() < 0.45 && def.rarity > 0) {
+      let gemAmt = rollGemDrop(def.rarity);
       const lucky = mods.some((m) => m.luckyBreaks) && Math.random() < 0.1;
       const doubled = mods.some((m) => m.doubleGemsChance && Math.random() < m.doubleGemsChance);
-      gemAmt *= lucky ? 5 : doubled ? 2 : 1;
+      gemAmt = Math.min(500, gemAmt * (lucky ? 5 : doubled ? 2 : 1));
       spawnOrMergeWorldDrop(world, GEM_ITEM_ID2, gemAmt, tx * 32 + 12, ty * 32 + 10, -1);
     }
   }
@@ -73082,6 +74302,7 @@ function onPeerDisconnect(ctx, peer) {
   const session = peer.userData;
   if (!session) return;
   peer.userData = null;
+  console.log(`[diag] disconnect ${session.account.name} netId=${session.netId} world=${session.world?.name ?? "-"}`);
   ctx.leaveCurrentWorld(session);
   ctx.sessions.delete(session);
   liveSessions.delete(session);
@@ -73195,11 +74416,6 @@ function createHttpApp(ctx, rootDir, port) {
     if (!import_node_fs13.default.existsSync(loader)) issues.push("File public/MagnoliaClient-1.50.js tidak ada. Ekstrak seluruh patch ke root repository.");
     if (!import_node_fs13.default.existsSync(wasm)) issues.push("File data/client/upstream.wasm tidak ada.");
     else if (import_node_crypto10.default.createHash("sha256").update(import_node_fs13.default.readFileSync(wasm)).digest("hex") !== CLIENT_SHA256) issues.push("File data/client/upstream.wasm tidak cocok dengan versi client yang didukung.");
-    try {
-      await dataPackage.prepare();
-    } catch (error) {
-      issues.push("Client data belum siap: " + (error instanceof Error ? error.message : String(error)) + ". Upload semua data/client/parts beserta manifest.json atau gunakan client.data asli.");
-    }
     res.status(issues.length ? 503 : 200).json({ ready: issues.length === 0, issues });
   });
   let clientPromise = null;
@@ -74120,6 +75336,7 @@ async function main() {
   process.on("SIGTERM", shutdown);
   httpServer.listen(PORT, HOST, () => {
     console.log(`[${SERVER_NAME}] Modular Server listening on http://${HOST}:${PORT}`);
+    startWorldImportWatcher(ctx);
     startDiscordPresence(() => ctx.sessions.size, ctx);
     startLocalDiscordRpc(ctx, discordConfig().clientId, discordConfig().publicBaseUrl);
   });

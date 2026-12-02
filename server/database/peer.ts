@@ -3,6 +3,7 @@ import { equippedAbilities, hasRaymanFist } from '../playmods/equipment';
 import { normalizeMods, activeMods, type TimedMod } from "../playmods/model";
 import { isSuperSupporter } from "../progression/service";
 import { normalizeProgression, type Progression } from "../progression/model";
+import { normaliseTitleState, type TitleState } from "../titles/catalog";
 import { staffInteractionReach } from "../ranks/interaction";
 import { hasPermission } from "../ranks";
 import type { RankId } from "../ranks/definitions";
@@ -98,6 +99,8 @@ export interface PlayerAccount {
   /** Friend Options: show friend online/offline notifications. */
   showFriendNotifications?: boolean;
   lastDailyReward?: number;
+  /** Epoch ms of the last world entry; shown in lock punch info. */
+  lastSeen?: number;
   personalNote?: string;
   borderColor?: string;
   bgColor?: string;
@@ -110,6 +113,8 @@ export interface PlayerAccount {
   hairColor?: number;
   eyeColor?: number;
   pupilColor?: number;
+  /** AstroVerse titles: staff-granted ids plus the equipped ids. */
+  titles?: TitleState;
   lastDailyQuestDay?: number;
   dungeonScrolls?: number;
   dungeonScrollUpdatedAt?: number;
@@ -206,14 +211,58 @@ export interface PlayerSession {
   pendingOpenTileReplay?: boolean;
   magplantRemote?: { x: number; y: number; itemId: number } | null;
   lastLockeItem?: number;
+  /** Last movement packet position whose tile was not solid (anticheat rewind target). */
+  lastSafeX?: number;
+  lastSafeY?: number;
+ /** Door warp grace: movement checks pause while the client settles after OnSetPos. */
+ warpUntil?: number;
+ /** Doors stay inert right after entering/warping/respawning so the client does not re-enter the world under itself. */
+ doorGraceUntil?: number;
+  /** Checkpoint respawn point for THIS world only; cleared when the player leaves it. */
+  checkpointWorld?: string;
+  checkpointX?: number;
+  checkpointY?: number;
   lastWrenchX?: number;
   lastWrenchY?: number;
   lastWrenchB?: number;
   lastChoosenItem?: number;
   lastChoosenNr?: number;
+  /**
+   * Ground piles the client numbers itself: server drop uid -> the uid this client
+   * actually uses for that pile (Growtopia numbers piles spawned after a join as
+   * (map object count << 16) | sequence). Collect/remove packets must speak the
+   * client's uid, so every outgoing pile packet is translated through this map.
+   */
+  dropUidAlias?: Map<number, number>;
+  /**
+   * Server drop uid -> position in the world map table this client received. The client
+   * numbers map-created piles as `(prefix << 16) | (index + 1)`; the position is frozen at
+   * map-send time, so removals keep resolving even after the server array shifts.
+   */
+  dropMapIndex?: Map<number, number>;
+  /** High 16 bits this client uses for map-created piles (learned from a take request). */
+  dropUidPrefix?: number;
+  /** Client pile uids this peer already received a collect for (stale take repeats). */
+  takenDropUids?: Set<number>;
   invis?: boolean;
   /** Guards queued /invis timelines against world/relogin races. */
   invisEpoch?: number;
+}
+
+/**
+ * Outgoing pile packets must carry the uid the receiving client knows for that pile.
+ * Piles the client numbered itself are translated through dropUidAlias; piles that
+ * arrived with the world map are addressed as (prefix << 16) | (mapIndex + 1) once that
+ * client's prefix is known. Falls back to the canonical server uid.
+ */
+export function dropUidForPeer(peer: PlayerSession, serverUid: number): number {
+  const alias = peer.dropUidAlias?.get(serverUid);
+  if (alias !== undefined) return alias;
+  const pos = peer.dropMapIndex?.get(serverUid);
+  if (pos !== undefined && peer.dropUidPrefix !== undefined) {
+    return ((peer.dropUidPrefix << 16) | (pos + 1)) >>> 0;
+  }
+  return serverUid;
 }
 
 export type TenClothingSlots = [
@@ -345,10 +394,16 @@ export function normalizeAccount(raw: Partial<PlayerAccount> & { userId: number;
     hairColor: typeof raw.hairColor === "number" ? raw.hairColor >>> 0 : undefined,
     eyeColor: typeof raw.eyeColor === "number" ? raw.eyeColor >>> 0 : undefined,
     pupilColor: typeof raw.pupilColor === "number" ? raw.pupilColor >>> 0 : undefined,
-    spawnWorld: raw.spawnWorld,
-    spawnX: raw.spawnX,
-    spawnY: raw.spawnY,
-    nickname: typeof raw.nickname === "string" ? raw.nickname.replace(/[|\r\n\0]/g, "").slice(0, 24) : undefined,
+    titles: normaliseTitleState(raw.titles),
+    lastSeen: typeof raw.lastSeen === "number" && Number.isFinite(raw.lastSeen) ? raw.lastSeen : undefined,
+    // Checkpoint respawn is per-world/session only; never restored from disk.
+ spawnWorld: undefined,
+    spawnX: undefined,
+    spawnY: undefined,
+    nickname:
+    typeof raw.nickname === "string"
+      ? raw.nickname.replace(/[^A-Za-z0-9 _]/g, "").replace(/\s+/g, " ").trim().slice(0, 24) || undefined
+      : undefined,
     backpackLevel: typeof raw.backpackLevel === "number" && raw.backpackLevel >= 1 ? Math.min(20, raw.backpackLevel) : 1,
     storedItems: Array.isArray(raw.storedItems)
       ? raw.storedItems.filter((s) => s && Number.isSafeInteger(s.itemId) && s.itemId > 0 && Number.isSafeInteger(s.count) && s.count > 0)
@@ -543,6 +598,10 @@ export function buildCharacterStateForSession(
     }
 
 
+  const eyeLensColor = session.account.pupilColor ?? 0xFFFFFFFF;
+  const eyeDropColor = session.account.eyeColor ?? 0xFFFFFFFF;
+  const eyeTint = eyeLensColor !== 0xFFFFFFFF ? eyeLensColor : eyeDropColor;
+
   return {
     netId: session.netId,
     punchEffect,
@@ -551,12 +610,13 @@ export function buildCharacterStateForSession(
     stateFlags,
     moveSpeed,
     gravity,
-    // Native Func #4565 reads the lens/pupil colour from the tank body at +12
-    // and eye lenses at +8; hair/eye-drop live at +44/+48. Omitting pupilColor
-    // previously sent 0 at +12, so the client could never tint contact lenses.
-    pupilColor: session.account.pupilColor ?? 0,
+    // Native Func #4565 stores tank body +12 into NetAvatar+1692 and eye lenses into +8;
+    // hair/eye-drop live at +44/+48. The patched eye renderer (func 1942) reads +1692 back
+    // for BOTH eye layers, so +12 carries the effective eye colour: contact lenses when the
+    // player has them, otherwise the eye drop. 0 = no dye (native white/black eyes).
+    pupilColor: eyeTint === 0xFFFFFFFF ? 0 : eyeTint,
     hairColor: session.account.hairColor ?? 0xFFFFFFFF,
     eyeDrop: session.account.eyeColor ?? 0xFFFFFFFF,
-    eyeLenses: session.account.pupilColor ?? 0,
+    eyeLenses: session.account.pupilColor ?? 0xFFFFFFFF,
   };
 }

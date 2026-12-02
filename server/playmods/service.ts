@@ -162,9 +162,10 @@ function rollPlaymodDrop(ctx:ServerContext,s:PlayerSession,itemId:number,tx:numb
  // The native OnAction handler recognizes /popcorn and starts animation 23.
  const popcorn = id === 4256, xpPotion = id === 1488, coin = id === 752;
  if(!mod&&!food&&!popcorn&&!xpPotion&&!coin){OnConsoleMessage(s,'This consumable is not implemented yet. Your item was not consumed.');return true;}
- const target=xpPotion ? s : consumableTarget(s,tx,ty),throwable=mod?.action==='throw';
+ // Experience Potion must be used on a person, exactly like every other
+ // person-targeted consumable; with nobody there it refuses and keeps the item.
+ const target=consumableTarget(s,tx,ty),throwable=mod?.action==='throw';
  if(!target&&!throwable){bubble(s,'Must be used on a person.');return true;}
- if(xpPotion && target!==s){bubble(s,'This potion can only be used on yourself.');return true;}
  if(!ctx.consumeInventoryItem(s,id,1,true,false))return true;
  if(mod?.action==='drop' && target && id!==782) rollPlaymodDrop(ctx,s,id,tx,ty);
  const now=Date.now();
@@ -231,7 +232,12 @@ function rollPlaymodDrop(ctx:ServerContext,s:PlayerSession,itemId:number,tx:numb
   }
   OnConsoleMessage(target,`You found ${ctx.itemsDb.get(prize)?.name || 'a prize'} in the popcorn!`);
  }
- if(xpPotion){bubble(s,'`5GULP! You got smarter!``',world.peers);recordProgress(ctx,s,undefined,0,10000);}
+ if(xpPotion && target){
+  // The XP goes to whoever drank it, not to whoever poured it.
+  recordProgress(ctx,target,undefined,0,10000);
+  bubble(target,'`5GULP! You got smarter!``',world.peers);
+  if(target!==s)OnConsoleMessage(s,`\`5You fed ${target.account.name} an Experience Potion.\`\``);
+ }
  // The source's "drop" random reward branch needs external max_gems data.
  // It is deliberately NOT fabricated; see consumable audit for that limitation.
  recordProgress(ctx,s,'consumables_used',1,1);

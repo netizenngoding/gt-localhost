@@ -1,7 +1,7 @@
 import { applyAreaLock, canModifyWorldTile, spawnOrMergeWorldDrop, type WorldInstance } from "../database/world";
 import type { ItemDef } from "../database/items";
 import type { ServerContext } from "../database/context";
-import type { PlayerSession } from "../database/peer";
+import { dropUidForPeer, type PlayerSession } from "../database/peer";
 import {
   makeItemRemovePacket,
   makeTileChangePacket,
@@ -202,8 +202,9 @@ export function runWorldEdit(
     const uids = new Set(picked.map((o) => o.uid));
     world.objects = world.objects.filter((o) => !uids.has(o.uid));
     for (const drop of picked) {
-      const rm = makeItemRemovePacket(drop.uid);
-      for (const p of world.peers) p.peer.sendPacket(0, rm, true);
+      for (const p of world.peers) {
+        p.peer.sendPacket(0, makeItemRemovePacket(dropUidForPeer(p, drop.uid)), true);
+      }
     }
     OnConsoleMessage(session, "Terraforming world...");
     broadcastPositionedSfx(world, session.netId, "audio/terraform.wav");

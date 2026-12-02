@@ -14,7 +14,7 @@ import {
   type WorldTile,
 } from "../proton/packet";
 import type { ItemDatabase } from "./items";
-import type { PlayerSession } from "./peer";
+import { dropUidForPeer, type PlayerSession } from "./peer";
 import { notifyRenderWorldDirty } from "../world/render_events";
 
 export interface XenoniteState {
@@ -266,8 +266,27 @@ export function serializeWorldForDisk(w: WorldInstance): PersistedWorld {
   };
 }
 
+/**
+ * Reference behaviour (AstroVerse send_fix_world, WorldInfo.h:14632-14664): on load the
+ * ground piles are renumbered sequentially and the world's drop counter is set to the
+ * pile count. The client keys/sizes its dropped-object list off that counter, so a
+ * sparse or inflated counter (a save left at 2,031,623 by an older build) makes the whole
+ * drop list unusable after a rejoin. Renumbering keeps the world map small and dense.
+ */
+export function renumberDropUids(world: WorldInstance): void {
+  const kept: WorldInstance["objects"] = [];
+  for (const o of Array.isArray(world.objects) ? world.objects : []) {
+    if (!o || typeof o !== "object") continue;
+    if (typeof o.itemId !== "number" || o.itemId <= 0) continue;
+    kept.push(o);
+  }
+  for (let i = 0; i < kept.length; i++) kept[i].uid = i + 1;
+  world.objects = kept;
+  world.lastObjectUid = kept.length;
+}
+
 export function hydrateWorldFromDisk(raw: PersistedWorld): WorldInstance {
-  return {
+  const world: WorldInstance = {
     name: raw.name,
     width: raw.width || 100,
     height: raw.height || 60,
@@ -296,6 +315,8 @@ export function hydrateWorldFromDisk(raw: PersistedWorld): WorldInstance {
     spawnY: typeof raw.spawnY === "number" ? raw.spawnY : 36 * 32,
     peers: new Set(),
   };
+  renumberDropUids(world);
+  return world;
 }
 
 export function getLockRadiusForId(lockItemId: number): number {
@@ -691,15 +712,17 @@ export function spawnOrMergeWorldDrop(
     lastAffected = existing;
 
     // Broadcast netId = -3 in-place stack count update (does NOT increment lastObjectUid!)
-    const modPkt = makeItemModifyObjectPacket(
-      existing.uid,
-      existing.itemId,
-      existing.count,
-      existing.x,
-      existing.y,
-      existing.flags
-    );
-    for (const p of world.peers) p.peer.sendPacket(0, modPkt, true);
+    for (const p of world.peers) {
+      const modPkt = makeItemModifyObjectPacket(
+        dropUidForPeer(p, existing.uid),
+        existing.itemId,
+        existing.count,
+        existing.x,
+        existing.y,
+        existing.flags
+      );
+      p.peer.sendPacket(0, modPkt, true);
+    }
   }
 
   // 2. Spawn new ground stack(s) (netId = -1) for any unmerged remainder

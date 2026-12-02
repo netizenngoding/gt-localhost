@@ -4,7 +4,7 @@ import { toggleHiddenStaff } from "../ranks/staff_hidden";
 import type { ServerContext } from "../database/context";
 import type { PlayerSession } from "../database/peer";
 import { generateFreshWorld } from "../database/world";
-import { buildCharacterStateForSession } from "../database/peer";
+import { buildCharacterStateForSession, dropUidForPeer } from "../database/peer";
 import { togglePermanentMod } from "../playmods/service";
 import { effectiveSkin } from "../playmods/model";
 import { makeSetCharacterStatePacket, makeTextPacket, makeVariantPacket, makeParticleEffectPacket, makeItemRemovePacket, NET_MESSAGE_GAME_MESSAGE } from "../proton/packet";
@@ -383,8 +383,9 @@ export function handleGtps3Admin(ctx: ServerContext, session: PlayerSession, cmd
       const removed = world.objects.slice();
       world.objects = [];
       for (const drop of removed) {
-        const rmPkt = makeItemRemovePacket(drop.uid);
-        for (const p of world.peers) p.peer.sendPacket(0, rmPkt, true);
+        for (const p of world.peers) {
+          p.peer.sendPacket(0, makeItemRemovePacket(dropUidForPeer(p, drop.uid)), true);
+        }
       }
       OnConsoleMessage(session, `>> Removed all ${removed.length} dropped items.`);
       ctx.dirty = true;

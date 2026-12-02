@@ -4,6 +4,7 @@ import { SERVER_NAME } from "./config/branding";
 import http from "node:http";
 import { WebSocketServer } from "ws";
 import { ServerContext } from "./database/context";
+import { startWorldImportWatcher } from "./commands/world_file";
 import { ItemDatabase } from "./database/items";
 import { onPeerConnect, onPeerDisconnect, onPeerReceive } from "./eventType";
 import { createHttpApp } from "./https/routes";
@@ -115,6 +116,7 @@ async function main(): Promise<void> {
 
   httpServer.listen(PORT, HOST, () => {
     console.log(`[${SERVER_NAME}] Modular Server listening on http://${HOST}:${PORT}`);
+    startWorldImportWatcher(ctx);
     startDiscordPresence(() => ctx.sessions.size, ctx);
     startLocalDiscordRpc(ctx, discordConfig().clientId, discordConfig().publicBaseUrl);
   });

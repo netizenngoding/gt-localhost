@@ -25,13 +25,13 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   makeInventoryPacket,
+  makeItemDropPacket,
   makeModifyInventoryPacket,
   makeParticleEffectPacket,
   makeSetCharacterStatePacket,
   makeTileUpdatePacket,
   makeVariantPacket,
   makeWorldMapPacket,
-  makeItemModifyObjectPacket,
   TILE_FLAG_OPEN,
 } from "../proton/packet";
 import {
@@ -58,6 +58,7 @@ import {
   generateFreshWorld,
   hydrateWorldFromDisk,
   logCctvEvent,
+  renumberDropUids,
   serializeWorldForDisk,
   type PersistedWorld,
   type WorldInstance,
@@ -115,6 +116,7 @@ export class ServerContext {
   public readonly ranks: RankService;
   private saveTimer: NodeJS.Timeout | null = null;
   private worldSaveTimer: NodeJS.Timeout | null = null;
+  private playersSaveTimer: NodeJS.Timeout | null = null;
 
   constructor(itemsDb: ItemDatabase, rootDir: string) {
     this.itemIcons = new ItemIconRenderer(itemsDb, rootDir);
@@ -192,9 +194,9 @@ export class ServerContext {
             for (const tile of world.tiles) {
               if (tile.fg && !this.itemsDb.get(tile.fg)) { tile.fg = 0; tile.extra = undefined; tile.damage = 0; tile.flags = 0; }
               if (tile.bg && !this.itemsDb.get(tile.bg)) tile.bg = 0;
-              // A Steam Stomper only carries 0x40 while it is pressed for a fraction of a
-              // second; if a save or a crash caught it mid-press the block would load
-              // flattened forever, which is exactly what looked like "ga balik normal".
+              // Older server builds used 0x40 as a Stomper press pulse. The native client's
+              // 500 ms frame is local to its collision handler; strip that legacy pulse so a
+              // save or crash cannot load the Stomper in the stale flattened frame.
               if (tile.fg === 3270 && (tile.flags & 0x40) !== 0) { tile.flags &= ~0x40; this.dirty = true; }
               // Migrate paintings saved before the portrait hat/hair slots were split:
               // headwear used to sit in the tinted c_hair field and inherited Hair Dye.
@@ -203,6 +205,9 @@ export class ServerContext {
               }
             }
             world.objects = world.objects.filter(obj => !!this.itemsDb.get(obj.itemId));
+            // Keep pile uids dense after the item-id filter so the world map's drop
+            // counter always equals the visible pile count (see renumberDropUids).
+            renumberDropUids(world);
             this.worlds.set(world.name.toUpperCase(), world);
           }
         }
@@ -272,6 +277,21 @@ export class ServerContext {
       if (this.dirty) this.savePersistentState();
     }, Math.max(0, delayMs));
     if (this.worldSaveTimer.unref) this.worldSaveTimer.unref();
+  }
+
+  /**
+   * Coalesce frequent small player mutations (gem pickups) into one disk write.
+   * Writing players.json synchronously on every gem made walking over a pile
+   * stutter; the 15s autosave alone is too slow if the server exits right after.
+   */
+  public requestPlayersSave(delayMs = 1500): void {
+    this.dirty = true;
+    if (this.playersSaveTimer) return;
+    this.playersSaveTimer = setTimeout(() => {
+      this.playersSaveTimer = null;
+      if (this.dirty) this.savePlayersNow();
+    }, Math.max(0, delayMs));
+    if (this.playersSaveTimer.unref) this.playersSaveTimer.unref();
   }
 
   public savePersistentState(): void {
@@ -362,7 +382,8 @@ export class ServerContext {
     session: PlayerSession,
     itemId: number,
     qty: number,
-    syncClient = true
+    syncClient = true,
+    persistNow = true
   ): number {
     if (!Number.isSafeInteger(qty) || qty <= 0 || itemId <= 0 || itemId === 6 || !this.itemsDb.get(itemId)) return 0;
     const inv = session.account.inventory;
@@ -379,7 +400,7 @@ export class ServerContext {
     }
     if (added > 0) {
       this.dirty = true;
-      this.savePlayersNow();
+      if (persistNow) this.savePlayersNow();
       if (syncClient) {
         if (session.world) {
           session.peer.sendPacket(0, makeModifyInventoryPacket(itemId, added, 0), true);
@@ -602,6 +623,8 @@ export class ServerContext {
     opts?: { doorId?: string; entrySfx?: string; fromDoor?: boolean }
   ): void {
     const fromDoor = opts?.fromDoor === true;
+    // Lock punch info shows the owner's last play date.
+    session.account.lastSeen = Date.now();
     const destination = worldDestination(rawWorldName);
     if (destination.kind === "exit") { this.exitToWorldSelect(session); return; }
     if (destination.kind === "invalid") {
@@ -705,13 +728,18 @@ export class ServerContext {
     console.log(`[door] warp ${session.account.name} @${world.name} -> ${Math.floor(x / 32)},${Math.floor(y / 32)}`);
     session.x = x;
     session.y = y;
+ // A door warp is a legitimate teleport: move the anticheat baseline with it and
+ // leave movement unchecked for a moment, otherwise the first packet after the
+ // OnSetPos gets rewound as a noclip teleport.
+ session.lastSafeX = x;
+ session.lastSafeY = y;
+ session.warpUntil = Date.now() + 1500;
+ session.doorGraceUntil = Date.now() + 1200;
     const netId = session.netId;
     const doorDelay = 250;
     session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", { type: "i32", value: 1 }], netId, doorDelay), true);
     session.peer.sendPacket(0, makeVariantPacket(["OnSetPos", { type: "vec2", x, y }], netId, doorDelay), true);
-    if (!session.invis) {
-      session.peer.sendPacket(0, makeVariantPacket(["OnPlayPositioned", "audio/door_open.wav"], netId, doorDelay), true);
-    }
+     // Sound already played by useDoorTile; a second packet doubled it.
     session.peer.sendPacket(0, makeVariantPacket(["OnZoomCamera", { type: "f32", value: 10000 }, { type: "i32", value: 1000 }], -1, doorDelay), true);
     for (const p of world.peers) {
       if (p === session) continue;
@@ -734,6 +762,20 @@ export class ServerContext {
     entrySfx: string,
     announceEntry: boolean
   ): void {
+    // Relog / reconnect that raced the disconnect broadcast can leave an older session
+    // of the same account standing in a world. That duplicate is what players saw as a
+    // second avatar of themselves; evict it (and tell the world it left) before joining.
+    for (const other of Array.from(this.sessions)) {
+      if (other === session || other.account.userId !== session.account.userId) continue;
+      const otherWorld = other.world;
+      if (otherWorld) {
+        otherWorld.peers.delete(other);
+        other.world = null;
+        broadcastOnRemove(otherWorld, other);
+        notifyRenderWorldDirty(otherWorld.name, other.account.userId);
+      }
+      this.sessions.delete(other);
+    }
     session.world = world;
     session.hp = 100;
     session.lastHazardHitAt = 0;
@@ -754,6 +796,17 @@ export class ServerContext {
       ...(session.account.recentWorlds || []).filter((n) => n !== world.name),
     ].slice(0, 8);
 
+    // Saved drops ride INSIDE the map packet (dense uid = index + 1, lastObjectUid = drop count),
+    // exactly like the reference snapshot builds it. No spawn packet is replayed afterwards, so
+    // the piles exist the moment the world finishes loading and the native "just dropped"
+    // animation / object_spawn2.wav never plays on join.
+    // Freeze each pile's position in the map table this client is about to parse: the client
+    // numbers map-created piles as (prefix << 16) | (position + 1), and every later collect /
+    // modify / remove packet has to speak that same number (see dropUidForPeer).
+    session.dropMapIndex = new Map(world.objects.map((o, i) => [o.uid, i]));
+    session.dropUidAlias = undefined;
+    session.dropUidPrefix = undefined;
+    session.takenDropUids = undefined;
     session.peer.sendPacket(
       0,
       makeWorldMapPacket(
@@ -761,6 +814,9 @@ export class ServerContext {
         world.width,
         world.height,
         world.tiles,
+        // Saved drops travel inside the map itself: the client creates them with the world and
+        // they are painted by the drop pass with a zero timer, i.e. already lying on the floor
+        // (no spawn packet, no object_spawn2.wav, no pop-in).
         world.objects,
         world.lastObjectUid,
         world.weatherId,
@@ -769,20 +825,8 @@ export class ServerContext {
       true
     );
     console.log(`[enter] map sent @${world.name} ${world.width}x${world.height} tiles=${world.tiles.length} objects=${world.objects.length}`);
-    // Existing saved drops predate the foreground flag. Send one in-place
-    // modify so they also render above avatars; after this they are stored
-    // with the flag and future joins need no extra packets.
-    const legacyDrops = world.objects.filter((o) => (o.flags & 1) !== 1);
-    for (const drop of legacyDrops) {
-      drop.flags |= 1;
-      session.peer.sendPacket(
-        0,
-        makeItemModifyObjectPacket(drop.uid, drop.itemId, drop.count, drop.x, drop.y, drop.flags),
-        true
-      );
-    }
-    if (legacyDrops.length > 0) this.dirty = true;
-    console.log(`[enter] drops done @${world.name} legacy=${legacyDrops.length}`);
+    // No drop packets on join: the map table above carries them, so nothing is re-spawned and
+    // the native drop animation / object_spawn2.wav never fires when a world loads.
     // The emscripten client applies OnSetClothing by toggling the inventory slot's equip
     // bit that the inventory packet just wrote. In the same tick the inventory is still
     // unparsed, so every slot is dropped and the avatar renders naked (bald + white skin)
@@ -792,7 +836,8 @@ export class ServerContext {
     // exist yet ("Unable to find entity to remove"), which on slower machines
     // escalates to a fatal C++ exception and drops the player out of the world.
     // Let the world finish loading, then spawn and only afterwards sync state.
-    const spawnAfterMap = setTimeout(() => {
+    console.log(`[diag] enter ${session.account.name} world=${world.name} netId=${session.netId} pos=${Math.floor(session.x)},${Math.floor(session.y)}`);
+ const spawnAfterMap = setTimeout(() => {
       if (session.world !== world) return;
       console.log(`[enter] spawn tick @${world.name}`);
       OnSpawn(session, session, true);
@@ -808,10 +853,22 @@ export class ServerContext {
         this.sendCharacterState(session);
         // Play the entry door sound at the joiner's avatar for everyone (incl.
         // self); the avatar exists by now so the netId resolves.
-        if (!session.invis) broadcastPositionedSfx(world, session.netId, entrySfx, 250);
-      }, 220);
+        if (!session.invis) broadcastPositionedSfx(world, session.netId, entrySfx, 250, session);
+        // The web client resolves clothing icons from the inventory packet, which it
+        // parses lazily. On slow machines the first OnSetClothing lands before the
+        // slots exist, so the avatar stays white/bald until something forces a redraw.
+        // Re-send inventory + clothing once more after the client settles: the same
+        // packets are idempotent, they only re-equip what the account already owns.
+        const lateClothingSync = setTimeout(() => {
+          if (session.world !== world) return;
+          // Clothing only: re-sending the whole inventory here meant the client
+          // parsed the item list a second time mid-stand, which froze the frame.
+          session.peer.sendPacket(0, buildSetClothingPacket(session, this.itemsDb, false), true);
+        }, 260);
+        if (lateClothingSync.unref) lateClothingSync.unref();
+      }, 80);
       if (stateAfterSpawn.unref) stateAfterSpawn.unref();
-    }, 220);
+    }, 80);
     if (spawnAfterMap.unref) spawnAfterMap.unref();
     // Gates, doors, jammers and weather machines keep their open bit on the tile, but the
     // client only re-reads that bit from a tile update, so replay every open tile right
@@ -986,6 +1043,15 @@ export class ServerContext {
     // Door shut plays at the leaver's avatar for everyone still in the world.
     broadcastPositionedSfx(world, session.netId, "audio/door_shut.wav");
     session.pullGeneration=(session.pullGeneration||0)+1; session.pullUntil=0; session.pullImmuneUntil=0;
+    // Checkpoint respawn only exists while the player stays in the world that set it.
+    if (session.account.spawnWorld === world.name) {
+      session.account.spawnWorld = undefined;
+      session.account.spawnX = undefined;
+      session.account.spawnY = undefined;
+    }
+    session.checkpointWorld = undefined;
+    session.checkpointX = undefined;
+    session.checkpointY = undefined;
     session.brb = false;
     session.iconState = 0;
     session.lastIconStatePacket = undefined;
@@ -1038,6 +1104,7 @@ export class ServerContext {
     session.lastHazardHitAt = 0;
     session.lastHazardRegenAt = 0;
     session.respawnUntil = Date.now() + 1000;
+    session.doorGraceUntil = Date.now() + 1500;
     const generation = session.respawnGeneration = (session.respawnGeneration || 0) + 1;
     const valid = () => session.world === world && session.netId === netId && session.respawnGeneration === generation && this.sessions.has(session);
     session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", {type:"i32",value:2}], netId), true);
@@ -1048,8 +1115,6 @@ export class ServerContext {
     // dying peer; the teleport sound is broadcast to everyone in the world.
     if (!isSpike) session.peer.sendPacket(0, makeVariantPacket(["OnKilled"], netId), true);
     session.peer.sendPacket(0, makeVariantPacket(["OnSetPos", {type:"vec2", x:spawn.x, y:spawn.y}], netId, 2000), true);
-    const pearl = makeVariantPacket(["OnSetPearl", {type:"i32", value:100}], netId, 2000);
-    session.peer.sendPacket(0, pearl, true);
     for (const p of world.peers) p.peer.sendPacket(0, makeVariantPacket(["OnPlayPositioned", "audio/teleport.wav"], netId, 2020), true);
     session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", {type:"i32",value:0}], netId, 2000), true);
     setTimeout(() => {
@@ -1057,6 +1122,33 @@ export class ServerContext {
     }, 1000).unref();
   }
 
+  /**
+   * Re-sends this player's current world map without making them leave it (same netId).
+   * A door that refuses entry leaves the client stuck on its "Entering world..." overlay;
+   * only a completed world load takes that overlay away, so replay the map in place.
+   */
+  public resyncWorldToPlayer(session: PlayerSession): void {
+    const world = session.world;
+    if (!world) return;
+    const netId = session.netId;
+    session.peer.sendPacket(
+      0,
+      makeWorldMapPacket(world.name, world.width, world.height, world.tiles, world.objects, world.lastObjectUid, world.weatherId, Date.now()),
+      true
+    );
+    setTimeout(() => {
+      if (session.world !== world || session.netId !== netId) return;
+      OnSpawn(session, session, true);
+      this.sendInventory(session, false);
+      this.syncWorldPeersForJoiner(session);
+      broadcastSetClothing(world, session, this.itemsDb, false);
+      this.schedulePostSpawnSkinSync(session, world, session.netId);
+      OnSetBux(session);
+      this.sendCharacterState(session);
+      session.peer.sendPacket(0, makeVariantPacket(["OnSetPos", { type: "vec2", x: session.x, y: session.y }], netId), true);
+      session.doorGraceUntil = Date.now() + 1200;
+    }, 260).unref?.();
+  }
   public sendCustomVariant(session: PlayerSession, fnName: string, ...args: string[]): void {
     session.peer.sendPacket(
       0,

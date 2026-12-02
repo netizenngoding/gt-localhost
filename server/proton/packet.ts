@@ -155,12 +155,33 @@ export function parseKvText(text: string): Record<string, string> {
 
 // Growtopia MAKE_RGBA(r, g, b, a) = (b << 24) | (g << 16) | (r << 8) | a  (0xBBGGRRAA)
 // Verified against ReGrowtopia-1.50.wasm Func #2569 @ 9508..9828 & Func #1513.
-export const DEFAULT_SKIN_COLOR = 0x8295c4ff >>> 0; // 2190853119 (natural Growtopia skin tone, palette swatch 4)
+export const DEFAULT_SKIN_COLOR = 0x8295c3ff >>> 0; // 2190853119 (#c39582, natural growtopian tone = palette swatch 4)
 
-// Exact Options "skin color" palette shipped by the patched client (func 2569 swatch list,
-// 7 Growtopian tones + 7 supporter tones + 4 Super Supporter tones). Keep this list in sync
+// Exact Options "skin color" palette shipped by the patched client (func 2569 swatch chain:
+// 8 growtopian tones + 6 supporter tones + the 4 Super Supporter tones the patch appends,
+// drawn as the native 7/7/4 grid). The hexes are the live palette of setplannergt.com
+// (Skin #1..#18), so dialog, planner and server agree bit for bit. Keep this list in sync
 // with the palette patch in server/client/patch-client.ts or taps get rejected.
 export const ALLOWLISTED_SKIN_COLORS: readonly number[] = [
+  0x505c78ff >>> 0, // #785c50  Skin #1
+  0x647296ff >>> 0, // #967264  Skin #2
+  0x788ab4ff >>> 0, // #b48a78  Skin #3
+  0x8295c3ff >>> 0, // #c39582  Skin #4
+  0x96ace1ff >>> 0, // #e1ac96  Skin #5
+  0xaac3ffff >>> 0, // #ffc3aa  Skin #6
+  0xb4ceffff >>> 0, // #ffceb4  Skin #7
+  0xc8e5ffff >>> 0, // #ffe5c8  Skin #8
+  0xa3ddb1ff >>> 0, // #b1dda3  Unlockable #9
+  0xc5c241ff >>> 0, // #41c2c5  Unlockable #10
+  0x2b4bd7ff >>> 0, // #d74b2b  Unlockable #11
+  0x2a8a41ff >>> 0, // #418a2a  Unlockable #12
+  0xd551a9ff >>> 0, // #a951d5  Unlockable #13
+  0xf0f0f0ff >>> 0, // #f0f0f0  Unlockable #14
+  0xd27a3cff >>> 0, // #3c7ad2  Unlockable #15
+  0xefcbb1ff >>> 0, // #b1cbef  Unlockable #16
+  0x0b94ffff >>> 0, // #ff940b  Unlockable #17
+  0x5032ffa0 >>> 0, // #ff3250 @ 63% alpha  Unlockable #18 (translucent, like the planner)
+  // Legacy palette values still saved on older accounts; accepted so re-picking keeps working.
   0x515c78ff >>> 0,
   0x637297ff >>> 0,
   0x798ab5ff >>> 0,
@@ -173,13 +194,10 @@ export const ALLOWLISTED_SKIN_COLORS: readonly number[] = [
   0xc6c241ff >>> 0,
   0x2a4bd7ff >>> 0,
   0x2a8941ff >>> 0,
-  0xd551a9ff >>> 0,
-  0xf0f0f0ff >>> 0,
   0xd37a3dff >>> 0,
-  0xefcbb1ff >>> 0,
-  0x0b94ffff >>> 0,
   0x412ba3ff >>> 0,
-  // Legacy palette values still saved on older accounts; accepted so re-picking keeps working.
+  0x5032ffff >>> 0, // #ff3250 opaque (pre-translucency pick)
+  0x32ca57ff >>> 0, // #57ca32 stock supporter green
   0x505c74ff >>> 0,
   0x647292ff >>> 0,
   0x788aa8ff >>> 0,
@@ -392,6 +410,30 @@ export function makeSetCharacterStatePacket(p: CharacterStateParams): Buffer {
   });
 }
 
+// PACKET_CALL_FUNCTION CharacterState ping, the one the reference server emits around
+// level-ups and achievement announcements:
+//   NetID:-1|CharacterState:8            <- OnTalkBubble / achievement
+//   NetID:-1|CharacterState:8|PlantingTree:-1  <- level up
+// The character state is the extended-data payload (u32 8), plus -1 for the planting
+// tree field when the capture carries it. The client uses it to flash the avatar.
+export function makeCharacterStatePingPacket(netId: number, withPlantingTree = false): Buffer {
+  const chunks: Buffer[] = [];
+  const state = Buffer.allocUnsafe(4);
+  state.writeUInt32LE(8, 0);
+  chunks.push(state);
+  if (withPlantingTree) {
+    const tree = Buffer.allocUnsafe(4);
+    tree.writeInt32LE(-1, 0);
+    chunks.push(tree);
+  }
+  return buildTankPacket({
+    type: PACKET_CALL_FUNCTION,
+    netId: netId >>> 0,
+    flags: TANK_FLAG_EXTENDED,
+    extendedData: Buffer.concat(chunks),
+  });
+}
+
 // ReGrowtopia-1.50 WASM Func #320: distinct native audio + visual effects.
 export const NATIVE_EFFECT_LEVEL_UP = 46;
 export const NATIVE_EFFECT_ACHIEVEMENT = 48;
@@ -478,14 +520,16 @@ export function makeItemDropPacket(
   x: number,
   y: number,
   objFlags = DROPPED_ITEM_FOREGROUND_FLAG,
-  throwerNetId = -1
+  throwerNetId = -1,
+  spawnNet = -1
 ): Buffer {
   return buildTankPacket({
     type: PACKET_ITEM_CHANGE_OBJECT,
-    objType: (objFlags | DROPPED_ITEM_FOREGROUND_FLAG) & 0xff,
+    // 1:1 with Wish-PS/GTPS3 dropas_(): objType is the raw flags byte it sends (val2 = 0).
+    objType: objFlags & 0xff,
     // netId MUST be -1: any netId >= 0 is a collect for the client (uid = value)
     // and never spawns a visible ground object (matches GTPS3 dropas_ / Func #1737).
-    netId: -1,
+    netId: spawnNet,
     targetNetId: throwerNetId,
     floatVar: count,
     value: itemId,
@@ -506,7 +550,7 @@ export function makeItemModifyObjectPacket(
 ): Buffer {
   return buildTankPacket({
     type: PACKET_ITEM_CHANGE_OBJECT,
-    objType: (objFlags | DROPPED_ITEM_FOREGROUND_FLAG) & 0xff,
+    objType: objFlags & 0xff,
     netId: -3,
     targetNetId: uid,
     floatVar: newCount,
@@ -562,6 +606,8 @@ export interface DonationEntry {
 }
 
 export type TileExtra =
+  /** Verbatim extra bytes copied from a real world dump (type byte included). */
+  | { kind: "raw"; hex: string }
   | {
       kind: "door";
       label: string;
@@ -614,6 +660,8 @@ export interface WorldTile {
   parentIndex: number;
   flags: number;
   extra?: TileExtra | SeedExtra;
+  /** Tile imported byte-for-byte from a captured world dump: serialize the geometry verbatim. */
+  verbatim?: boolean;
   damage?: number;
   lastHitMs?: number;
   lastPunchWeatherMs?: number;
@@ -660,7 +708,23 @@ const PAINTING_EASEL_IDS = new Set([3528]); // actionType=76
 export function serializeSingleTile(tile: WorldTile, nowMs: number): Buffer {
   // Note: do NOT strip TILE_FLAG_EXTRA_VISUAL (0x0040) unconditionally because 0x0040 is also
   // TILE_FLAG_OPEN (doors, checkpoints, active weather machines). Strip only for vending/sucker below.
+  if (tile.verbatim || (tile.extra && tile.extra.kind === "raw")) {
+    // Byte-exact replay of a captured world dump: fg u16, bg u16, parent u16, flags u16, then the
+    // extra payload exactly as the source server sent it. The 1.50 client picks an extra's layout
+    // from the foreground item, so any byte we add or drop here desyncs every following tile.
+    const payload = Buffer.from(tile.extra && tile.extra.kind === "raw" ? tile.extra.hex : "", "hex");
+    const verbatim = Buffer.allocUnsafe(8 + payload.length);
+    verbatim.writeUInt16LE(tile.fg & 0xffff, 0);
+    verbatim.writeUInt16LE(tile.bg & 0xffff, 2);
+    verbatim.writeUInt16LE(tile.parentIndex & 0xffff, 4);
+    verbatim.writeUInt16LE(tile.flags & 0xffff, 6);
+    payload.copy(verbatim, 8);
+    return verbatim;
+  }
   let flags = tile.flags & ~(TILE_FLAG_HAS_EXTRA | TILE_FLAG_SEED | TILE_FLAG_HAS_WLS);
+  // Stomper animation is a client-local 500 ms collision timer, not the OPEN flag. Mask the
+  // legacy server pulse here too, so stale/in-memory state can never force the static pressed frame.
+  if (tile.fg === 3270) flags &= ~TILE_FLAG_OPEN;
   let extraBuf: Buffer | null = null;
   let omitExtraFlag = false;
 
@@ -679,14 +743,18 @@ export function serializeSingleTile(tile: WorldTile, nowMs: number): Buffer {
           ? `${destination.split(":")[0]}...`
           : destination
         : "";
-      const lb = Buffer.from(String(tile.extra.label || fallback), "utf8");
+      // White doors and doors ticked "Is open to public" are open. Every other door is
+      // locked to visitors, so its label is drawn in red (the client colours the label text
+      // from the leading colour code) and its extra carries the 0x08 locked bit.
+      const isOpen = tile.fg === 6 || (tile.flags & TILE_FLAG_PUBLIC) !== 0;
+      const labelText = String(tile.extra.label || fallback);
+      const shown = labelText;
+      const lb = Buffer.from(shown, "utf8");
       extraBuf = Buffer.allocUnsafe(1 + 2 + lb.length + 1);
       extraBuf[0] = 1;
       extraBuf.writeUInt16LE(lb.length, 1);
       lb.copy(extraBuf, 3);
-      // 0x08 is the client's "locked to visitors" bit: white doors and public doors are open.
-      extraBuf[3 + lb.length] =
-        tile.fg === 6 || (tile.flags & TILE_FLAG_PUBLIC) !== 0 ? 0x00 : 0x08;
+      extraBuf[3 + lb.length] = isOpen ? 0x00 : 0x08;
     } else if (tile.extra.kind === "sign") {
       // AstroVerse WorldInfo.h:14032-14040 writes type 2 + u16 length + text + a zeroed 4-byte
       // trailer (it advances 7 + len and stores int16 0 at the end). The trailer is the client's
@@ -1042,6 +1110,10 @@ export function makeWorldMapPacket(
     tileChunks.push(serializeSingleTile(tiles[i], nowMs));
   }
 
+  // Dropped-object table follows the reference snapshot byte for byte: no padding at all between
+  // the last tile and the table, then u32 count, u32 lastUid, 16-byte records (u16 item, f32 x,
+  // f32 y, u16 count, u32 uid) and the 6-byte weather tail. Any pad inserted here shifts the table
+  // and the client rebuilds garbage objects (invisible piles) instead of the saved ones.
   const objBuf = Buffer.alloc(8 + objects.length * 16 + 6);
   objBuf.writeUInt32LE(objects.length, 0);
   objBuf.writeUInt32LE(lastObjectUid >>> 0, 4);
@@ -1051,13 +1123,10 @@ export function makeWorldMapPacket(
     objBuf.writeUInt16LE(o.itemId & 0xffff, base + 0);
     objBuf.writeFloatLE(o.x, base + 2);
     objBuf.writeFloatLE(o.y, base + 6);
-    // The map record's 16-bit count shares the native WorldDrop layout with
-    // count (low byte) + foreground/special flag (high byte). Ground stacks
-    // never exceed 200, so the high byte is free to carry the flag.
-    const mapFlags = (o.flags ?? DROPPED_ITEM_FOREGROUND_FLAG) | DROPPED_ITEM_FOREGROUND_FLAG;
-    objBuf.writeUInt16LE((o.count & 0xff) | ((mapFlags & 0xff) << 8), base + 10);
+    objBuf.writeUInt16LE(o.count & 0xffff, base + 10);
     objBuf.writeUInt32LE(o.uid >>> 0, base + 12);
   }
+  // Weather tail, same six bytes the working snapshot sends: u16 weather, u16 0, u16 weather.
   const wOff = 8 + objects.length * 16;
   objBuf.writeUInt16LE(weatherId & 0xffff, wOff + 0);
   objBuf.writeUInt16LE(0, wOff + 2);

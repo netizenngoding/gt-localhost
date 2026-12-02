@@ -11,6 +11,8 @@ import { canSeeInvisChat } from "../ranks/visibility";
 import { dispatchCommand } from "../commands";
 import { activeMods } from "../playmods/model";
 import { recordPlayerChatSmiley } from "../world/avatar_emotes";
+import { progression } from "../progression/service";
+import { stripLockedGrowmojis } from "../progression/growmoji-levels";
 
 export function handleInput(
   ctx: ServerContext,
@@ -52,9 +54,13 @@ export function handleInput(
     }
   }
 
-  const clean = sanitizeChatText(trimmed, 120);
+  // Locked growmojis: typed below their level they do nothing at all (same rule as
+  // the consumable items), so the face, the bubble glyph and the emote state stay put.
+  const { text: typed, blocked } = stripLockedGrowmojis(trimmed, progression(session.account).level);
+  if (blocked.length > 0 && !typed.trim()) return;
+  const clean = sanitizeChatText(typed, 120);
   if (!clean) return;
-  recordPlayerChatSmiley(ctx, session, trimmed, true);
+  recordPlayerChatSmiley(ctx, session, typed, true);
   if (session.brb || session.iconState === 1) {
     session.brb = false;
     broadcastIconState(world, session, 0, true);

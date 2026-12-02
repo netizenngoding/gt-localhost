@@ -61,6 +61,6 @@ export function handleEnterGame(ctx: ServerContext, session: PlayerSession): voi
     RequestGazette(session);
     // Play the login choir once on entering the game, not on every Gazette open.
     OnPlayPositioned(session, "audio/choir.wav", 400);
-  }, 1200);
+  }, 400);
   afterWorldLoad.unref?.();
 }

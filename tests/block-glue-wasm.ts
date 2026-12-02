@@ -7,6 +7,8 @@ import { patchClient } from "../server/client/patch-client";
 const input = fs.readFileSync("data/client/upstream.wasm");
 const result = patchClient(input, false);
 assert(WebAssembly.validate(new Uint8Array(result)), "patched WASM must validate");
+assert(!result.includes(Buffer.from("20052a02b401430000c8425e450d00", "hex")), "native Stomper speed gate must be relaxed");
+assert(result.includes(Buffer.from("20052a02b40143000000005e450d00", "hex")), "native Stomper must retain its local press/timer path");
 
 // The glue pass is an appended function; the early terrain renderer (4240) calls
 // it right before its successful return, so the quads are queued after the

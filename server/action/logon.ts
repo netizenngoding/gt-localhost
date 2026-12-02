@@ -116,11 +116,15 @@ function createSessionForAccount(
 ): PlayerSession {
   ctx.ranks.apply(account);
   // Disconnect any stale duplicate session using the exact same account
+  // Reconnect safety: a reconnecting client can reuse the same ENet peer, so the old
+  // session has to be evicted even when the peer object is identical - otherwise its
+  // avatar stays in the world beside the new one as a second, unclothed twin.
   for (const existingSession of Array.from(ctx.sessions)) {
-    if (existingSession.account.userId === account.userId && existingSession.peer !== peer) {
-      ctx.leaveCurrentWorld(existingSession);
-      ctx.sessions.delete(existingSession);
-      liveSessions.delete(existingSession);
+    if (existingSession.account.userId !== account.userId) continue;
+    ctx.leaveCurrentWorld(existingSession);
+    ctx.sessions.delete(existingSession);
+    liveSessions.delete(existingSession);
+    if (existingSession.peer !== peer) {
       existingSession.peer.userData = null;
       existingSession.peer.sendDisconnect();
     }

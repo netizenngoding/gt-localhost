@@ -27,7 +27,7 @@ const defs: Record<number, any> = {
 };
 const ctx: any = { dirty: false, itemsDb: { get: (id: number) => defs[id] },
   consumeInventoryItem(_s: any, id: number, n: number) { const slot = s.account.inventory.find((i: any) => i.itemId === id); if (!slot || slot.count < n) return false; slot.count -= n; return true; },
-  savePlayersNow() {}, findAccountByUserId() { return null; } };
+  savePlayersNow() {}, requestPlayersSave() {}, findAccountByUserId() { return null; } };
 function use(id: number) { handleTileChangeRequest(ctx, s, { value: id, punchX: x, punchY: y } as any); }
 function effectPackets() { return sent.filter(p => p[4] === PACKET_ITEM_EFFECT).length; }
 function count(id: number) { return s.account.inventory.find((i: any) => i.itemId === id).count; }

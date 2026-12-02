@@ -92,6 +92,7 @@ async function main(): Promise<void> {
     rootDir: process.cwd(),
     itemsDb: { get: (id: number) => defs[id] },
     savePlayersNow() {},
+    requestPlayersSave() {},
     findAccountByUserId() { return null; },
     savePersistentState() {},
     sendInventory() {},
@@ -120,8 +121,8 @@ async function main(): Promise<void> {
     handleTileActivateRequest(ctx, s, { punchX: x, punchY: y } as any);
     return s;
   }
-  /** A block counts as "open" whether it is a Steam Spikes/Stomper pulse (0x40) or a Steam Door
-   * (TILEFLAG_OPEN put on the wire as 0x00400000 - the client's own door bit). */
+  /** A block counts as "open" for generic steam devices (0x40) or a Steam Door
+   * (TILEFLAG_OPEN stored server-side as 0x00400000). */
   function openFlag(x: number, y: number): boolean {
     const flags = world.tiles[y * world.width + x].flags;
     return (flags & 0x0040) !== 0 || (flags & 0x00400000) !== 0;
@@ -269,24 +270,34 @@ async function main(): Promise<void> {
   owner.x = 10 * 32;
   owner.y = 10 * 32;
 
-  // 6c. The Steam Stomper has to be stomped: walking through it must not fire anything.
+  // 6c. Position-only movement must not fake a Stomper press. The native collision path
+  // starts the 500 ms local frame/bounce first, then sends a tile-activate request to the server.
   const smY = 20;
-  world.tiles[smY * world.width + 80].fg = STOMPER;
-  world.tiles[(smY + 1) * world.width + 80].fg = STEAM_DOOR;
+  const smX = 80;
+  const stomperIndex = smY * world.width + smX;
+  world.tiles[stomperIndex].fg = STOMPER;
+  world.tiles[(smY + 1) * world.width + smX].fg = STEAM_DOOR;
   const stomper = makeSession(310);
-  stomper.x = 80 * 32;
+  stomper.x = smX * 32;
   stomper.y = smY * 32;
   world.peers.add(stomper);
+  sent.length = 0;
   maybeSteamStep(ctx, stomper, 0);
+  maybeSteamStep(ctx, stomper, -120);
+  maybeSteamStep(ctx, stomper, 120);
   await settle();
-  assert.equal(openFlag(80, smY + 1), false, "walking through the stomper does not fire it");
-  maybeSteamStep(ctx, stomper, -12);
+  assert.equal(openFlag(smX, smY + 1), false, "position updates alone never fake a Stomper press");
+  assert.equal(bursts().length, 0, "position-only Stomper overlaps do not create a shadow-only puff");
+  handleTileActivateRequest(ctx, stomper, { punchX: smX, punchY: smY } as any);
   await settle();
-  assert.equal(openFlag(80, smY + 1), true, "jumping on the stomper fires it");
-  assert.equal((world.tiles[smY * world.width + 80].flags & 0x0040) !== 0, true, "the stomper presses down while it fires");
+  assert.equal(openFlag(smX, smY + 1), true, "the native tile-activate request still fires the connected steam");
+  assert.equal((world.tiles[stomperIndex].flags & 0x0040) !== 0, false, "the server does not use OPEN as a Stomper animation flag");
+  assert.equal(
+    sent.map(parseTankPacket).some((p) => p?.type === 5 && p.punchX === smX && p.punchY === smY),
+    false,
+    "the server does not resend the Stomper tile and overwrite its client-local timer"
+  );
   world.peers.delete(stomper);
-  await sleep(500);
-  assert.equal((world.tiles[smY * world.width + 80].flags & 0x0040) !== 0, false, "the stomper rises again");
 
   // 7. The wave travels one tile at a time, and every burst is netID 0 (AstroVerse).
   assert.equal(steamTravelMsPerTile(), 0, "the batch scenarios flatten the wave");
@@ -493,6 +504,8 @@ async function main(): Promise<void> {
   assert.equal(ssuBytes[11], 0, "SSU extra pad byte");
   assert.equal(ssuBytes[12], 0, "SSU extra pad byte");
   assert.equal(ssuBytes.readUInt16LE(6) & 0x0001, 0x0001, "SSU tile carries TILE_FLAG_HAS_EXTRA");
+  const stomperBytes = serializeSingleTile({ fg: STOMPER, bg: 0, parentIndex: 0, flags: 0x0040 } as any, Date.now());
+  assert.equal(stomperBytes.readUInt16LE(6) & 0x0040, 0, "a stale OPEN pulse is never serialized for the Stomper");
   const dirtBytes = serializeSingleTile({ fg: 2, bg: 14, parentIndex: 0, flags: 0 } as any, Date.now());
   assert.equal(dirtBytes.length, 8, "plain block stays 8 bytes");
 

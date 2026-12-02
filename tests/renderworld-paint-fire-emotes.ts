@@ -74,6 +74,7 @@ async function main() {
     savePlayersNow() {
       saves++;
     },
+    requestPlayersSave() {},
   };
   const session: PlayerSession = {
     peer: { sendPacket() {} } as any,

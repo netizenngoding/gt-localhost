@@ -380,8 +380,21 @@ const DISPLAY_BLOCK_TINTS: ReadonlyArray<readonly [number, number, number]> = [
   [0xa1, 0xa1, 0xa1], // 7: #a1a1a1 (actionType 37 crystal)
 ];
 
-// Func 886:6650..6734: animated steam items use visualEffect=26 for steam animation instead of a +1 sheet-row sub-layer
-const STEAM_VE26_ITEMS = new Set([3262, 3264, 3266, 3268, 3496, 3498, 3558, 3772]);
+// visualEffect=26 uses an additional sprite-sheet row in the static RenderWorld too.
+// Steam machines use that row for their mechanical pieces (e.g. Steam Revolver levers,
+// piston rods and bellows rails); omitting it leaves the base tile looking incomplete.
+export function hasVisualEffectSublayer(itemId: number, visualEffect: number, tileFlags = 0): boolean {
+  if (visualEffect !== 26) return false;
+  // Steam Spikes (3772) only shows its white spike row when 0x40 is set (spikes raised).
+  // Keep the sublayer for other visualEffect=26 machines regardless of their state flag.
+  return itemId !== 3772 || (tileFlags & TILE_FLAG_OPEN) !== 0;
+}
+
+export function hasOpenStateSpriteFrame(itemId: number, actionType: number): boolean {
+  // Steam Spikes' actionType=45 dx+1 frame at atlas cell (3,8) is an Atomic Fireball.
+  // The real raised-spike art is the separate visualEffect=26 row at cell (2,9).
+  return itemId !== 3772 && [2, 9, 13, 26, 31, 45, 51, 56, 77, 126].includes(actionType);
+}
 
 function getDisplayBlockTintRgb(
   ctx: ServerContext,
@@ -484,7 +497,7 @@ function computeSpreadOffset(
   x: number,
   y: number,
   selfId: number,
-  meta: RawItemSpriteMeta,
+  meta: Pick<RawItemSpriteMeta, "spreadType">,
   isBg: boolean
 ): [number, number] {
   const sp = meta.spreadType;
@@ -543,6 +556,11 @@ function computeSpreadOffset(
     return [x & 1, 0];
   }
   return [0, 0];
+}
+
+/** Steam Tubes use a separate 47-cell frame atlas starting one cell after their pipe sprite. */
+export function computeSteamTubeFrameOffset(world: WorldInstance, x: number, y: number): [number, number] {
+  return computeSpreadOffset(world, x, y, 3260, { spreadType: 2 }, false);
 }
 
 function computeOverlayBitmask47(
@@ -2077,8 +2095,8 @@ function getTileCanvas(
         dy = 0;
       }
     } else if ((tile.flags & TILE_FLAG_OPEN) !== 0) {
-      // Open doors/gates/switches use +1 frame if available
-      if ([2, 9, 13, 26, 31, 45, 51, 56, 77, 126].includes(meta.actionType)) {
+      // Open doors/gates/switches use +1 frame when that item defines a valid open-state sprite.
+      if (hasOpenStateSpriteFrame(itemId, meta.actionType)) {
         const openCell = getItemCellCanvas(ctx, meta, dx + 1, dy);
         if (openCell) dx += 1;
       }
@@ -2094,6 +2112,30 @@ function getTileCanvas(
     }
     if (!canvas) canvas = getItemIconCanvas(ctx, itemId);
     if (!canvas) return null;
+  }
+
+  let steamTubeFrameKey = "";
+  if (!isBg && itemId === 3260 && sheetRowOffset === 0) {
+    const [frameDx, frameDy] = computeSteamTubeFrameOffset(world, x, y);
+    // The Steam Tubes pipe sprite is at (7,0); its 47-tile copper frame atlas starts at (8,0).
+    const frameCellDx = frameDx + 1;
+    const frame = getItemCellCanvas(ctx, meta, frameCellDx, frameDy);
+    if (frame) {
+      const compositeKey = `steam-tubes:${dx},${dy}:${frameCellDx},${frameDy}`;
+      let composite = cellCanvasCache.get(compositeKey) ?? null;
+      if (!cellCanvasCache.has(compositeKey)) {
+        composite = createCanvas(canvas.width, canvas.height);
+        const compositeCtx = composite.getContext("2d");
+        compositeCtx.drawImage(canvas, 0, 0);
+        compositeCtx.drawImage(frame, 0, 0);
+        cellCanvasCache.set(compositeKey, composite);
+        boundCache(cellCanvasCache, 4096);
+      }
+      if (composite) {
+        canvas = composite;
+        steamTubeFrameKey = `:steam-frame=${frameCellDx},${frameDy}`;
+      }
+    }
   }
 
   const displayTint =
@@ -2119,7 +2161,7 @@ function getTileCanvas(
     }
     canvas = tintCanvas(
       canvas,
-      `tile:${itemId}:${dx},${dy + sheetRowOffset}:d=${darken ? 1 : 0}`,
+      `tile:${itemId}:${dx},${dy + sheetRowOffset}:d=${darken ? 1 : 0}${steamTubeFrameKey}`,
       tr,
       tg,
       tb
@@ -2134,7 +2176,7 @@ function getTileCanvas(
     itemId === 4700;
   const flipX = canFlip && (tile.flags & TILE_FLAG_FLIPPED) !== 0;
 
-  return { canvas, flipX, cellKey: `${itemId}:${dx},${dy + sheetRowOffset}` };
+  return { canvas, flipX, cellKey: `${itemId}:${dx},${dy + sheetRowOffset}${steamTubeFrameKey}` };
 }
 
 function drawTransformed(
@@ -3176,7 +3218,7 @@ function renderWorldBaseLayer(
         drawSeedOrTree(ctx, g, t, tx, ty, tile, nowMs, true);
         continue;
       }
-      if (meta.visualEffect === 26 && !STEAM_VE26_ITEMS.has(t.fg)) {
+      if (hasVisualEffectSublayer(t.fg, meta.visualEffect, t.flags)) {
         const backRes = getTileCanvas(ctx, world, tx, ty, t.fg, t, false, false, 1);
         if (backRes) {
           const backSh = silhouetteShadow(backRes.canvas, `fgsh:${backRes.cellKey}`);
@@ -3243,7 +3285,7 @@ function renderWorldBaseLayer(
           if (t.extra?.kind === "display") {
             drawDisplayBlockUnderlay(ctx, g, t, ox, oy, tile);
           }
-          if (meta && meta.visualEffect === 26 && !STEAM_VE26_ITEMS.has(t.fg)) {
+          if (meta && hasVisualEffectSublayer(t.fg, meta.visualEffect, t.flags)) {
             const backRes = getTileCanvas(ctx, world, tx, ty, t.fg, t, false, isBedrockRow, 1);
             if (backRes) {
               drawTransformed(g, backRes.canvas, ox, oy, tile, tile, backRes.flipX);
@@ -3329,7 +3371,7 @@ function renderWorldBaseLayer(
       if (t.extra?.kind === "display") {
         drawDisplayBlockUnderlay(ctx, g, t, ox, oy, tile);
       }
-      if (meta.visualEffect === 26 && !STEAM_VE26_ITEMS.has(t.fg)) {
+      if (hasVisualEffectSublayer(t.fg, meta.visualEffect, t.flags)) {
         const backRes = getTileCanvas(ctx, world, tx, ty, t.fg, t, false, isBedrockRow, 1);
         if (backRes) {
           drawTransformed(g, backRes.canvas, ox, oy, tile, tile, backRes.flipX);

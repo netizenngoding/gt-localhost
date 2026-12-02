@@ -1,8 +1,11 @@
 import { hasRaymanFist, hasEnhancedDigging } from "../playmods/equipment";
+import { DYE_SPEC, resolveDyeColor, type DyeKind } from "./dye-color";
+import { wrenchPathBlocked } from "./anticheat";
 import { hasPermission } from "../ranks";
 import { activeMods } from "../playmods/model";
 import { infectByPunch, useConsumable } from "../playmods/service";
-import { recordProgress } from "../progression/service";
+import { recordProgress, progression } from "../progression/service";
+import { growmojiItemLevel } from "../progression/growmoji-levels";
 import { farmingXp } from "../progression/model";
 import { staffInteractionReach } from "../ranks/interaction";
 import { recordPlayerEmoteAction } from "../world/avatar_emotes";
@@ -51,7 +54,7 @@ import {
   ITEM_FLAG_NO_SEED,
   type ItemDef
 } from "../database/items";
-import { clearSessionMagplantLink, setSessionMagplantLink, type PlayerSession } from "../database/peer";
+import { clearSessionMagplantLink, dropUidForPeer, setSessionMagplantLink, type PlayerSession } from "../database/peer";
 import {
   applyAreaLock,
   canManageVending,
@@ -82,6 +85,7 @@ import {
 import { DialogBuilder } from "../tools/create_dialog";
 import { nameColorOf } from "../ranks";
 import { stripGtColors } from "../tools/string";
+import { decoratedName } from "../ranks";
 import {
   openAdventureGatewayDialog,
   openDoorSettingsDialog,
@@ -142,10 +146,44 @@ import { findCombinerRecipe, GTPS3_FISHING_LOOT } from "../database/recipes";
 import { toggleWearableItem } from "./item_activate";
 
 const GEM_ITEM_ID = 112;
+
+/**
+ * GTPS3/AstroVerse gem drop: the amount is rolled against a per-block maximum taken
+ * from the item's rarity (rand() % (max_gems + 1) in server_pool.h), then the world
+ * drop helper splits it into the native denominations 100/50/10/5/1. That is what makes
+ * 100-gem purple piles possible: a dirt block can only ever pay one yellow gem, while a
+ * rarity-100 block can drop a purple pile.
+ */
+export function rollGemDrop(rarity: number): number {
+  // Rare payout so purple (100-gem) piles show up even in ordinary dirt worlds;
+  // 100 is exactly one purple gem, about 1 purple per ~75 broken blocks.
+  if (Math.random() < 0.03) return 100;
+  // Rare blocks pay a wide range so a single break can reach the 100-gem pile
+  // (purple): rarity 65 -> up to 130, rarity 100 -> up to 200, capped at 250.
+  const maxGems = Math.max(1, Math.min(250, Math.round((rarity || 1) * 2)));
+  return 1 + Math.floor(Math.random() * maxGems);
+}
 const AREA_LOCK_IDS = new Set([202, 204, 206, 4994]);
 // Gates that open and shut when punched. They are actionType 31, the same type as
 // Adventure Item pickups and traps, so the gates are listed by id instead.
 const PUNCH_GATE_IDS = new Set([598, 4352, 4710, 4744, 6104, 10060]);
+
+// worlds.json is serialized whole; doing that inside a punch handler stalled the
+// event loop and made punches land long after the player stopped punching.
+const WORLD_SAVE_TIMERS = new Map<string, NodeJS.Timeout>();
+function scheduleWorldSave(ctx: ServerContext, worldName: string): void {
+  if (WORLD_SAVE_TIMERS.has(worldName)) return;
+  const timer = setTimeout(() => {
+    WORLD_SAVE_TIMERS.delete(worldName);
+    try {
+      ctx.savePersistentState();
+    } catch {
+      ctx.dirty = true;
+    }
+  }, 2000);
+  if (timer.unref) timer.unref();
+  WORLD_SAVE_TIMERS.set(worldName, timer);
+}
 const WORLD_LOCK_TIER_IDS = new Set([
   242, 1796, 2408, 2950, 4428, 4802, 5260, 5814, 5980, 7188, 8470, 9640,
   10410, 11550, 11586, 11902, 12654, 13200, 13636, 14296, 14536, 14538, 16014,
@@ -260,8 +298,55 @@ function lockedMessage(
       }
     }
   }
-  const name = (ctx.findAccountByUserId(id)?.name || "someone").replace(/[^A-Za-z0-9_]/g, "");
-  return "That area is owned by `w" + name + "``";
+  const owner = ctx.findAccountByUserId(id);
+  const name = owner ? decoratedName(owner) : "`wsomeone";
+  return "That area is owned by " + name + "``";
+}
+
+const WRENCH_MAX_TILES = 3;
+
+function relativeDayText(ts: number | undefined | null): string | null {
+  if (!ts || ts <= 0) return null;
+  const days = Math.floor((Date.now() - ts) / 86_400_000);
+  if (days <= 0) return "today";
+  return days === 1 ? "1 day ago" : `${days} days ago`;
+}
+
+// Growtopia lock punch bubble: <owner>'s Small Lock. (No access) (Last played N days ago)
+// plus who else with access played recently; replaces the generic area-owned text.
+function lockPunchMessage(ctx: ServerContext, tile: WorldTile, itemId: number): string {
+  const extra = tile.extra?.kind === "lock" ? tile.extra : undefined;
+  const owner = extra ? ctx.findAccountByUserId(extra.ownerUserId) : undefined;
+  const lockName = stripGtColors(ctx.itemsDb.get(itemId)?.name || "Lock");
+  const ownerName = owner ? decoratedName(owner) : "someone";
+  // GT colours: lock name gold (`$), period back to white, "No access" red.
+  let msg = ownerName + "'s `$" + lockName + "`w. (`4No access`w)";
+  const played = relativeDayText(owner?.lastSeen);
+  if (played) msg += ` (Last played ${played})`;
+  let latest = 0;
+  for (const id of extra?.adminIds ?? []) {
+    const admin = ctx.findAccountByUserId(id);
+    if (admin?.lastSeen && admin.lastSeen > latest) latest = admin.lastSeen;
+  }
+  const adminPlayed = relativeDayText(latest);
+  if (adminPlayed) msg += ` (Someone with access to the lock played ${adminPlayed})`;
+  return msg;
+}
+const LOCK_DECAY_DAYS = 180;
+
+// Growtopia: an area lock (Small/Big/Huge/Builder's) decays when the owner and every
+// player with access have been offline for 180 consecutive days. Any player may then
+// punch it apart, and the decayed lock does not drop.
+function lockDecayDays(ctx: ServerContext, tile: WorldTile): number | null {
+  if (tile.extra?.kind !== "lock") return null;
+  let newest = 0;
+  for (const id of [tile.extra.ownerUserId, ...tile.extra.adminIds]) {
+    const seen = ctx.findAccountByUserId(id)?.lastSeen ?? 0;
+    if (seen > newest) newest = seen;
+  }
+  if (!newest) return null;
+  const days = Math.floor((Date.now() - newest) / 86_400_000);
+  return days >= LOCK_DECAY_DAYS ? days : null;
 }
 
 /**
@@ -269,24 +354,6 @@ function lockedMessage(
  * Runs before the placement branch: these are actionType 8 consumables, and the
  * old placement fallthrough let them be placed as ordinary blocks.
  */
-const DYE_SPEC: Record<number, [number, number, number, number, boolean]> = {
-  3822: [0x0000ffff, 16, -16, -16, false],
-  3824: [0x00ff00ff, -16, 16, -16, false],
-  3826: [0xff0000ff, -16, -16, 16, false],
-  3828: [0x000000ff, -16, -16, -16, false],
-  3830: [0xffffffff, 32, 32, 32, true],
-  5458: [0x0000ffff, 16, -16, -16, false],
-  5460: [0x00ff00ff, -16, 16, -16, false],
-  5462: [0xff0000ff, -16, -16, 16, false],
-  5464: [0x000000ff, -16, -16, -16, false],
-  5466: [0xffffffff, 32, 32, 32, true],
-  6760: [0x0000ffff, 32, -16, -16, false],
-  6762: [0x00ff00ff, -16, 32, -16, false],
-  6764: [0xff0000ff, -16, -16, 32, false],
-  6766: [0x000000ff, -32, -32, -32, false],
-  6768: [0xffffffff, 32, 32, 32, true],
-};
-
 function useDyeItem(
   ctx: ServerContext,
   session: PlayerSession,
@@ -298,7 +365,7 @@ function useDyeItem(
   playerTileY: number
 ): boolean {
   const isHair = HAIR_DYE_ITEMS.has(itemId);
-  const kind: "hair" | "drops" | "lenses" = isHair ? "hair" : itemId >= 6760 ? "lenses" : "drops";
+  const kind: DyeKind = isHair ? "hair" : itemId >= 6760 ? "lenses" : "drops";
   const spec = DYE_SPEC[itemId];
   if (!spec) return false;
   const pTileX = Math.floor(playerTileX);
@@ -324,12 +391,11 @@ function useDyeItem(
     );
     return true;
   }
-  const [targetColorRaw, baseDr, baseDg, baseDb, isCleaner] = spec;
-  const targetColor = targetColorRaw >>> 0;
+  const isCleaner = spec[4];
   const curRaw =
     kind === "hair" ? session.account.hairColor : kind === "drops" ? session.account.eyeColor : session.account.pupilColor;
-  const cur = (curRaw && curRaw !== 0 ? curRaw : 0xffffffff) >>> 0;
-  if (cur === targetColor) {
+  const { targetColor, nextColor: rampedColor, alreadyAtTarget } = resolveDyeColor(kind, curRaw, spec);
+  if (alreadyAtTarget) {
     const alreadyMsg =
       kind === "hair"
         ? isCleaner ? "Your hair is already clean!" : "Your hair is already that color!"
@@ -339,14 +405,10 @@ function useDyeItem(
     OnTalkBubble(session, session.netId, alreadyMsg, 0, true);
     return true;
   }
-  let dr = baseDr, dg = baseDg, db = baseDb;
-  if (kind === "lenses" && !isCleaner && cur === 0xffffffff) { dr *= 9; dg *= 9; db *= 9; }
-  // Little-endian uint32 colour: [0]=A, [1]=R, [2]=G, [3]=B.
-  const a = cur & 0xff || 0xff;
-  const r = Math.max(0, Math.min(255, ((cur >>> 8) & 0xff) + dr));
-  const g = Math.max(0, Math.min(255, ((cur >>> 16) & 0xff) + dg));
-  const b = Math.max(0, Math.min(255, ((cur >>> 24) & 0xff) + db));
-  const nextColor = (((b << 24) | (g << 16) | (r << 8) | a) >>> 0);
+  // Hair dye keeps the GT ramp ("may require multiple applications"). Eye drops and
+  // contact lenses snap to the item colour in one use: the ramp on an already dark eye
+  // colour moved by 16 per use, so the eyes looked unchanged.
+  const nextColor = kind === "hair" ? rampedColor : targetColor;
   if (!ctx.consumeInventoryItem(session, itemId, 1, true)) return true;
   if (kind === "hair") {
     session.account.hairColor = nextColor;
@@ -357,11 +419,11 @@ function useDyeItem(
     OnTalkBubble(session, session.netId, isCleaner ? "Your hair got cleaner!" : "You dyed your hair!", 0, true);
   } else if (kind === "drops") {
     session.account.eyeColor = nextColor;
-    broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
+    // Silent: the eye drops / lens sound was the shared use_lock click and players asked
+    // for no audio on these consumables at all.
     OnTalkBubble(session, session.netId, isCleaner ? "Your eyes got cleaner!" : "You used eye drops!", 0, true);
   } else {
     session.account.pupilColor = isCleaner && nextColor === 0xffffffff ? 0 : nextColor;
-    broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
     OnTalkBubble(
       session,
       session.netId,
@@ -552,7 +614,9 @@ function usePaintBucket(
     tile.flags = (tile.flags & ~TILE_FLAG_PAINT_MASK) | bits;
   }
 
-  broadcastPositionedSfx(world, session.netId, "audio/use_lock.wav");
+  // AstroVerse WorldInfo.h:28234-28380 plays NO sound for paint buckets: only the
+  // colour particle (packet type 17) and the tile update go out. Adding a
+  // use_lock.wav here made painting sound like placing a lock.
   broadcastTileUpdate(ctx, world, tx, ty, tile);
   broadcastPaintParticle(world, tx, ty, PAINT_PARTICLE_COLOR[itemId] ?? 0);
   return true;
@@ -580,6 +644,23 @@ function doorDialogZoom(session: PlayerSession): void {
  *  - the destination is "WORLD" or "WORLD:ID", ":ID" stays in this world and an empty
  *    destination re-enters this world at the white door.
  */
+/**
+ * A door use starts the client transition (the "Entering world..." panel) before the
+ * server decides anything. Refusing the door has to close that transition the same way a
+ * real door warp does (freeze -> position -> zoom -> unfreeze) and tell the client the
+ * entry failed, otherwise the panel is left spinning forever.
+ */
+function answerDoorDenied(session: PlayerSession, bubble?: string): void {
+  if (bubble) OnTalkBubble(session, session.netId, bubble, 0, true);
+  const netId = session.netId;
+  // AstroVerse answers a refused DOOR jump with the freeze/zoom/freeze dance and nothing
+  // else; OnFailedToEnterWorld is for the world-select path and leaves the door box up
+  // forever (see cantEnter in context.ts).
+  session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", { type: "i32", value: 1 }], netId, 250), true);
+  session.peer.sendPacket(0, makeVariantPacket(["OnSetPos", { type: "vec2", x: session.x, y: session.y }], netId, 250), true);
+  session.peer.sendPacket(0, makeVariantPacket(["OnZoomCamera", { type: "f32", value: 10000 }, { type: "i32", value: 1000 }], -1, 250), true);
+  session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", { type: "i32", value: 0 }], netId, 250), true);
+}
 export function useDoorTile(
   ctx: ServerContext,
   session: PlayerSession,
@@ -589,7 +670,18 @@ export function useDoorTile(
   ty: number
 ): boolean {
   const now = Date.now();
-  if (now - (lastDoorUseAt.get(session) ?? 0) < DOOR_USE_COOLDOWN_MS) return true;
+  // Right after entering/warping/respawning the avatar sits on the white door and the
+  // client fires an activation; acting on it reloaded the world under the player.
+  // Never swallow a door activation: the client already opened its transition panel, so
+  // every early return has to answer with a finished (non-travelling) transition.
+  if (tile.fg === 6 && session.doorGraceUntil && now < session.doorGraceUntil) {
+    answerDoorDenied(session);
+    return true;
+  }
+  if (now - (lastDoorUseAt.get(session) ?? 0) < DOOR_USE_COOLDOWN_MS) {
+    answerDoorDenied(session);
+    return true;
+  }
   lastDoorUseAt.set(session, now);
 
   // The white door always exits to the world select menu.
@@ -603,8 +695,9 @@ export function useDoorTile(
   const isPublic = (tile.flags & TILE_FLAG_PUBLIC) !== 0;
   const hasAccess = canModifyWorldTile(session, world, tile, tx, ty, "wrench");
   if (!isPublic && !hasAccess) {
-    OnTalkBubble(session, session.netId, "The door is locked.", 0, true);
+    console.log(`[door] denied ${session.account.name} @${world.name} ${tx},${ty} fg=${tile.fg}`);
     OnPlayPositioned(session, "audio/punch_locked.wav");
+    answerDoorDenied(session, "The door is locked.");
     return true;
   }
 
@@ -632,8 +725,8 @@ export function useDoorTile(
     return true;
   }
 
-  OnPlayPositioned(session, "audio/door_open.wav");
-  ctx.travelThroughDoor(session, String(door?.destination || ""));
+   OnPlayPositioned(session, "audio/door_open.wav");
+ ctx.travelThroughDoor(session, String(door?.destination || ""));
   return true;
 }
 
@@ -644,8 +737,23 @@ export function handleTileActivateRequest(
 ): void {
   const world = session.world;
   if (!world) return;
+
   const tx = tank.punchX ?? -1;
   const ty = tank.punchY ?? -1;
+  
+  // Right after a respawn the avatar stands on the spawn door tile. The client asks to
+  // activate it while the world is still re-settling, and acting on it then re-loaded
+  // the world under the player and crashed the client. Hold the request until the
+  // respawn freeze is over, then run it once.
+  if (session.respawnUntil && Date.now() < session.respawnUntil) {
+    const delay = session.respawnUntil - Date.now() + 60;
+    const queuedWorld = world;
+    setTimeout(() => {
+      if (session.world !== queuedWorld) return;
+      handleTileActivateRequest(ctx, session, tank);
+    }, delay).unref?.();
+    return;
+  }
   if (tx < 0 || tx >= world.width || ty < 0 || ty >= world.height) return;
 
   const tile = world.tiles[ty * world.width + tx];
@@ -659,9 +767,18 @@ export function handleTileActivateRequest(
 
   if (tile.fg === 6 || def?.isDoor) {
     if (tile.fg === 6) {
-      // A white door is activated only while the avatar's center is in its tile.
-      if (Math.floor((session.x + 10) / 32) !== tx || Math.floor((session.y + 15) / 32) !== ty) return;
-    } else if (Math.abs(session.x + 10 - (tx * 32 + 16)) > 48 || Math.abs(session.y + 15 - (ty * 32 + 16)) > 64) return;
+      // A white door is activated only while the avatar's center is in its tile. Spamming a
+      // door makes the client ask for a tile the avatar has already walked off, and the
+      // client already opened its "Entering world" box for that request, so answer with a
+      // finished transition instead of silently dropping it.
+      if (Math.floor((session.x + 10) / 32) !== tx || Math.floor((session.y + 15) / 32) !== ty) {
+        answerDoorDenied(session);
+        return;
+      }
+    } else if (Math.abs(session.x + 10 - (tx * 32 + 16)) > 48 || Math.abs(session.y + 15 - (ty * 32 + 16)) > 64) {
+      answerDoorDenied(session);
+      return;
+    }
     useDoorTile(ctx, session, world, tile, tx, ty);
     return;
   }
@@ -673,17 +790,19 @@ export function handleTileActivateRequest(
   // AstroVerse server_pool.h:927-946 (PACKET_TILE_ACTIVATE_REQUEST, BlockTypes::CHECKPOINT).
   if (def?.isCheckpoint) {
     if (session.invis) return;
+    // Checkpoint respawn is kept in memory only (never written to players.json) and is
+    // cleared the moment the player leaves this world (see leaveCurrentWorld).
     session.account.spawnWorld = world.name;
     session.account.spawnX = tx * 32;
     session.account.spawnY = ty * 32;
-    ctx.savePlayersNow();
+    session.checkpointWorld = world.name;
     // AstroVerse keeps c_x/c_y on the peer and answers SetRespawnPos(netID, tileIndex, 0).
     session.peer.sendPacket(
       0,
       makeVariantPacket(["SetRespawnPos", { type: "i32", value: tx + ty * world.width }], session.netId),
       true
     );
-    OnConsoleMessage(session, "`2Checkpoint saved!``");
+    // No chat message: touching a checkpoint only saves the respawn point.
     return;
   }
 
@@ -805,6 +924,52 @@ export function handleTileChangeRequest(
 
   // 1. Wrench (id 32)
   if (itemId === 32) {
+    // Anticheat: the wrench only reaches a few tiles and needs a clear line of sight.
+    const px = Math.floor(playerTileX);
+    const py = Math.floor(playerTileY);
+    const tileGap = Math.max(Math.abs(tx - px), Math.abs(ty - py));
+    if (
+      !hasPermission(session.account, "debug") &&
+      (tileGap > WRENCH_MAX_TILES || (tileGap > 1 && wrenchPathBlocked(world, px, py, tx, ty)))
+    ) {
+      OnPlayPositioned(session, "audio/punch_locked.wav");
+      OnTalkBubble(session, session.netId, "Something is blocking the way, get closer.", 0, true);
+      return;
+    }
+    // GT: a lock you don't own or have access to can't be picked at all.
+    if (tile.extra?.kind === "lock" && !hasPermission(session.account, "moderate")) {
+      const uid = session.account.userId;
+      if (tile.extra.ownerUserId !== uid && !tile.extra.adminIds.includes(uid)) {
+        OnPlayPositioned(session, "audio/punch_locked.wav");
+        OnTalkBubble(session, session.netId, "I'm `4unable `wto pick the lock.", 0, true);
+        return;
+      }
+    }
+    // Wrenching empty air, or the tile you are standing on (wrenching yourself), is not a
+    // build action: GT stays silent there and never reports who owns the area.
+    if (!tile.fg && !tile.bg) return;
+    const standingHere = Math.floor(playerTileX) === tx && Math.floor(playerTileY) === ty;
+    // Blocks anyone may use in a locked world open their public dialog instead of the owner
+    // message: vending machines (buy), donation boxes, mailboxes, bulletin boards, display
+    // shelves/blocks, mannequins and portraits.
+    const publicWrench =
+      tile.fg === 2978 ||
+      tile.fg === 9268 ||
+      tile.fg === 2946 ||
+      DONATION_BOX_IDS.has(tile.fg) ||
+      MAILBOX_IDS.has(tile.fg) ||
+      BULLETIN_BOARD_IDS.has(tile.fg) ||
+      DISPLAY_SHELF_IDS.has(tile.fg) ||
+      MANNEQUIN_IDS.has(tile.fg) ||
+      PORTRAIT_IDS.has(tile.fg);
+    // GT: wrenching anything you have no access to only reports the owner - except your own
+    // tile, which says nothing at all.
+    if (!publicWrench && !canModifyWorldTile(session, world, tile, tx, ty, "wrench")) {
+      if (standingHere) return;
+      OnPlayPositioned(session, "audio/punch_locked.wav");
+      OnTalkBubble(session, session.netId, lockedMessage(ctx, world, tile, tx, ty, "wrench", session.account.userId), 0, true);
+      return;
+    }
     if (tile.extra?.kind === "door") {
       if (!canModifyWorldTile(session, world, tile, tx, ty, "wrench")) {
         OnTalkBubble(session, session.netId, lockedMessage(ctx, world, tile, tx, ty, "wrench", session.account.userId), 0, true);
@@ -997,11 +1162,17 @@ export function handleTileChangeRequest(
           drop.count -= reqCount;
           if (drop.count <= 0) {
             world.objects = world.objects.filter(o => o.uid !== drop.uid);
-            const rmPkt = makeItemRemovePacket(drop.uid);
-            for (const p of world.peers) p.peer.sendPacket(0, rmPkt, true);
+            for (const p of world.peers) {
+              p.peer.sendPacket(0, makeItemRemovePacket(dropUidForPeer(p, drop.uid)), true);
+            }
           } else {
-            const modPkt = makeItemModifyObjectPacket(drop.uid, drop.itemId, drop.count, drop.x, drop.y, drop.flags);
-            for (const p of world.peers) p.peer.sendPacket(0, modPkt, true);
+            for (const p of world.peers) {
+              p.peer.sendPacket(
+                0,
+                makeItemModifyObjectPacket(dropUidForPeer(p, drop.uid), drop.itemId, drop.count, drop.x, drop.y, drop.flags),
+                true
+              );
+            }
           }
         }
         spawnOrMergeWorldDrop(world, recipe.result[0], recipe.result[1], tx * 32 + 16, ty * 32 + 16, session.netId);
@@ -1083,13 +1254,10 @@ export function handleTileChangeRequest(
         if (opening) tile.flags |= TILE_FLAG_OPEN;
         else tile.flags &= ~TILE_FLAG_OPEN;
         ctx.dirty = true;
-        // Save the world right away, not on the 15s autosave: players close the client
-        // right after toggling a gate and expect it to still be open next login.
-        try {
-          ctx.savePersistentState();
-        } catch {
-          ctx.dirty = true;
-        }
+        // Never block the punch on a full worlds.json serialize: that froze the whole
+        // server for a moment on every gate toggle, so queued punches kept landing
+        // after the player let go. Persist a couple of seconds later instead.
+        scheduleWorldSave(ctx, world.name);
         broadcastTileUpdate(ctx, world, tx, ty, tile);
         notifyRenderWorldDirty(world.name);
         // The puncher's client is still playing its own punch animation for this gate and can
@@ -1198,8 +1366,34 @@ export function handleTileChangeRequest(
           (bt.fg === 4994 &&
             bt.extra?.kind === "lock" &&
             ((bt.extra.settings & 0x80) !== 0 || bt.extra.adminIds.includes(session.account.userId)));
+        // A decayed area lock can be punched apart by anyone; it never drops.
+        const decayDays = AREA_LOCK_IDS.has(bId) ? lockDecayDays(ctx, bt) : null;
+        if (decayDays !== null) {
+          const decayedOwner = bt.extra?.kind === "lock" ? ctx.findAccountByUserId(bt.extra.ownerUserId) : undefined;
+          // Vanish instantly, no break animation, no drops.
+          finalizeTileBreak(ctx, session, world, bx, by, bt, bDef, bId, true, true);
+          const who = decayedOwner ? decoratedName(decayedOwner) : "someone";
+          // Talk bubbles and the console render the reset code differently:
+          // `w in a bubble, `o in chat.
+          broadcastTalkBubble(
+            world,
+            session.netId,
+            "`5INACTIVELOCK: `w" + who + "'s `wlock `4disintegrates `wdue to last playing `5" + decayDays + "`w days ago",
+            0,
+            true
+          );
+          broadcastConsoleMessage(
+            world,
+            "`5INACTIVELOCK: `o" + who + "'s `olock `4disintegrates `odue to last playing `5" + decayDays + "`o days ago"
+          );
+          return false;
+        }
         OnPlayPositioned(session, "audio/punch_locked.wav");
-        OnTalkBubble(session, session.netId, lockedMessage(ctx, world, bt, bx, by, "break", session.account.userId), 0, true);
+        // Punching a protected block is silent in GT; only the lock itself reports
+        // its owner and last-played date.
+        if (bt.extra?.kind === "lock" || bDef.isLock) {
+          OnTalkBubble(session, session.netId, lockPunchMessage(ctx, bt, bId), 0, true);
+        }
         if (allowBuildLockPunch) {
           const dmgPkt = buildTankPacket({
             type: PACKET_TILE_APPLY_DAMAGE,
@@ -1606,6 +1800,14 @@ export function handleTileChangeRequest(
   } else {
     // 1. Growmoji consumable items (GTPS3 World.h:22206-22227)
     if (GROWMOJI_ITEMS.has(itemId)) {
+      // Level gate: below the required level nothing happens and the item is not
+      // spent. Same tiers the Growmojis dialog shows (progression/growmoji-levels).
+      const needLevel = growmojiItemLevel(itemId);
+      const playerLevel = progression(session.account).level;
+      if (playerLevel < needLevel) {
+        OnConsoleMessage(session, `\`4You need to be level ${needLevel} to use this Growmoji.\`\``);
+        return;
+      }
       ctx.consumeInventoryItem(session, itemId, 1, true);
       OnEmoticonDataChanged(session, true);
       return;
@@ -1887,9 +2089,7 @@ function harvestWorldTree(
 
   const gemChance = rarity <= 1 ? 0.35 : Math.min(0.95, 0.45 + rarity * 0.02);
   if (Math.random() < gemChance) {
-    const maxGems = Math.max(1, Math.min(25, Math.ceil(rarity / 4)));
-    const gemCount = 1 + Math.floor(Math.random() * maxGems);
-    spawnOrMergeWorldDrop(world, GEM_ITEM_ID, gemCount, tx * 32 + 10, ty * 32 + 8, -1);
+    spawnOrMergeWorldDrop(world, GEM_ITEM_ID, rollGemDrop(rarity), tx * 32 + 10, ty * 32 + 8, -1);
   }
 }
 
@@ -1907,7 +2107,9 @@ function finalizeTileBreak(
   tile: WorldTile,
   def: ItemDef,
   targetId: number,
-  suppressDrops = false
+  suppressDrops = false,
+  /** Skip the break animation packet so the tile just vanishes. */
+  instantVanish = false
 ): void {
   const brokenWasWorldLock =
     tile.extra?.kind === "lock" && WORLD_LOCK_TIER_IDS.has(targetId);
@@ -1967,15 +2169,26 @@ function finalizeTileBreak(
   }
 
   if (suppressDrops) {
-    const broken = makeTileChangePacket(session.netId, tx, ty, 18);
     const update = makeTileUpdatePacket(tx, ty, tile, Date.now());
-    for (const p of world.peers) { p.peer.sendPacket(0, broken, true); p.peer.sendPacket(0, update, true); }
+    if (instantVanish) {
+      for (const p of world.peers) p.peer.sendPacket(0, update, true);
+    } else {
+      const broken = makeTileChangePacket(session.netId, tx, ty, 18);
+      for (const p of world.peers) { p.peer.sendPacket(0, broken, true); p.peer.sendPacket(0, update, true); }
+    }
     notifyRenderWorldDirty(world.name);
     return;
   }
 
   const breakPkt = makeTileChangePacket(session.netId, tx, ty, 18);
   for (const p of world.peers) p.peer.sendPacket(0, breakPkt, true);
+  // Doors and gates carry tile extras, so the client keeps painting the old sprite
+  // until a full tile update arrives. Send the cleared tile immediately or the break
+  // looks like it lags behind the punch.
+  if (def.isDoor || tile.extra?.kind === "door" || PUNCH_GATE_IDS.has(targetId) || def.actionType === 9) {
+    const vanish = makeTileUpdatePacket(tx, ty, tile, Date.now());
+    for (const p of world.peers) p.peer.sendPacket(0, vanish, true);
+  }
   if ((tile.flags & TILE_FLAG_GLUE) !== 0) {
     const gluedUpdate = makeTileUpdatePacket(tx, ty, tile, Date.now());
     for (const p of world.peers) p.peer.sendPacket(0, gluedUpdate, true);
@@ -2027,11 +2240,11 @@ function finalizeTileBreak(
     if (mods.some(m=>m.luckyBreaks) && Math.random()<0.1) {
       spawnOrMergeWorldDrop(world, targetId, 1, tx*32+6, ty*32+8, -1);
     }
-    if (Math.random() < 0.55 && def.rarity > 0) {
-      let gemAmt = Math.max(1, Math.min(25, Math.ceil((def.rarity || 1) / 3)));
+    if (Math.random() < 0.45 && def.rarity > 0) {
+      let gemAmt = rollGemDrop(def.rarity);
       const lucky=mods.some(m=>m.luckyBreaks) && Math.random()<0.1;
       const doubled=mods.some(m=>m.doubleGemsChance && Math.random()<m.doubleGemsChance);
-      gemAmt *= lucky ? 5 : doubled ? 2 : 1;
+      gemAmt = Math.min(500, gemAmt * (lucky ? 5 : doubled ? 2 : 1));
       spawnOrMergeWorldDrop(world, GEM_ITEM_ID, gemAmt, tx * 32 + 12, ty * 32 + 10, -1);
     }
   }

@@ -33,6 +33,14 @@ export function toggleSpikeRaised(world: WorldInstance, x: number, y: number): b
   return (tile.flags & TILE_FLAG_OPEN) !== 0;
 }
 
+export function setSpikeRaised(world: WorldInstance, x: number, y: number, raised: boolean): boolean {
+  const tile = world.tiles[y * world.width + x];
+  if (!tile) return false;
+  if (raised) tile.flags |= TILE_FLAG_OPEN;
+  else tile.flags &= ~TILE_FLAG_OPEN;
+  return (tile.flags & TILE_FLAG_OPEN) !== 0;
+}
+
 /** Steam Vent (3284): "Do not touch this for 3 seconds after steam has been through." */
 export function markVentHot(world: WorldInstance, x: number, y: number, until: number): void {
   mapFor(hotVents, world).set(y * world.width + x, until);

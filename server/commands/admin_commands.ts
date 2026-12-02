@@ -72,7 +72,16 @@ export function handleAdminCommand(
 
   if (cmd === "nick") {
     if (!hasPermission(session.account, "moderate")) { OnConsoleMessage(session, "You need moderator rank or higher to use /nick."); return true; }
-    const newNick = argStr.replace(/[|\r\n\0]/g, "").trim();
+    // Nicknames are plain text only: no colour codes, no bracket/at symbols and
+    // nothing that could impersonate a rank prefix ("@", "[STREAMER]", ...).
+    const newNick = argStr
+      .replace(/[^A-Za-z0-9 _]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (argStr.trim() && !newNick) {
+      OnConsoleMessage(session, "`4Nickname must be plain text (letters, numbers, spaces).");
+      return true;
+    }
     if (!newNick || newNick.toLowerCase() === session.account.name.toLowerCase()) {
       session.account.nickname = undefined;
       OnConsoleMessage(session, `Your name changed back to ${session.account.name}.`);

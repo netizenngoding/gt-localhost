@@ -12,6 +12,7 @@ const OP_I32_STORE = 0x36;
 const OP_I64_STORE = 0x37;
 const OP_I32_EQZ = 0x45;
 const OP_I32_EQ = 0x46;
+const OP_I32_NE = 0x47;
 const OP_I32_LT_U = 0x49;
 const OP_I32_ADD = 0x6a;
 const OP_I32_MUL = 0x6c;
@@ -99,8 +100,9 @@ function encodeDyeSlotAddr(baseExpr: number[], pupilGlobalIdx: number): number[]
 function build4565Prelude(pupilGlobalIdx: number): number[] {
   const gIdx = encodeVarUint(pupilGlobalIdx);
   const call310 = encodeVarUint(310);
-  // local[0] is NetAvatar*; AvatarPacketRenderer* (statePtr) is at NetAvatar + 516.
-  // Hair renderer Func #1262 reads hairColor natively from statePtr + 48 (NetAvatar + 564).
+  // local[0] is the NetAvatar; the AvatarPacketRenderer state is embedded INSIDE it starting
+  // at +516 (func 5010 does `local.get 5; i32.const 516; i32.add; call 1945`), so the state
+  // pointer every avatar renderer receives is exactly local[0] + 516.
   const statePtrExpr = [OP_LOCAL_GET, 0, OP_I32_CONST, ...encodeVarInt(516), OP_I32_ADD];
   return [
     // if (pkt[44] != 0) *(NetAvatar + 564) = pkt[44]; (hairColor on AvatarPacketRenderer + 48)
@@ -122,18 +124,20 @@ function build4565Prelude(pupilGlobalIdx: number): number[] {
       OP_END,
     OP_END,
 
-    // local[2] = slotAddr for statePtr = local[0] + 516
+    // The eye renderer (func 1942) may key its lookup on either the embedded render state
+    // (NetAvatar + 516) or on the NetAvatar itself, so store both aliases of this avatar.
     ...encodeDyeSlotAddr(statePtrExpr, pupilGlobalIdx),
     OP_LOCAL_TEE, 2,
     ...statePtrExpr, OP_I32_STORE, 0x02, 0x00,
-    // slot[4] = pkt[8] (pupil / lensColor)
-    OP_LOCAL_GET, 2,
-    OP_LOCAL_GET, 1, OP_I32_LOAD, 0x02, ...encodeVarUint(8),
-    OP_I32_STORE, 0x02, 0x04,
-    // slot[8] = pkt[48] (sclera / eyeDropColor)
-    OP_LOCAL_GET, 2,
-    OP_LOCAL_GET, 1, OP_I32_LOAD, 0x02, ...encodeVarUint(48),
-    OP_I32_STORE, 0x02, 0x08,
+    OP_LOCAL_GET, 2, OP_LOCAL_GET, 1, OP_I32_LOAD, 0x02, ...encodeVarUint(8), OP_I32_STORE, 0x02, 0x04,
+    OP_LOCAL_GET, 2, OP_LOCAL_GET, 1, OP_I32_LOAD, 0x02, ...encodeVarUint(48), OP_I32_STORE, 0x02, 0x08,
+
+    // second alias: the NetAvatar pointer itself
+    ...encodeDyeSlotAddr([OP_LOCAL_GET, 0], pupilGlobalIdx),
+    OP_LOCAL_TEE, 2,
+    OP_LOCAL_GET, 0, OP_I32_STORE, 0x02, 0x00,
+    OP_LOCAL_GET, 2, OP_LOCAL_GET, 1, OP_I32_LOAD, 0x02, ...encodeVarUint(8), OP_I32_STORE, 0x02, 0x04,
+    OP_LOCAL_GET, 2, OP_LOCAL_GET, 1, OP_I32_LOAD, 0x02, ...encodeVarUint(48), OP_I32_STORE, 0x02, 0x08,
 
     // Clear temps before original body runs
     OP_I32_CONST, 0, OP_LOCAL_SET, 2,
@@ -142,27 +146,20 @@ function build4565Prelude(pupilGlobalIdx: number): number[] {
 }
 
 function build1942SlotTintExpr(pupilGlobalIdx: number, slotFieldOffset: number): number[] {
-  const gIdx = encodeVarUint(pupilGlobalIdx);
-  const call366 = encodeVarUint(366);
-  const slotAddr = encodeDyeSlotAddr([OP_LOCAL_GET, 6], pupilGlobalIdx);
+  void pupilGlobalIdx;
+  void slotFieldOffset;
+  // The client's OWN state handler (func 4565) stores tank body +12 into NetAvatar+1692
+  // (`local.get 0; local.get 1; i32.load 12; i32.store 1692`) and nothing else in the
+  // binary reads that field. Func 1942 gets the render state in local[0] and the NetAvatar
+  // in local[6] (state+0 = NetAvatar), so read the colour straight from the avatar instead
+  // of a side table. 0 means "no dye" and falls back to the untouched native colour, and we
+  // never write state+36 (that field tints the whole head - writing it broke the avatar).
+  const readColor = [OP_LOCAL_GET, 6, OP_I32_LOAD, 0x02, ...encodeVarUint(1692)];
   return [
-    OP_GLOBAL_GET, ...gIdx, OP_I32_EQZ, OP_IF, BLOCK_I32,
+    ...readColor, OP_I32_EQZ, OP_IF, BLOCK_I32,
       OP_LOCAL_GET, 3,
     OP_ELSE,
-      ...slotAddr, OP_I32_LOAD, 0x02, 0x00,
-      OP_LOCAL_GET, 6, OP_I32_EQ, OP_IF, BLOCK_I32,
-        ...slotAddr, OP_I32_LOAD, 0x02, ...encodeVarUint(slotFieldOffset),
-        OP_I32_EQZ, OP_IF, BLOCK_I32,
-          OP_LOCAL_GET, 3,
-        OP_ELSE,
-          OP_LOCAL_GET, 3,
-          ...slotAddr, OP_I32_LOAD, 0x02, ...encodeVarUint(slotFieldOffset),
-          OP_F32_CONST, 0x00, 0x00, 0x80, 0x3f,
-          OP_CALL, ...call366,
-        OP_END,
-      OP_ELSE,
-        OP_LOCAL_GET, 3,
-      OP_END,
+      ...readColor,
     OP_END,
   ];
 }
@@ -187,6 +184,7 @@ function patchFunc4565(body: Uint8Array, pupilGlobalIdx: number): Uint8Array {
 }
 
 function patchFunc1942(body: Uint8Array, pupilGlobalIdx: number): Uint8Array {
+
   // Frame 4 (sclera): i32.const 4, i32.const 1, local.get 5, i32.const 88, i32.add, ... i32.const 2, [local.get 3], f32.const 0
   const scleraSig = [
     0x41, 0x04, 0x41, 0x01, 0x20, 0x05, 0x41, 0xd8, 0x00, 0x6a,

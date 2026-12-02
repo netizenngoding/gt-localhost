@@ -2,7 +2,7 @@ import type { PlayerAccount, PlayerSession } from '../database/peer';
 import { activeMods } from '../playmods/model';
 import type { ServerContext } from '../database/context';
 import { OnConsoleMessage, OnSetBux, broadcastNameChanged } from '../onVariant';
-import { makeVariantPacket, makeParticleEffectPacket, NATIVE_EFFECT_ACHIEVEMENT } from '../proton/packet';
+import { makeVariantPacket, makeParticleEffectPacket, makeCharacterStatePingPacket, NATIVE_EFFECT_ACHIEVEMENT, NATIVE_EFFECT_LEVEL_UP } from '../proton/packet';
 import { ACHIEVEMENTS, achievementTitle } from './catalog';
 import { displayName } from '../ranks';
 import { addXp, normalizeProgression, type Progression } from './model';
@@ -43,24 +43,52 @@ export function recordProgress(ctx: ServerContext, s: PlayerSession, metric?: Me
   const unlocked = evaluate(s.account, Math.max(0, (s.world?.peers.size ?? 1) - 1));
   ctx.dirty = true;
   // Save before announcing an unlock; no duplicate reward/announcement after reconnect.
-  ctx.savePlayersNow();
+  // Otherwise coalesce: writing players.json synchronously on every block break/gem
+  // pickup blocks the event loop and shows up in-game as pickup lag.
+  if (unlocked.length > 0) ctx.savePlayersNow();
+  else ctx.requestPlayersSave();
+  // Announce packets mirror the reference capture byte for byte:
+  //   OnTalkBubble(netId, text, 0, 0)  -> `0<name>`` earned the achievement ".."!
+  //   PACKET_CALL_FUNCTION  NetID:-1|CharacterState:8|PlantingTree:-1  (the wave)
+  //   OnPlayPositioned audio/achievement.wav
+  //   OnConsoleMessage with the same text
   for (const id of unlocked) {
     const a = ACHIEVEMENTS.find(a => a.id === id)!;
-    const text = `${displayName(s)} \`#earned the achievement "${achievementTitle(a)}"!\`\``;
-    OnConsoleMessage(s, text);
+    const who = displayName(s);
+    const text = `\`o\`0${who} \`5earned the achievement "${achievementTitle(a)}"!\`\``;
     const delay = Math.max(0, (notificationUntil.get(s) || 0) - Date.now());
     notificationUntil.set(s, Date.now() + delay + 6000);
     const bubble = makeVariantPacket(['OnTalkBubble', {type:'i32',value:s.netId}, text,
       {type:'i32',value:0}, {type:'i32',value:0}], -1, delay);
-    // f320 effect 48 creates the achievement particles AND plays achievement.wav.
-    // Do not separately play its audio or substitute an OnAddNotification popup.
-    const effect = makeParticleEffectPacket(NATIVE_EFFECT_ACHIEVEMENT, s.x+16, s.y+16, 0, delay);
+    const state = makeCharacterStatePingPacket(s.netId);
+    const sfx = makeVariantPacket(['OnPlayPositioned', "audio/achievement.wav"], -1);
     for (const viewer of s.world?.peers || [s]) {
       viewer.peer.sendPacket(0, bubble, true);
-      viewer.peer.sendPacket(0, effect, true);
+      viewer.peer.sendPacket(0, state, true);
+      viewer.peer.sendPacket(0, sfx, true);
+    }
+    OnConsoleMessage(s, text);
+  }
+  // Level up, exactly the reference capture:
+  //   OnTalkBubble(netId, `0<name>`` is now level N!, 0, 0)
+  //   PACKET_CALL_FUNCTION CharacterState:8
+  //   OnConsoleMessage(`0<name>`o is now level N!)
+  //   PACKET_CALL_FUNCTION CharacterState:8|PlantingTree:-1
+  //   OnParticleEffect(46, x, y, 0)
+  if (p.level !== beforeLevel) {
+    const bubbleText = `\`0${displayName(s)}\`\` is now level ${p.level}!`;
+    const chatText = `\`0${displayName(s)}\`o is now level ${p.level}!`;
+    for (const viewer of s.world?.peers || [s]) {
+      viewer.peer.sendPacket(0,
+        makeVariantPacket(['OnTalkBubble', {type:'i32',value:s.netId}, bubbleText,
+          {type:'i32',value:0}, {type:'i32',value:0}], -1), true);
+      viewer.peer.sendPacket(0, makeCharacterStatePingPacket(s.netId), true);
+      viewer.peer.sendPacket(0, makeVariantPacket(['OnConsoleMessage', chatText], -1), true);
+      viewer.peer.sendPacket(0, makeCharacterStatePingPacket(s.netId, true), true);
+      viewer.peer.sendPacket(0,
+        makeParticleEffectPacket(NATIVE_EFFECT_LEVEL_UP, s.x + 16, s.y + 16, 0), true);
     }
   }
-  if (p.level !== beforeLevel) OnConsoleMessage(s, `You are now level ${p.level}!`);
   if (p.superSupporter !== beforeSupporter) {
     ctx.sendCharacterState(s); OnSetBux(s); broadcastNameChanged(s);
     OnConsoleMessage(s, '`5Super Supporter unlocked at level 50!`` Extra skin colors and recycling are now available.');

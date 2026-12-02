@@ -35,6 +35,10 @@ export function patchClient(
 ): Buffer {
  if(crypto.createHash("sha256").update(input).digest("hex")!==CLIENT_SHA256) throw new Error("Unsupported upstream client revision; native patches require a new audit");
  const output=Buffer.from(input);
+ // Relax the native Stomper's downward-speed gate in func 5010. Its own collision branch
+ // already requires contact with item 3270 and starts the 500 ms press/bounce timer; the
+ // previous server-side position fallback could emit a separate puff while this speed gate
+ // rejected the local press. Keep the native collision/timer path intact.
  if(hideWarning) {
   // Function 4815 (item parser), ONLY its obsolete no-custom-items diagnostic.
   // i32.const 35086; i32.const 0; call 1813 -> keep args then drop/drop/nop.
@@ -114,7 +118,8 @@ export function patchClient(
   // Draw glue at the end of the earlier terrain renderer (4240), rather
   // than the world overlay renderer (5029), to place it behind avatars.
   // Later patches keep working on the original function indices.
-  const glued = installBlockGluePass(output);
+  const stomperPatched = patchSteamStomperNativePress(output);
+  const glued = installBlockGluePass(stomperPatched);
   const prePatched = Buffer.from(
     patchDyeAppearance(patchItemAppearance(hideTickerSetting(patchDisplayForegroundPass(glued))))
   );
@@ -151,6 +156,77 @@ function writeUleb(n: number): Buffer {
     out.push(b);
   } while (v !== 0);
   return Buffer.from(out);
+}
+
+/**
+ * Keep the pinned native Stomper collision/animation branch, but allow any positive
+ * downward impact to enter it. Func 5010 checks item 3270, verifies a downward collision,
+ * sends the native tile-activate event, sets the bounce to -450, and starts a 500 ms tile
+ * timer. The original hard-coded >100 px/s gate rejects slower downward landings, even
+ * though the server's position fallback could still emit a separate steam puff. Only the
+ * f32 constant is changed (100.0 -> 0.0), preserving code size.
+ */
+export function patchSteamStomperNativePress(wasm: Buffer): Buffer {
+  let pos = 8;
+  let importBody = -1;
+  let codeSecLenStart = -1;
+  let codeSecBodyStart = -1;
+  let codeSecEnd = -1;
+  while (pos < wasm.length) {
+    const sid = wasm[pos++];
+    const lenStart = pos;
+    const [secLen, bodyStart] = readUleb(wasm, pos);
+    const secEnd = bodyStart + secLen;
+    if (sid === 2) importBody = bodyStart;
+    else if (sid === 10) {
+      codeSecLenStart = lenStart;
+      codeSecBodyStart = bodyStart;
+      codeSecEnd = secEnd;
+      break;
+    }
+    pos = secEnd;
+  }
+  if (codeSecLenStart < 0 || codeSecBodyStart < 0 || importBody < 0) {
+    throw new Error("Steam Stomper patch: WASM import/code section missing");
+  }
+
+  const functionImports = countFuncImports(wasm, importBody);
+  const targetFunc = 5010;
+  const targetBody = targetFunc - functionImports;
+  const [functionCount, bodyStart] = readUleb(wasm, codeSecBodyStart);
+  if (targetBody < 0 || targetBody >= functionCount) {
+    throw new Error(`Steam Stomper patch: func ${targetFunc} missing`);
+  }
+
+  const oldGate = Buffer.from("20052a02b401430000c8425e450d00", "hex");
+  const newGate = Buffer.from("20052a02b40143000000005e450d00", "hex");
+  const bodies: Buffer[] = [writeUleb(functionCount)];
+  let cp = bodyStart;
+  let patched = false;
+  for (let i = 0; i < functionCount; i++) {
+    const [size, start] = readUleb(wasm, cp);
+    const end = start + size;
+    let body = wasm.subarray(start, end);
+    cp = end;
+    if (i === targetBody) {
+      const at = body.indexOf(oldGate);
+      if (at < 0 || body.indexOf(oldGate, at + 1) !== -1) {
+        throw new Error("Steam Stomper patch: func 5010 collision-gate signature mismatch");
+      }
+      body = Buffer.from(body);
+      newGate.copy(body, at);
+      patched = true;
+    }
+    bodies.push(writeUleb(body.length), body);
+  }
+  if (!patched) throw new Error("Steam Stomper patch: func 5010 was not patched");
+  const codeBody = Buffer.concat(bodies);
+  return Buffer.concat([
+    wasm.subarray(0, codeSecLenStart),
+    writeUleb(codeBody.length),
+    codeBody,
+    wasm.subarray(codeSecEnd),
+  ]);
 }
 
 export function patchDisplayForegroundPass(wasm: Buffer): Buffer {
@@ -225,7 +301,14 @@ export function patchDisplayForegroundPass(wasm: Buffer): Buffer {
     "41808119280200220c418481192802002204470440" +
       "230041c0006b2206240041940a109903430000803f92430000003f94430000404094430000004192211c20064180808088043602242006201c380228" +
       "03400240200c280200210b" +
-      "200b10f806221b43cdcccc3d5d0d00" +
+      // Drop spawn animation is client-native: func 888 returns the pop-in progress (the item is
+      // skipped below 10% and grows to full size afterwards). Objects that come with the world
+      // map never run that timer, so func 888 returns exactly 0 for them and they were skipped
+      // forever (= invisible saved drops). Treat only that 0 as "already settled": map drops are
+      // drawn at full size from the first frame, while a freshly spawned drop (progress > 0)
+      // keeps the normal native drop animation.
+      //   local.tee 27 ; f32.const 0 ; f32.eq ; if (result f32) 1.0 else local 27 ; local.set 27
+      "200b10f806221b43000000005b047d430000803f05201b0b211b" +
       "419481182802002203418c0e6a2202280204200b2f010c220141b4026c6a410020012002280208481b2202450d00" +
       "2301280230221245044020032802880e28029001410c6a21120b" +
       "2006200b2a02043802142006201c200b2a020892380218200641306a2012200641146a10e802" +
@@ -321,63 +404,23 @@ function patchMannequinExpression(wasm: Buffer): Buffer {
     // follow the 7/7 swatch palette patched below or every tone falls back to the default branch.
     {
       fid: 1513,
-      old: Buffer.from("200241fff1f18205470d", "hex"),
-      replacement: Buffer.from("200241fff1f18a05470d", "hex"),
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ffadcaa306460d", "hex"),
-      replacement: Buffer.from("200241ffafca9b06460d", "hex"),
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ffe9aac407460d", "hex"),
-      replacement: Buffer.from("200241ffebaacc07460d", "hex"),
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ff87d79478460d", "hex"),
-      replacement: Buffer.from("200241ff89d79478460d", "hex"),
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ffc3b3b579460d", "hex"),
-      replacement: Buffer.from("200241ffc3afbd79460d", "hex"),
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ffff8fd67a460d", "hex"),
-      replacement: Buffer.from("200241ffff93d67a460d", "hex"),
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ffffbba67b470d", "hex"),
-      replacement: Buffer.from("200241fffdbb9e7b470d", "hex"),
-    },
-    {
-      fid: 1513,
-      old: Buffer.from("200241ffff97c77c470d", "hex"),
-      replacement: Buffer.from("200241ffff9bc77c470d", "hex"),
-    },
-    {
-      fid: 1513,
       old: Buffer.from("200241ff83a9d402460d", "hex"),
-      replacement: Buffer.from("200241ffe5f69e7a460d", "hex"),
+      replacement: Buffer.from("200241ffe3f69e7a460d", "hex"),
     },
     {
       fid: 1513,
       old: Buffer.from("200241ffafa99603470d", "hex"),
-      replacement: Buffer.from("200241ff8389b67c470d", "hex"),
+      replacement: Buffer.from("200241ff8389ae7c470d", "hex"),
     },
     {
       fid: 1513,
       old: Buffer.from("200241ffe3f69e7a470d", "hex"),
-      replacement: Buffer.from("200241ffafafd202470d", "hex"),
+      replacement: Buffer.from("200241ffafafda02470d", "hex"),
     },
     {
       fid: 1513,
       old: Buffer.from("200241ffafafda02460d", "hex"),
-      replacement: Buffer.from("200241ff83a5d402460d", "hex"),
+      replacement: Buffer.from("200241ff83a9d402460d", "hex"),
     },
     {
       fid: 1513,
@@ -436,76 +479,14 @@ function patchMannequinExpression(wasm: Buffer): Buffer {
     },
     {
       fid: 2569,
-      old: Buffer.from("41fff1f182052000", "hex"),
-      replacement: Buffer.from("41fff1f18a052000", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffadcaa306200120022003200420", "hex"),
-      replacement: Buffer.from("41ffafca9b06200120022003200420", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffe9aac407200120022003200420", "hex"),
-      replacement: Buffer.from("41ffebaacc07200120022003200420", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ff87d79478200120022003200420", "hex"),
-      replacement: Buffer.from("41ff89d79478200120022003200420", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffc3b3b579200120022003200420", "hex"),
-      replacement: Buffer.from("41ffc3afbd79200120022003200420", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffff8fd67a200120022003200420", "hex"),
-      replacement: Buffer.from("41ffff93d67a200120022003200420", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffffbba67b200120022003200420", "hex"),
-      replacement: Buffer.from("41fffdbb9e7b200120022003200420", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffff97c77c200120022003200420", "hex"),
-      replacement: Buffer.from("41ffff9bc77c200120022003200420", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ff83a9d402200120022003200420", "hex"),
-      replacement: Buffer.from("41ffe5f69e7a200120022003200420", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffafa99603200120022003200420", "hex"),
-      replacement: Buffer.from("41ff8389b67c200120022003200420", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffe3f69e7a200120022003200420", "hex"),
-      replacement: Buffer.from("41ffafafd202200120022003200420", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffafafda02200120022003200420", "hex"),
-      replacement: Buffer.from("41ff83a5d402200120022003200420", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ffffcb8105200120022003200420", "hex"),
-      replacement: Buffer.from("41ffd3c6aa7d200120022003200420", "hex"),
-    },
-    {
-      fid: 2569,
-      old: Buffer.from("41ff8389ae7c2001200220032004200b10352007280200200741003602004101470d180b", "hex"),
+      // Native Options "Tap to set skin color:" palette. The stock client builds 14 swatches;
+      // this span retunes slots 9..14 and expands the final swatch into five so the dialog
+      // shows the 7/7/4 grid with the exact setplannergt.com hexes:
+      // #785c50 #967264 #b48a78 #c39582 #e1ac96 #ffc3aa #ffceb4 #ffe5c8
+      // #b1dda3 #41c2c5 #d74b2b #418a2a #a951d5 #f0f0f0 #3c7ad2 #b1cbef #ff940b #ff3250
+      old: Buffer.from("41ff83a9d4022001200220032004200b10352007280200210820074100360200024020084101460d00230a2207410036020041b411200541ffafa996032001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffe3f69e7a2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffafafda022001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffffcb81052001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ff8389ae7c2001200220032004200b10352007280200200741003602004101470d180b", "hex"),
       replacement: Buffer.from(
-        // Native Options "Tap to set skin color:" palette: replace the 14 stock swatch colors with the
-        // exact 7/7 Growtopian + supporter tones and append the 4 Super Supporter tones (7/7/4 grid).
-        "41ffe1c3877f2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541fffbe89b7d2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffe3aefe7e2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffffd3dc002001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffc7ae89042001200220032004200b10352007280200200741003602004101470d180b",
+        "41ffe3f69e7a2001200220032004200b10352007280200210820074100360200024020084101460d00230a2207410036020041b411200541ff8389ae7c2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffafafda022001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ff83a9d4022001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffd3c6aa7d2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffe1c3877f2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541fff9e8937d2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffe3aefe7e2001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541ffffd3dc002001200220032004200b10352007280200200741003602004101460d00230a2207410036020041b411200541a0ffcb81052001200220032004200b10352007280200200741003602004101470d180b",
         "hex"
       ),
     },

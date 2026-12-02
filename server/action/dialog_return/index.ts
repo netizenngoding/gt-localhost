@@ -1,3 +1,4 @@
+import { handleWrenchPlayer, openWornClothes } from "../wrench";
 import type { ServerContext } from "../../database/context";
 import type { PlayerSession } from "../../database/peer";
 import { hasPermission } from "../../ranks";
@@ -22,6 +23,7 @@ import { handleWorldBlockDialogReturn } from "./world_blocks";
 import { handleSteamOrganDialogReturn } from "../../gamePacket/steam";
 import { handleSidebarDialogReturn } from "../../sidebar/service";
 import { handleAuctionDialogReturn } from "../../auction/service";
+import { handleTitleDialogReturn } from "./titles";
 
 import {
   handlePlayerRoleDialog,
@@ -43,6 +45,17 @@ export function handleDialogReturn(
   // Roles panel and its sub-dialogs. A modified client can name any dialog, so
   // the whole family is gated here before a handler ever runs.
   const dlgLower = dlg.toLowerCase();
+  // Wrench popup buttons are handled before every other router so a sidebar/auction
+  // handler cannot swallow them.
+  if ((kv.buttonClicked || "") === "view_worn_clothes") {
+    openWornClothes(ctx, session, kv);
+    return;
+  }
+  if (dlgLower === "wrench_clothes") {
+    // "Back" on the clothes list returns to the player wrench popup.
+    handleWrenchPlayer(ctx, session, kv);
+    return;
+  }
   if (dlgLower === "roles" || dlgLower === "role_ranks" || dlgLower === "role_players" || dlgLower === "role_rank" || dlgLower === "role_player" || dlgLower === "role_create") {
     if (!hasPermission(session.account, "setRanks")) return;
   }
@@ -68,6 +81,12 @@ export function handleDialogReturn(
   }
   if (dlgLower === "role_create" || dlgLower === "role_edit" || dlgLower === "role_delete") {
     handleRoleManageDialog(ctx, session, dlgLower, kv);
+    return;
+  }
+
+  // AstroVerse dialogMap["title_edit"] (dialog_return.h:148).
+  if (dlgLower === "title_edit") {
+    handleTitleDialogReturn(ctx, session, kv);
     return;
   }
 

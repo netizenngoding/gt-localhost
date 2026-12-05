@@ -12,5 +12,5 @@ export function onPeerDisconnect(ctx: ServerContext, peer: ENetServerPeer): void
   ctx.sessions.delete(session);
   liveSessions.delete(session);
   // Immediately persist player & world state on disconnect so reconnects NEVER lose equipped items or drops!
-  ctx.savePersistentState();
+  ctx.savePlayersNow();
 }

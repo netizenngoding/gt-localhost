@@ -1,0 +1,11 @@
+const fs = require("node:fs");
+const arr = JSON.parse(fs.readFileSync("data_store/worlds.json", "utf8"));
+const w = arr.find(x => x.name === "STARTS");
+const meta = { ...w }; delete meta.tiles; delete meta.objects;
+console.log(JSON.stringify(meta).slice(0, 1200));
+console.log("tiles", w.tiles.length, "w", w.width, "h", w.height);
+const interesting = w.tiles.map((t,i)=>({t,i})).filter(o=>o.t.fg===3724 || o.t.fg===6).slice(0,3);
+for (const o of interesting) console.log(o.i, JSON.stringify(o.t));
+const nonEmpty = w.tiles.filter(t=>t.fg||t.bg).length;
+console.log("nonzero tiles", nonEmpty);
+console.log("sample bg tile", JSON.stringify(w.tiles[45+37*100]));

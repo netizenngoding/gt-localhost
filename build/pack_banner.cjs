@@ -1,0 +1,40 @@
+const fs = require('fs');
+const zlib = require('zlib');
+const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const js = fs.readFileSync('public/WebLoaderData/BrandingAssets.js', 'utf8');
+const m = js.match(/^[^=]+=\s*(\{[\s\S]*\});?\s*$/);
+const assets = JSON.parse(m[1]);
+const buf = Buffer.from(assets.banner, 'base64');
+const raw = zlib.inflateSync(buf.subarray(32), { finishFlush: zlib.constants.Z_SYNC_FLUSH });
+const n = 1024 * 256;
+const px = raw.subarray(raw.length - n * 4);
+const cv = createCanvas(1024, 256);
+const ctx = cv.getContext('2d');
+const img = ctx.createImageData(1024, 256);
+let opaque = 0;
+for (let i = 0; i < n; i++) { img.data[i*4] = px[i*4+2]; img.data[i*4+1] = px[i*4+1]; img.data[i*4+2] = px[i*4]; img.data[i*4+3] = px[i*4+3]; if (px[i*4+3] > 8) opaque++; }
+ctx.putImageData(img, 0, 0);
+fs.writeFileSync('build/branding_banner.png', cv.toBuffer('image/png'));
+const img2 = ctx.getImageData(0,0,1024,256).data;
+let nonBlack = 0; for (let i=0;i<img2.length;i+=4) if (img2[i]+img2[i+1]+img2[i+2] > 12) nonBlack++;
+console.log('opaque', opaque, 'nonBlack', nonBlack);
+loadImage(fs.readFileSync(process.argv[2])).then(async (src) => {
+  const c2 = createCanvas(1024, 256);
+  const x2 = c2.getContext('2d');
+  x2.imageSmoothingEnabled = true;
+  x2.drawImage(src, 0, 0, 1024, 256);
+  const bgra = Buffer.alloc(1024*256*4);
+  const d = x2.getImageData(0,0,1024,256).data;
+  for (let i=0;i<1024*256;i++) { bgra[i*4]=d[i*4+2]; bgra[i*4+1]=d[i*4+1]; bgra[i*4+2]=d[i*4]; bgra[i*4+3]=d[i*4+3]; }
+  const body = Buffer.concat([raw.subarray(0,124), bgra]);
+  const comp = zlib.deflateSync(body, { level: 9 });
+  const head = Buffer.alloc(32);
+  head.write('RTPACK\0\0', 0, 'latin1');
+  head.writeUInt32LE(comp.length, 8);
+  buf.copy(head, 12, 12, 32);
+  const out = Buffer.concat([head, comp]);
+  fs.writeFileSync('build/branding_banner.rttex', out);
+  fs.writeFileSync('build/branded_banner_1024.png', c2.toBuffer('image/png'));
+  console.log('rttex bytes', out.length, 'hdr12..32', [...head.subarray(12,32)].join(','));
+  fs.writeFileSync('build/branding_banner.b64.txt', out.toString('base64'));
+});

@@ -6,6 +6,8 @@ import { cancelTrade } from '../action/trade';
 import { effectiveSkin } from "../playmods/model";
 import { expireMods } from "../playmods/service";
 import { progression, recordProgress } from "../progression/service";
+import { endSurgery } from "../surgery/service";
+import { addLegendaryProgress } from "../quests/service";
 import {
   buildCharacterStateForSession,
   clearSessionMagplantLink,
@@ -24,6 +26,7 @@ import { notifyRenderWorldDirty } from "../world/render_events";
 import fs from "node:fs";
 import path from "node:path";
 import {
+ buildTankPacket,
   makeInventoryPacket,
   makeItemDropPacket,
   makeModifyInventoryPacket,
@@ -32,6 +35,7 @@ import {
   makeTileUpdatePacket,
   makeVariantPacket,
   makeWorldMapPacket,
+ TANK_FLAG_FACING_LEFT,
   TILE_FLAG_OPEN,
 } from "../proton/packet";
 import {
@@ -142,9 +146,10 @@ export class ServerContext {
     const modTimer = setInterval(() => expireMods(this), 250);
     modTimer.unref();
     this.saveTimer = setInterval(() => {
-      if (this.dirty) {
-        this.savePersistentState();
-      }
+      if (this.dirty) this.savePlayersNow();
+      // World edits are saved eagerly by requestWorldSave; this heartbeat only
+      // catches mutations that forget to flag the world (chests, signs, ...).
+      if (this.worldsDirty) this.savePersistentState();
     }, 15_000);
     if (this.saveTimer.unref) this.saveTimer.unref();
   }
@@ -221,91 +226,151 @@ export class ServerContext {
     }
   }
 
-  private atomicWriteJson(targetFile: string, payload: unknown): void {
-    const tmp = `${targetFile}.tmp-${process.pid}`;
-    const json = JSON.stringify(payload);
-    const fd = fs.openSync(tmp, "w", 0o600);
-    try { fs.writeFileSync(fd, json); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-    try {
-      if (fs.existsSync(targetFile)) fs.copyFileSync(targetFile, targetFile + ".bak");
-    } catch {
-      // Transient .bak file lock on Windows must not abort primary state persistence.
+ // ==========================================================================
+ // Persistence
+ // ----------------
+ // Saves are asynchronous and coalesced. The old code called fs.writeFileSync +
+ // fsyncSync + copyFileSync + renameSync for the whole data store on every
+ // disconnect/login/world edit: 5-10 MB players.json and 20 MB worlds.json froze
+ // the event loop for ~100-500 ms several times per minute, which is what capped
+ // the server around 300 concurrent movers. Now the JSON snapshot is taken on the
+ // main thread (cheap, in-memory) and the disk I/O happens on the libuv thread
+ // pool, with at most one save pipeline in flight at a time.
+ // ==========================================================================
+ private saveInFlight = false;
+ private pendingPlayersSave = false;
+ private pendingWorldsSave = false;
+ private worldsDirty = false;
+
+ private serializePlayersForDisk(): Array<unknown> {
+  return Array.from(this.accounts.values()).map((acc) => ({
+   ...acc,
+   inventory: acc.inventory.filter((s) => s.itemId !== 5640),
+  }));
+ }
+
+ private async atomicWriteJsonAsync(targetFile: string, payload: unknown): Promise<void> {
+  const t0 = performance.now();
+  const json = JSON.stringify(payload);
+  const t1 = performance.now();
+  const tmp = `${targetFile}.tmp-${process.pid}`;
+  let t2 = t1, t3 = t1, t4 = t1, t5 = t1;
+  try {
+   const fh = await fs.promises.open(tmp, "w", 0o600);
+   t2 = performance.now();
+   try { await fh.writeFile(json); t3 = performance.now(); await fh.sync(); t4 = performance.now(); } finally { await fh.close(); }
+   try { if (fs.existsSync(targetFile)) await fs.promises.copyFile(targetFile, targetFile + ".bak"); } catch {
+    // Transient .bak file lock on Windows must not abort primary state persistence.
+   }
+   for (let attempt = 0; attempt < 5; attempt++) {
+    try { await fs.promises.rename(tmp, targetFile); break; } catch (err: any) {
+     const code = err?.code;
+     if (code !== "EPERM" && code !== "EACCES" && code !== "EBUSY") throw err;
+     if (attempt === 4) { await fs.promises.writeFile(targetFile, json); try { await fs.promises.unlink(tmp); } catch {} break; }
+     await new Promise((r) => setTimeout(r, 20 * (attempt + 1)));
     }
-    // Windows antivirus/indexers lock the target for a few ms right after a write, which makes
-    // rename fail with EPERM/EACCES/EBUSY. Retry, then fall back to writing in place so a gate
-    // a player just opened is never silently lost.
-    for (let attempt = 0; attempt < 5; attempt++) {
-      try {
-        fs.renameSync(tmp, targetFile);
-        return;
-      } catch (err: any) {
-        const code = err?.code;
-        if (code !== "EPERM" && code !== "EACCES" && code !== "EBUSY") throw err;
-        if (attempt === 4) {
-          fs.writeFileSync(targetFile, json);
-          try { fs.unlinkSync(tmp); } catch {}
-          return;
-        }
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20 * (attempt + 1));
-      }
-    }
+   }
+  } finally {
+   t5 = performance.now();
+   if (process.env.GT_SAVELOG === "1") {
+    console.log(`[save] ${path.basename(targetFile)} kB=${Math.round(json.length / 1024)} total=${(t5 - t0).toFixed(0)}ms str=${(t1 - t0).toFixed(0)} open=${(t2 - t1).toFixed(0)} write=${(t3 - t2).toFixed(0)} fsync=${(t4 - t3).toFixed(0)} rest=${(t5 - t4).toFixed(0)}`);
+   }
   }
+ }
 
-  public savePlayersNow(): void {
-    try {
-      const sanitized = Array.from(this.accounts.values()).map((acc) => ({
-        ...acc,
-        inventory: acc.inventory.filter((s) => s.itemId !== 5640),
-      }));
-      this.atomicWriteJson(this.playersFile, sanitized);
-    } catch (err) {
-      this.dirty = true;
-      throw new Error("Player save failed; mutation was not acknowledged", { cause: err });
-    }
-  }
+ private kickSave(): void {
+  if (this.saveInFlight) return;
+  this.saveInFlight = true;
+  void this.drainSaves();
+ }
 
-  /**
-   * Persist worlds.json shortly after a change players expect to survive a relog
-   * (gate open/shut, door state, ...). The 15s autosave is too slow when somebody
-   * opens a gate and immediately rejoins the world.
-   */
-  public requestWorldSave(delayMs = 600): void {
-    this.dirty = true;
-    if (this.worldSaveTimer) return;
-    this.worldSaveTimer = setTimeout(() => {
-      this.worldSaveTimer = null;
-      if (this.dirty) this.savePersistentState();
-    }, Math.max(0, delayMs));
-    if (this.worldSaveTimer.unref) this.worldSaveTimer.unref();
-  }
-
-  /**
-   * Coalesce frequent small player mutations (gem pickups) into one disk write.
-   * Writing players.json synchronously on every gem made walking over a pile
-   * stutter; the 15s autosave alone is too slow if the server exits right after.
-   */
-  public requestPlayersSave(delayMs = 1500): void {
-    this.dirty = true;
-    if (this.playersSaveTimer) return;
-    this.playersSaveTimer = setTimeout(() => {
-      this.playersSaveTimer = null;
-      if (this.dirty) this.savePlayersNow();
-    }, Math.max(0, delayMs));
-    if (this.playersSaveTimer.unref) this.playersSaveTimer.unref();
-  }
-
-  public savePersistentState(): void {
-    this.savePlayersNow();
-    try {
-      this.atomicWriteJson(
-        this.worldsFile,
-        Array.from(this.worlds.values()).map((w) => serializeWorldForDisk(w))
-      );
+ private async drainSaves(): Promise<void> {
+  try {
+   while (this.pendingPlayersSave || this.pendingWorldsSave) {
+    const doPlayers = this.pendingPlayersSave;
+    const doWorlds = this.pendingWorldsSave;
+    this.pendingPlayersSave = false;
+    this.pendingWorldsSave = false;
+    if (doPlayers) {
+     try {
+      await this.atomicWriteJsonAsync(this.playersFile, this.serializePlayersForDisk());
       this.dirty = false;
-    } catch (err) {
-      console.warn("[ServerContext] Failed saving worlds.json:", err);
+     } catch (err) {
+      this.dirty = true;
+      console.warn("[ServerContext] Failed saving players.json:", err);
+     }
     }
+    if (doWorlds) {
+     try {
+      await this.atomicWriteJsonAsync(this.worldsFile, Array.from(this.worlds.values()).map((w) => serializeWorldForDisk(w)));
+      this.worldsDirty = false;
+     } catch (err) {
+      this.worldsDirty = true;
+      console.warn("[ServerContext] Failed saving worlds.json:", err);
+     }
+    }
+   }
+  } finally {
+   this.saveInFlight = false;
+   if (this.pendingPlayersSave || this.pendingWorldsSave) this.kickSave();
   }
+ }
+
+ /** Queue a players.json write; returns immediately. The write itself is async. */
+ public savePlayersNow(): void {
+  if (process.env.GT_SAVELOG === "1") console.log("[savelog] " + String(new Error().stack).split("\n").slice(2, 5).map((s) => s.trim()).join(" | "));
+  this.dirty = true;
+  this.pendingPlayersSave = true;
+  this.kickSave();
+ }
+
+ /**
+  * Persist worlds.json shortly after a change players expect to survive a relog
+  * (gate open/shut, door state, ...). The 15s autosave is too slow when somebody
+  * opens a gate and immediately rejoins the world.
+  */
+ public requestWorldSave(delayMs = 600): void {
+  this.dirty = true;
+  this.worldsDirty = true;
+  if (this.worldSaveTimer) return;
+  this.worldSaveTimer = setTimeout(() => {
+   this.worldSaveTimer = null;
+   if (this.worldsDirty) this.savePersistentState();
+  }, Math.max(0, delayMs));
+  if (this.worldSaveTimer.unref) this.worldSaveTimer.unref();
+ }
+
+ /**
+  * Coalesce frequent small player mutations (gem pickups) into one disk write.
+  * Writing players.json synchronously on every gem made walking over a pile
+  * stutter; the 15s autosave alone is too slow if the server exits right after.
+  */
+ public requestPlayersSave(delayMs = 1500): void {
+  this.dirty = true;
+  if (this.playersSaveTimer) return;
+  this.playersSaveTimer = setTimeout(() => {
+   this.playersSaveTimer = null;
+   if (this.dirty) this.savePlayersNow();
+  }, Math.max(0, delayMs));
+  if (this.playersSaveTimer.unref) this.playersSaveTimer.unref();
+ }
+
+ /** Players + worlds snapshot (world mutations, admin actions, shutdown). */
+ public savePersistentState(): void {
+  this.dirty = true;
+  this.pendingPlayersSave = true;
+  this.pendingWorldsSave = true;
+  this.worldsDirty = true;
+  this.kickSave();
+ }
+
+ /** Await every queued save (shutdown path). */
+ public async flushPersistentState(): Promise<void> {
+  this.pendingPlayersSave = true;
+  this.pendingWorldsSave = true;
+  this.kickSave();
+  while (this.saveInFlight) await new Promise((r) => setTimeout(r, 10));
+ }
 
   public getStats(): Record<string, unknown> {
     return {
@@ -386,6 +451,8 @@ export class ServerContext {
     persistNow = true
   ): number {
     if (!Number.isSafeInteger(qty) || qty <= 0 || itemId <= 0 || itemId === 6 || !this.itemsDb.get(itemId)) return 0;
+    // Growtoken (item 1486) earned counts toward the Legendary Wizard "Earn N Growtokens" step.
+    if (itemId === 1486) addLegendaryProgress(session.account, "tokens", qty);
     const inv = session.account.inventory;
     let slot = inv.find((s) => s.itemId === itemId);
     let added = 0;
@@ -514,6 +581,30 @@ export class ServerContext {
     }
   }
 
+  /**
+   * Sends the character state now and repeats it a moment later. A peer that is still
+   * creating the avatar entity (world load, fresh spawn, lag spike) drops a STATE that
+   * arrives before its avatar exists, so a dye applied at that moment only became visible
+   * after the next state packet - the multiplayer "colour sometimes does not update".
+   */
+  public publishCharacterState(session: PlayerSession, retryDelays: readonly number[] = [250, 1000]): void {
+    this.sendCharacterState(session);
+    const world = session.world;
+    if (!world) return;
+    const netId = session.netId;
+    for (const delay of retryDelays) {
+      const timer = setTimeout(() => {
+        if (session.world !== world || session.netId !== netId || !this.sessions.has(session)) return;
+        try {
+          this.sendCharacterState(session);
+        } catch {
+          // peer gone
+        }
+      }, delay);
+      timer.unref?.();
+    }
+  }
+
   public syncWorldPeersForJoiner(session: PlayerSession): void {
     const world = session.world;
     if (!world) return;
@@ -536,11 +627,14 @@ export class ServerContext {
       }
       // The caller broadcasts the joiner's outfit once after all spawns are sent.
     }
+    // Build the joiner state once: every world peer receives the same bytes, and with
+    // 50 peers in a world the per-recipient rebuild dominated join CPU.
+    const joinerStatePkt = makeSetCharacterStatePacket(buildCharacterStateForSession(session, this.itemsDb));
     for (const other of world.peers) {
       if (other === session) continue;
       if (!canSeePlayer(other, session)) continue;
       OnSpawn(other, session, false);
-      other.peer.sendPacket(0, makeSetCharacterStatePacket(buildCharacterStateForSession(session, this.itemsDb)), true);
+      other.peer.sendPacket(0, joinerStatePkt, true);
     }
     // The joiner's own "entered" broadcast is sent once by enterWorldAtPixel
     // (it also respects announceEntry). Only show the other players here.
@@ -562,12 +656,21 @@ export class ServerContext {
     const synchronizeRemoteOutfits = () => {
       if (!stillJoined()) return;
       const joinerRifts = this.buildRiftPackets(session);
+      // These are identical for every recipient; build them once per sync burst.
+      const joinerClothingPkt = buildSetClothingPacket(session, this.itemsDb, false);
+      const joinerStatePkt = makeSetCharacterStatePacket(buildCharacterStateForSession(session, this.itemsDb));
       for (const p of expectedWorld.peers) {
         if (p === session || p.world !== expectedWorld || !this.sessions.has(p)) continue;
         // Each send uses current equipment. Never reset anyone else's inventory.
-        p.peer.sendPacket(0, buildSetClothingPacket(session, this.itemsDb, false), true);
+        p.peer.sendPacket(0, joinerClothingPkt, true);
+ // Hair dye / eye drops / contact lenses ride on the character STATE (hair colour in body
+ // +44, packed eye word in body +12). The single STATE from the join handshake is routinely
+ // dropped while a peer is still creating the avatar, so a dyed player showed up undyed for
+ // everyone else until they re-entered the world. Re-send it together with the outfit.
+ p.peer.sendPacket(0, joinerStatePkt, true);
         for (const rp of joinerRifts) p.peer.sendPacket(0, rp, true);
         session.peer.sendPacket(0, buildSetClothingPacket(p, this.itemsDb, false), true);
+ session.peer.sendPacket(0, makeSetCharacterStatePacket(buildCharacterStateForSession(p, this.itemsDb)), true);
         session.peer.sendPacket(0, makeVariantPacket(["OnChangeSkin", { type: "u32", value: effectiveSkin(p.account, !!p.invis) >>> 0 }], p.netId), true);
         for (const rp of this.buildRiftPackets(p)) session.peer.sendPacket(0, rp, true);
       }
@@ -585,9 +688,11 @@ export class ServerContext {
       synchronizeRemoteOutfits();
     }, 180);
     first.unref();
-    // Remote avatars may be created later than 180ms on slow browsers. Retry
-    // only remote outfit packets; re-read equipment and guard world/netId.
-    for (const delay of [1000, 3000]) {
+    // Remote avatars may be created later than 180ms on slow clients. Retry once at
+    // 1s only: the 3s duplicate tripled the join handshake fan-out (each retry sends
+    // ~4 reliable packets per world peer) and a 25-player world join was costing 600+
+    // reliable sends against the 100 a 1:1 join really needs.
+    for (const delay of [1000]) {
       const timer = setTimeout(synchronizeRemoteOutfits, delay);
       timer.unref();
     }
@@ -617,11 +722,28 @@ export class ServerContext {
     OnConsoleMessage(session, message);
   }
 
-  public joinWorld(
-    session: PlayerSession,
-    rawWorldName: string,
-    opts?: { doorId?: string; entrySfx?: string; fromDoor?: boolean }
-  ): void {
+ public joinWorld(
+  session: PlayerSession,
+  rawWorldName: string,
+  opts?: { doorId?: string; entrySfx?: string; fromDoor?: boolean }
+ ): void {
+  const __joinT0 = process.env.GT_JOINLOG === "1" ? performance.now() : 0;
+  const __cpu0 = process.env.GT_JOINLOG === "1" ? process.cpuUsage() : null;
+  try {
+   this.joinWorldInner(session, rawWorldName, opts);
+  } finally {
+   if (__joinT0) {
+    const cpu = process.cpuUsage(__cpu0!);
+    console.log(`[joinlog] wall=${(performance.now() - __joinT0).toFixed(1)}ms cpu=${((cpu.user + cpu.system) / 1000).toFixed(1)}ms`);
+   }
+  }
+ }
+
+ private joinWorldInner(
+  session: PlayerSession,
+  rawWorldName: string,
+  opts?: { doorId?: string; entrySfx?: string; fromDoor?: boolean }
+ ): void {
     const fromDoor = opts?.fromDoor === true;
     // Lock punch info shows the owner's last play date.
     session.account.lastSeen = Date.now();
@@ -837,10 +959,22 @@ export class ServerContext {
     // escalates to a fatal C++ exception and drops the player out of the world.
     // Let the world finish loading, then spawn and only afterwards sync state.
     console.log(`[diag] enter ${session.account.name} world=${world.name} netId=${session.netId} pos=${Math.floor(session.x)},${Math.floor(session.y)}`);
+ const expectedSelfNetId = session.netId;
  const spawnAfterMap = setTimeout(() => {
       if (session.world !== world) return;
       console.log(`[enter] spawn tick @${world.name}`);
       OnSpawn(session, session, true);
+ // The client only learns where "respawn" is from SetRespawnPos. A world load that
+ // never re-sends it keeps the tile index of the world just left, and respawning onto
+ // a tile that is not in this map traps the WASM client. Rebase it on every entry.
+ session.peer.sendPacket(
+ 0,
+ makeVariantPacket(
+ ["SetRespawnPos", { type: "i32", value: respawnTileIndex(world, session.x, session.y) }],
+ session.netId
+ ),
+ true
+ );
       console.log(`[door] spawn sent ${session.account.name} @${world.name}`);
       this.sendInventory(session, false);
       this.syncWorldPeersForJoiner(session);
@@ -866,6 +1000,21 @@ export class ServerContext {
           session.peer.sendPacket(0, buildSetClothingPacket(session, this.itemsDb, false), true);
         }, 260);
         if (lateClothingSync.unref) lateClothingSync.unref();
+        // After many quick reconnects a slow client can still be rebuilding its avatar at
+        // 260ms, which leaves it grey/bald with no outfit. Clothing (it carries the skin
+        // colour) and the character state are idempotent, so repeat them as the client settles.
+        for (const delay of [700, 1600, 3200]) {
+          const again = setTimeout(() => {
+            if (session.world !== world || session.netId !== expectedSelfNetId || !this.sessions.has(session)) return;
+            try {
+              session.peer.sendPacket(0, buildSetClothingPacket(session, this.itemsDb, false), true);
+              this.sendCharacterState(session);
+            } catch {
+              // peer gone
+            }
+          }, delay);
+          if (again.unref) again.unref();
+        }
       }, 80);
       if (stateAfterSpawn.unref) stateAfterSpawn.unref();
     }, 80);
@@ -968,7 +1117,11 @@ export class ServerContext {
       }
 
       if (owner) {
-        OnConsoleMessage(session, `[\`w${world.name}\`\` World Locked by \`2${owner.name}\`\`]`);
+        // The lock owner shows as their display name (nickname, rank prefix and title
+        // decoration), not the raw account name.
+        const ownerSession = [...this.sessions].find((p) => p.account.userId === owner.userId);
+        const ownerLabel = ownerSession ? displayName(ownerSession) : `\`2${owner.name}\`\``;
+        OnConsoleMessage(session, `[\`w${world.name}\`\` World Locked by ${ownerLabel}]`);
       }
 
       const enterMsg = `\`5<\`w${session.account.name}\`\` entered, \`w${otherCount}\`\` others here>\`\``;
@@ -1039,6 +1192,7 @@ export class ServerContext {
     cancelTrade(session, "Trade cancelled: player left the world.");
     const world = session.world;
     if (!world) return;
+    endSurgery(this, session);
     logCctvEvent(world, session, "left");
     // Door shut plays at the leaver's avatar for everyone still in the world.
     broadcastPositionedSfx(world, session.netId, "audio/door_shut.wav");
@@ -1085,54 +1239,140 @@ export class ServerContext {
   }
 
   public respawnPlayer(session: PlayerSession, isSpike = false): void {
-    cancelTrade(session);
-    const world = session.world;
-    if (!world || (session.respawnUntil && Date.now() < session.respawnUntil)) return;
-    console.log(`[respawn] ${session.account.name} @${world.name} px=${Math.floor(session.x)},${Math.floor(session.y)} spike=${isSpike}`);
-    let spawn = this.findMainDoorPixel(world);
-    const {spawnWorld, spawnX, spawnY} = session.account;
-    if (spawnWorld === world.name && Number.isFinite(spawnX) && Number.isFinite(spawnY)) {
-      const tx = Math.floor(spawnX! / 32), ty = Math.floor(spawnY! / 32);
-      const savedTile = tx >= 0 && tx < world.width && ty >= 0 && ty < world.height ? world.tiles[ty * world.width + tx] : undefined;
-      // Any actionType 27 checkpoint block keeps the player's saved respawn (AstroVerse
-      // server_pool.h:927-946 sets it from BlockTypes::CHECKPOINT), not just one item id.
-      if (savedTile && this.itemsDb.get(savedTile.fg)?.isCheckpoint) spawn = {x: spawnX!, y: spawnY!};
-    }
-    const netId = session.netId;
-    session.x = spawn.x; session.y = spawn.y;
-    session.hp = 100;
-    session.lastHazardHitAt = 0;
-    session.lastHazardRegenAt = 0;
-    session.respawnUntil = Date.now() + 1000;
-    session.doorGraceUntil = Date.now() + 1500;
-    const generation = session.respawnGeneration = (session.respawnGeneration || 0) + 1;
-    const valid = () => session.world === world && session.netId === netId && session.respawnGeneration === generation && this.sessions.has(session);
-    session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", {type:"i32",value:2}], netId), true);
-    const respawnPos = makeVariantPacket(["SetRespawnPos", {type:"i32",value:Math.floor(spawn.y / 32) * world.width + Math.floor(spawn.x / 32)}], netId);
-    session.peer.sendPacket(0, respawnPos, true);
-    // AstroVerse does not print a spike message and only sends OnKilled for a
-    // regular death (respawn_spike passes kill=false). The position goes to the
-    // dying peer; the teleport sound is broadcast to everyone in the world.
-    if (!isSpike) session.peer.sendPacket(0, makeVariantPacket(["OnKilled"], netId), true);
-    session.peer.sendPacket(0, makeVariantPacket(["OnSetPos", {type:"vec2", x:spawn.x, y:spawn.y}], netId, 2000), true);
-    for (const p of world.peers) p.peer.sendPacket(0, makeVariantPacket(["OnPlayPositioned", "audio/teleport.wav"], netId, 2020), true);
-    session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", {type:"i32",value:0}], netId, 2000), true);
-    setTimeout(() => {
-      if (valid() && session.respawnUntil) session.respawnUntil = 0;
-    }, 1000).unref();
-  }
+ cancelTrade(session);
+ const world = session.world;
+ console.log(`[respawn?] ${session.account.name} world=${world?.name ?? "-"} spike=${isSpike} respawnUntil=${session.respawnUntil ?? 0} now=${Date.now()}`);
+ if (!world) return;
+ // The reference server ignores a respawn request inside the 1s window after the
+ // previous one (SendRespawn: respawn_time + 1000 < now). A spammed Respawn button
+ // otherwise floods OnKilled/OnSetPos and the web client traps in its death state.
+ const now = Date.now();
+ if (session.respawnUntil && now < session.respawnUntil) return;
+ // Reference semantics (gtps3_ref SendRespawn): action|respawn passes kill=true, so the
+ // pause-menu Respawn really does kill the avatar and play the death sequence - that is the
+ // effect Growtopia shows. respawn_spike passes kill=false because a spike is only a hazard
+ // hit. The old web-client freeze was NOT this packet: the client aborted in playWebAudio
+ // when audio/teleport.wav was not loaded (MagnoliaClient-1.50.js), which killed the WASM
+ // instance. That shim now skips unloaded sounds instead of aborting.
+ const died = !isSpike;
+ console.log(`[respawn] ${session.account.name} @${world.name} px=${Math.floor(session.x)},${Math.floor(session.y)} spike=${isSpike} died=${died}`);
+ // Where the avatar actually fell, before the spawn point overwrites it below.
+ const deathX = session.x, deathY = session.y;
+ let spawn = this.findMainDoorPixel(world);
+ const {spawnWorld, spawnX, spawnY} = session.account;
+ if (spawnWorld === world.name && Number.isFinite(spawnX) && Number.isFinite(spawnY)) {
+ const tx = Math.floor(spawnX! / 32), ty = Math.floor(spawnY! / 32);
+ const savedTile = tx >= 0 && tx < world.width && ty >= 0 && ty < world.height ? world.tiles[ty * world.width + tx] : undefined;
+ // Any actionType 27 checkpoint block keeps the player's saved respawn (AstroVerse
+ // server_pool.h:927-946 sets it from BlockTypes::CHECKPOINT), not just one item id.
+ if (savedTile && this.itemsDb.get(savedTile.fg)?.isCheckpoint) {
+ // Clamp so a stale/hand-edited spawn never sends the client outside the map.
+ spawn = {
+ x: Math.min(world.width * 32 - 1, Math.max(0, spawnX!)),
+ y: Math.min(world.height * 32 - 1, Math.max(0, spawnY!)),
+ };
+ }
+ }
+ const netId = session.netId;
+ session.x = spawn.x; session.y = spawn.y;
+ session.lastSafeX = spawn.x;
+ session.lastSafeY = spawn.y;
+ session.warpUntil = now + 1500;
+ session.hp = 100;
+ session.lastHazardHitAt = 0;
+ session.lastHazardRegenAt = 0;
+ session.respawnUntil = now + 2000;
+ session.doorGraceUntil = now + 1500;
+ const generation = session.respawnGeneration = (session.respawnGeneration || 0) + 1;
+ const valid = () => session.world === world && session.netId === netId && session.respawnGeneration === generation && this.sessions.has(session);
+ session.peer.sendPacket(0, makeVariantPacket(["OnSetFreezeState", {type:"i32",value:2}], netId), true);
+ const respawnPos = makeVariantPacket(["SetRespawnPos", {type:"i32",value:respawnTileIndex(world, spawn.x, spawn.y)}], netId);
+ session.peer.sendPacket(0, respawnPos, true);
+ // AstroVerse omits OnKilled for a spike death (respawn_spike passes kill=false),
+ // but the client's NetAvatar::Die() - the pale ghost with the halo - is driven by
+ // that packet alone, so a spike death showed no ghost at all. Send it for every
+ // death; the position still goes to the dying peer and the teleport sound to the
+ // whole world.
+ session.peer.sendPacket(0, makeVariantPacket(["OnKilled"], netId), true);
+ // The death has to be visible to the whole world, not only to the peer that died.
+ // Client side, NetAvatar::Die() (wasm #2875) is what puts an avatar into the DIE
+ // animation - state byte D+124 = 6, rendered as the pale ghost body with the halo
+ // by #1945/#5029 - and each client only runs it for the avatar the packet's netId
+ // points at. So replay the death on everybody else's copy of this avatar, exactly
+ // like the dying peer got it above.
+ // Die() spawns its own 2009 star burst, but only when the avatar's death-kind byte
+ // (D+904) is 1, which nothing in this client ever sets, so the burst is sent
+ // explicitly at the AABB centre the client would have used (#763: 20x32 hitbox at
+ // the reported position, i.e. +10/+16).
+ const deathBurst = makeParticleEffectPacket(2009, deathX + 10, deathY + 16, 0);
+ // The ghost itself is a particle, not part of the avatar's dead state: the client's
+ // Die() only spawns the 2009 burst above, the pale ghost with the halo that floats
+ // up is particle effect 3 (wasm #320 -> generic spawn -> #339 gives effect 3 a 7 s
+ // lifetime, half size and a slow upward drift; effects 1 and 2 are the short
+ // spinning sparkles). That is the particle `/magic` rolls 25% of the time, which is
+ // where the reference ghost screenshot came from. Effects 1-3 ignore the +32
+ // parameter (scale is overwritten) and the +20 delay is not read by this dispatch
+ // path, so the position is all that matters - use the same hitbox centre as the
+ // burst so the ghost rises out of the body.
+ const deathGhost = makeParticleEffectPacket(3, deathX + 10, deathY + 16, 0);
+ const observerKill = makeVariantPacket(["OnKilled"], netId);
+ // The reference server also announces the death inside the character-state flags:
+ // the client's per-frame avatar loop (wasm #5010) reads the synced flag word and
+ // runs NetAvatar::OnKilled (#1799 -> Die #2875) for bit 0x100 and OnRespawned
+ // (#2872) for bit 0x2000, on every copy of the avatar including remote ones,
+ // whereas the OnKilled variant handler only exists on the local player object
+ // (#4551 registers the handlers for the local avatar only). Send the flags to
+ // everybody so observers' copies of the dead avatar enter the DIE state.
+ const facing = session.facingLeft ? TANK_FLAG_FACING_LEFT : 0;
+ const deathMoving = buildTankPacket({ type: 0, netId, flags: facing | 0x900, x: deathX, y: deathY });
+ for (const p of world.peers) {
+ p.peer.sendPacket(0, deathBurst, true);
+ p.peer.sendPacket(0, deathGhost, true);
+ if (p !== session) {
+ p.peer.sendPacket(0, deathMoving, true);
+ p.peer.sendPacket(0, observerKill, true);
+ }
+ }
+ // The respawn is scheduled here instead of relying on the packet's delay field:
+ // OnSetFreezeState 0 runs NetAvatar::OnRespawned (#2872), which is exactly what
+ // clears the dead state again, so it must not reach the client in the same batch as
+ // OnKilled - that would wipe the ghost out in the frame it appeared. Observers get
+ // the same two packets so they see the ghost vanish and the avatar come back at the
+ // door instead of staying a corpse where it fell.
+ setTimeout(() => {
+ if (!valid()) return;
+ const pos = makeVariantPacket(["OnSetPos", {type:"vec2", x:spawn.x, y:spawn.y}], netId);
+ const unfreeze = makeVariantPacket(["OnSetFreezeState", {type:"i32",value:0}], netId);
+ const sfx = makeVariantPacket(["OnPlayPositioned", "audio/teleport.wav"], netId);
+ // Respawn flag for the client's synced-flag path (see the deathState note above):
+ // bit 0x2000 makes every observer's copy run OnRespawned, which is what lifts the
+ // DIE state again - the OnSetFreezeState 0 variant alone does not, because the
+ // client ignores it unless that copy was frozen (state 2) before.
+ const respawnMoving = buildTankPacket({ type: 0, netId, flags: facing | 0x2000, x: spawn.x, y: spawn.y });
+ for (const p of world.peers) {
+ p.peer.sendPacket(0, pos, true);
+ p.peer.sendPacket(0, sfx, true);
+ if (p !== session) p.peer.sendPacket(0, respawnMoving, true);
+ p.peer.sendPacket(0, unfreeze, true);
+ }
+ console.log(`[respawn] ${session.account.name} respawned at ${Math.floor(spawn.x)},${Math.floor(spawn.y)}`);
+ }, 2000).unref();
+ setTimeout(() => {
+ if (valid() && session.respawnUntil) session.respawnUntil = 0;
+ }, 2000).unref();
+ }
 
-  /**
-   * Re-sends this player's current world map without making them leave it (same netId).
-   * A door that refuses entry leaves the client stuck on its "Entering world..." overlay;
-   * only a completed world load takes that overlay away, so replay the map in place.
-   */
-  public resyncWorldToPlayer(session: PlayerSession): void {
-    const world = session.world;
-    if (!world) return;
-    const netId = session.netId;
-    session.peer.sendPacket(
-      0,
+ /**
+ * Re-sends this player's current world map without making them leave it (same netId).
+ * A door that refuses entry leaves the client stuck on its "Entering world..." overlay;
+ * only a completed world load takes that overlay away, so replay the map in place.
+ */
+ public resyncWorldToPlayer(session: PlayerSession): void {
+ const world = session.world;
+ if (!world) return;
+ const netId = session.netId;
+ session.peer.sendPacket(
+ 0,
       makeWorldMapPacket(world.name, world.width, world.height, world.tiles, world.objects, world.lastObjectUid, world.weatherId, Date.now()),
       true
     );
@@ -1157,4 +1397,18 @@ export class ServerContext {
       false
     );
   }
+}
+
+/**
+ * Tile index the client stores for `SetRespawnPos`, clamped into the world. The client
+ * keeps that index in its own state: a world load that never re-sends it keeps the tile
+ * index of the world just left, and respawning onto a tile that does not exist in this
+ * map traps the WASM client.
+ */
+export function respawnTileIndex(world: WorldInstance, x: number, y: number): number {
+ const px = Number.isFinite(x) ? x : 0;
+ const py = Number.isFinite(y) ? y : 0;
+ const tx = Math.min(world.width - 1, Math.max(0, Math.floor(px / 32)));
+ const ty = Math.min(world.height - 1, Math.max(0, Math.floor(py / 32)));
+ return tx + ty * world.width;
 }

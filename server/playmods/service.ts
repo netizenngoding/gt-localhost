@@ -165,6 +165,7 @@ function rollPlaymodDrop(ctx:ServerContext,s:PlayerSession,itemId:number,tx:numb
  // Experience Potion must be used on a person, exactly like every other
  // person-targeted consumable; with nobody there it refuses and keeps the item.
  const target=consumableTarget(s,tx,ty),throwable=mod?.action==='throw';
+
  if(!target&&!throwable){bubble(s,'Must be used on a person.');return true;}
  if(!ctx.consumeInventoryItem(s,id,1,true,false))return true;
  if(mod?.action==='drop' && target && id!==782) rollPlaymodDrop(ctx,s,id,tx,ty);

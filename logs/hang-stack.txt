@@ -1,0 +1,38 @@
+=== HANG STACK 2026-11-30T11:47:59.808Z reason=other ===
+presenceActivity2  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43510:35
+sendActivity  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43536:20
+(anon)  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43512:7
+processTicksAndRejections  node:internal/process/task_queues:103:5
+=== HANG STACK 2026-11-30T11:49:00.022Z reason=other ===
+ensureRpcHeadAsset  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43419:54
+presenceActivity2  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43510:10
+sendActivity  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43536:20
+(anon)  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43512:7
+processTicksAndRejections  node:internal/process/task_queues:103:5
+=== HANG STACK 2026-11-30T11:50:00.208Z reason=other ===
+writeFrame  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43466:33
+sendActivity  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43540:3
+(anon)  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43512:7
+processTicksAndRejections  node:internal/process/task_queues:103:5
+=== HANG STACK 2026-11-30T11:51:00.720Z reason=other ===
+get  node:internal/bootstrap/node:476:7
+writeFrame  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43471:18
+sendActivity  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43540:3
+(anon)  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43512:7
+processTicksAndRejections  node:internal/process/task_queues:103:5
+=== HANG STACK 2026-11-30T11:51:56.749Z reason=other ===
+__copyProps  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:22:73
+__toESM  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:26:102
+(anon)  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:47209:27
+(anon)  node:internal/modules/cjs/loader:1781:14
+(anon)  node:internal/modules/cjs/loader:1913:10
+(anon)  node:internal/modules/cjs/loader:1505:32
+(anon)  node:internal/modules/cjs/loader:1309:12
+wrapModuleLoad  node:internal/modules/cjs/loader:254:19
+executeUserEntryPoint  node:internal/modules/run_main:171:5
+(anon)  node:internal/main/run_main_module:36:49
+=== HANG STACK 2026-11-30T12:03:05.390Z reason=other ===
+loadPersistentState  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43789:20
+ServerContext  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:43749:10
+main  file:///C:/Users/User/Downloads/gt-localhost-main/gt-localhost-snapshot/server/server_runtime.cjs:73733:15
+processTicksAndRejections  node:internal/process/task_queues:103:5

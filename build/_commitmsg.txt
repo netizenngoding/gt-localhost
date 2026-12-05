@@ -1,0 +1,11 @@
+Rewrite Sales-Man + Locke shop dialogs 1:1 with GTPS3
+
+- telephone_locke: exact GTPS3 dialogs for 53785 Sales-Man, Zombie Defense (zombie_back),
+  Surgery (zurgery_back), Blue Gem Lock, Locke (9828) and Untradeable Sales-Man (9528),
+  with the real gtWL/u_gtWL/zombieprice/surgeryprice tables from gtps3_ref/Base.h.
+- Shop buttons are matched by name before any dialog-name branch, so list purchases can no
+  longer fall through to the Disconnected fallback.
+- lock_price_/locm_price_ open the GTPS3 confirm dialog; lock_item_ uses the GTPS3 price math
+  (WL+DL change, BGL above 20,000) and keeps the item-fly + change_clothes.wav effect.
+- zomb_price_/zurg_price_ buy with Zombie Brains / Caducei (GTPS3 has no handler).
+- 53785 Sales-Man menu restored; BGL purchase re-sends its own dialog like GTPS3.

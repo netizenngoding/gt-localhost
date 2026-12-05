@@ -6,6 +6,8 @@ import { makeVariantPacket, makeParticleEffectPacket, makeCharacterStatePingPack
 import { ACHIEVEMENTS, achievementTitle } from './catalog';
 import { displayName } from '../ranks';
 import { addXp, normalizeProgression, type Progression } from './model';
+import { addLifeGoalProgress } from './pass';
+import { addLegendaryProgress } from '../quests/service';
 export function progression(account: PlayerAccount): Progression {
   return account.progression ??= normalizeProgression();
 }
@@ -28,7 +30,12 @@ export function evaluate(account: PlayerAccount, otherPlayers = 0): string[] {
   return unlocked;
 }
 const notificationUntil = new WeakMap<PlayerSession, number>();
-export function recordProgress(ctx: ServerContext, s: PlayerSession, metric?: MetricEvent, amount = 1, xp = 0): void {
+let roleQuestHook: ((ctx: ServerContext, s: PlayerSession) => void) | undefined;
+/** Grow Pass module registers its Role Quest checker here. */
+export function registerRoleQuestHook(fn: (ctx: ServerContext, s: PlayerSession) => void): void {
+  roleQuestHook = fn;
+}
+export function recordProgress(ctx: ServerContext, s: PlayerSession, metric?: MetricEvent, amount = 1, xp = 0, rarity = 0): void {
   const p = progression(s.account), beforeLevel = p.level, beforeSupporter = p.superSupporter;
   if (metric && Number.isSafeInteger(amount) && amount > 0 && amount <= 10000000) p.counters[metric] = Math.min(Number.MAX_SAFE_INTEGER, (p.counters[metric] || 0) + amount);
   // Only gameplay events receive food XP bonuses, never /givexp or level commands.
@@ -40,7 +47,24 @@ export function recordProgress(ctx: ServerContext, s: PlayerSession, metric?: Me
     }
   }
   addXp(p, xp);
-  const unlocked = evaluate(s.account, Math.max(0, (s.world?.peers.size ?? 1) - 1));
+  // Life Goals (reference `DialogHandle::GrowPass` seed/gem/exp goals) track the same
+  // events: XP earned, block rarity smashed, tree rarity harvested.
+  if (metric === "blocks_broken" && xp > 0) addLifeGoalProgress(s.account, "gem", xp);
+  if (metric === "trees_harvested" && xp > 0) addLifeGoalProgress(s.account, "exp", xp);
+  // Legendary Wizard counter steps (reference `quest_progress`).
+  if (metric === "blocks_broken") {
+    addLegendaryProgress(s.account, "blocks_broken", amount);
+    if (rarity > 0) addLegendaryProgress(s.account, "blocks_broken_rarity", rarity);
+  } else if (metric === "trees_harvested") {
+    if (rarity > 0) addLegendaryProgress(s.account, "fruit_rarity", rarity);
+  } else if (metric === "blocks_placed") {
+    if (rarity > 0) addLegendaryProgress(s.account, "blocks_placed_rarity", rarity);
+  }
+  if (xp > 0) addLegendaryProgress(s.account, "xp", xp);
+  // Role Quests count the same gameplay events (Growtopia role quests); the
+ // pass module registers its checker at load time so there is no import cycle.
+ if (metric && roleQuestHook) roleQuestHook(ctx, s);
+ const unlocked = evaluate(s.account, Math.max(0, (s.world?.peers.size ?? 1) - 1));
   ctx.dirty = true;
   // Save before announcing an unlock; no duplicate reward/announcement after reconnect.
   // Otherwise coalesce: writing players.json synchronously on every block break/gem

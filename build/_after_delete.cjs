@@ -1,0 +1,13 @@
+const fs = require('fs');
+const ws = JSON.parse(fs.readFileSync('data_store/worlds.json', 'utf8'));
+const pd = JSON.parse(fs.readFileSync('data_store/players.json', 'utf8'));
+const arr = Array.isArray(pd) ? pd : Object.values(pd);
+console.log('worlds', ws.length, 'hasTRADE', ws.some((w) => w.name === 'TRADE'), 'hasSTARTSSS', ws.some((w) => w.name === 'STARTSSS'));
+const blob = JSON.stringify(ws);
+console.log('STARTSSS leftovers in worlds.json', (blob.match(/STARTSSS/g) || []).length);
+const pb = JSON.stringify(arr);
+console.log('STARTSSS leftovers in players.json', (pb.match(/STARTSSS/g) || []).length);
+const m = arr.find((x) => x && x.name === 'magnolia2');
+console.log('magnolia2 lastWorld', m.progression.lastWorld, 'spawnWorld', m.spawnWorld, 'equipped', JSON.stringify(m.inventory.filter((s) => s.equipped).map((s) => s.itemId)));
+const t = ws.find((w) => w.name === 'TRADE');
+console.log('TRADE tiles', t.tiles.length, 'nonBlank', t.tiles.filter((x) => x.fg || x.bg).length, 'objects', (t.objects || []).length);

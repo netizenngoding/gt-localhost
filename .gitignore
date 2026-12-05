@@ -18,3 +18,5 @@ tools/__pycache__/
 *.log
 *.err
 config/discord.json
+build/upstream.dis 
+logs/ 

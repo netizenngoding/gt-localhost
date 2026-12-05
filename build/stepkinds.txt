@@ -1,0 +1,102 @@
+ITEM 442 x2000 :: I challenge you to bring me 2,000 of those Sand thingies!
+ITEM 3818 x100 :: I challenge you to bring me 100 of those Portraits thingies!
+TARGET 5000 :: You must crush 5,000 blocks! Destroy!
+ITEM 1422 x600 :: I challenge you to bring me 600 of those Display Box thingies!
+TARGET 50000 :: You must plant 50,000 rarity worth of trees! Bring life to this land!
+TARGET 28 :: Prove your skill! Earn 28 Growtokens in whatever way you want!<CR>You can keep the Growtok
+ITEM 1462 x3 :: I challenge you to bring me 3 of those Golden Diaper thingies!
+TARGET 10000 :: Here's a freeform quest for you - I don't care what you do, just earn 10,000 XP doing it!
+ITEM 784 x1000 :: I challenge you to bring me 1,000 of those Tombstone thingies!
+TARGET null :: Look, it's not cheap being a Legendary Wizard. These aren't just purple robes, they're `9L
+TARGET 100000 :: You must crush 100,000 rarity worth of blocks! Destroy!
+TARGET 100 :: Do some good for the world. Save 100 ailing Growtopians by performing surgery!
+TARGET 1000 :: I need you to pick up some groceries for me. Collect 1,000 items from Providers.
+ITEM 1458 x3 :: I challenge you to bring me 3 of those Golden Heart Crystal thingies!
+TARGET 100000 :: You must pluck 100,000 rarity worth of delicious fruit from any tree! I don't want the fru
+ITEM 1614 x1 :: I challenge you to bring me 1 of those Growie Award thingies!
+ITEM 1680 x3 :: I challenge you to bring me 3 of those Super Firework thingies!
+ITEM 1672 x10 :: I challenge you to bring me a pairs of Rainbow Wings thingies!
+ITEM 1280 x3 :: I challenge you to bring me 3 of those Birth Certificate thingies!
+ITEM 1794 x1 :: And finally, i dare you to ascend to the peak of LEGENDARYMOUNTAIN and collect a Legendary
+ITEM 4 x2000 :: I challenge you to bring me 2,000 of those Lava thingies!
+ITEM 3494 x10 :: I challenge you to bring me 10 of those Paintbrushes!
+ITEM 598 x600 :: I challenge you to bring me 600 of those Dragon Gate thingies!
+ITEM 900 x10 :: I challenge you to bring me 10 of those Dragon Hand thingies!
+ITEM 1114 x1000 :: I challenge you to bring me 1,000 of those Dragon Tail thingies!
+ITEM 1378 x5 :: I challenge you to bring me 5 of those Ice Dragon Hand thingies!
+ITEM 394 x1 :: I challenge you to bring me 1 of those Ultra Trophy 3000 thingies!
+ITEM 2212 x5 :: I challenge you to bring me 5 of those Black Crystal Dragon!
+ITEM 1206 x2 :: I challenge you to bring me 2 of those Devil Wings thingies!
+ITEM 3120 x10 :: I challenge you to bring me a pairs of Teeny Devil Wings thingies!
+ITEM 914 x2000 :: I challenge you to bring me 2,000 of those Chemical G thingies!
+ITEM 2950 x3 :: I challenge you to bring me 3 of those Robotic Lock thingies!
+ITEM 254 x600 :: I challenge you to bring me 600 of those Robot Wants Dubstep thingies!
+ITEM 1274 x10 :: I challenge you to bring me 10 of those Edison Zoomster thingies!
+ITEM 324 x1000 :: I challenge you to bring me 1,000 of those High Tech Block thingies!
+ITEM 1250 x3 :: I challenge you to bring me 3 of those Bride Of Reanimator Remote thingies!
+ITEM 1602 x1 :: I challenge you to bring me 1 of those Mint Julep thingies!
+ITEM 1354 x5 :: I challenge you to bring me 5 of those Kerjigger Thingies!
+ITEM 1396 x5 :: I challenge you to bring me 5 of those Doohickey thingies!
+ITEM 1492 x5 :: I challenge you to bring me 5 of those Doodad thingies!
+ITEM 728 x1000 :: I challenge you to bring me 1,000 of those Clouds thingies!
+ITEM 9760 x1 :: I challenge you to bring me 1 of those Pegasus Wings thingies!
+ITEM 156 x600 :: I challenge you to bring me 600 of those Fairy Wings thingies!
+ITEM 1550 x3 :: I challenge you to bring me 3 of those Bubble Wings thingies!
+ITEM 678 x800 :: I challenge you to bring me 800 of those Crimson Eagle Wings thingies!
+ITEM 12174 x1 :: I challenge you to bring me 1 of those Pearl Butterfly Wings thingies!
+ITEM 1460 x3 :: I challenge you to bring me 3 of those Golden Angel Wings thingies!
+ITEM 818 x100 :: I challenge you to bring me 100 of those Ripper Wings Thingies!
+ITEM 1674 x1 :: I challenge you to bring me 1 of those Phoenix Wings thingies!
+ITEM 5754 x1 :: I challenge you to bring me 1 of those Draconic Wings thingies!
+ITEM 684 x1000 :: I challenge you to bring me 1,000 of those Iron Bars thingies!
+ITEM 2204 x10 :: I challenge you to bring me 10 of those Geiger Counter thingies!
+ITEM 604 x600 :: I challenge you to bring me 600 of those Golden Sword thingies!
+ITEM 2386 x3 :: I challenge you to bring me 3 of those Heavenly Scythe thingies!
+ITEM 690 x800 :: I challenge you to bring me 800 of those Headsman's Axe thingies!
+TARGET 100 :: I seem to have lost some mystic energy. Could you go find 100 radioactive items with a Gei
+ITEM 810 x20 :: I challenge you to bring me 20 of those Flamesaber thingies!
+ITEM 2002 x1 :: I challenge you to bring me 1 of those Golden Apple thingies!
+ITEM 2908 x25 :: I challenge you to bring me 25 of those Carrot Sword Thingies!
+ITEM 10334 x1 :: I challenge you to bring me 1 of those Black Balrog's Tail Thingies!
+ITEM 94 x1000 :: I challenge you to bring me 1,000 of those Sword thingies!
+ITEM 924 x2000 :: I challenge you to bring me 2,000 of those Chemical Y thingies!
+ITEM 4778 x50 :: I challenge you to bring me 50 of those Adventurer's Whip thingies!
+ITEM 260 x1000 :: I challenge you to bring me 1000 of those Golden Block thingies!
+ITEM 4880 x10 :: I challenge you to bring me 10 of those Super Squirt Gun Jetpack thingies!
+ITEM 5202 x5 :: I challenge you to bring me 5 of those Soul Stones thingies!
+TARGET 2500 :: I hate fish. Could you go catch 2,500lbs of fish? You can keep them, I just wanna know the
+ITEM 5276 x3 :: I challenge you to bring me 3 of those Celestial Lance thingies!
+ITEM 10678 x3 :: I challenge you to bring me 3 of those Hooves of Cernunnos thingies!
+ITEM 5650 x3 :: I challenge you to bring me 3 of those Golden Talaria Thingies!
+ITEM 5078 x3 :: I challenge you to bring me 3 of those Ancestral Totems of Wisdom thingies!
+ITEM 5042 x2000 :: I challenge you to bring me 2,000 of those Obsidian thingies!
+ITEM 3936 x100 :: I challenge you to bring me 100 of those Fossil thingies!
+ITEM 1736 x1000 :: I challenge you to bring me 1,000 of those Knight Helmet thingies!
+ITEM 2982 x10 :: I challenge you to bring me 10 of those Blanket Cape thingies!
+ITEM 1936 x800 :: I challenge you to bring me 800 of those Blazing Electro Wing thingies!
+ITEM 1824 x10 :: I challenge you to bring me 10 of those Autumn Wing thingies!
+ITEM 4302 x1 :: I challenge you to bring me 1 of those Golden Dragon Statue thingies!
+ITEM 7762 x5 :: I challenge you to bring me 5 of those Chaos Dragon Thingies!
+ITEM 5754 x1 :: I challenge you to bring me 1 of those Draconic Wing thingies!
+ITEM 7728 x10 :: I challenge you to bring me 10 of those Dragon Knight's Chestplate thingies!
+ITEM 8206 x2000 :: I challenge you to bring me 2,000 of those Clouds Wallpaper thingies!
+ITEM 5032 x1500 :: I challenge you to bring me 1,500 of those Fissure thingies!
+ITEM 10160 x50 :: I challenge you to bring me 50 of those Owl Mask thingies!
+ITEM 11152 x50 :: I challenge you to bring me 50 of those Alaskan King Crab Crown thingies!
+ITEM 10130 x10 :: I challenge you to bring me 10 of those Sun Shooter Bow thingies!
+TARGET 3000 :: I hate fish. Could you go catch 2,500lbs of fish? You can keep them, I just wanna know the
+ITEM 10634 x1 :: I challenge you to bring me 1 of those Golden Silk Scarf thingies!
+ITEM 7416 x2 :: I challenge you to bring me 2 of those Snow Leopard Tail thingies!
+ITEM 11050 x3 :: I challenge you to bring me 3 of those Ultraviolet Aura Thingies!
+ITEM 10724 x1 :: I challenge you to bring me 1 of those Lil Growpeep's Baaaa Blaster thingies!
+ITEM 10576 x1 :: I challenge you to bring me 1 of those Draconic Soul Aura thingies!
+ITEM 9390 x2000 :: I challenge you to bring me 2,000 of those Dwarven Background thingies!
+ITEM 5044 x2000 :: I challenge you to bring me 2,000 of those Lava Lamp thingies!
+ITEM 10786 x600 :: I challenge you to bring me 600 of those Floating Hand thingies!
+ITEM 8952 x15 :: I challenge you to bring me 15 of those Monster Truck thingies!
+ITEM 10332 x10 :: I challenge you to bring me 10 of those Matrix Aura thingies!
+ITEM 1662 x3 :: I challenge you to bring me 3 of those Spike Juice thingies!
+ITEM 11076 x3 :: I challenge you to bring me 3 of those Ambu-Lance thingies!
+ITEM 9376 x1 :: I challenge you to bring me 1 of those Mining Mech Thingies!
+ITEM 11008 x1 :: I challenge you to bring me 1 of those Phoenix Armor thingies!
+ITEM 10806 x1 :: I challenge you to bring me 1 of those Volcanic Cape thingies!

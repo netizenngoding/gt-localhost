@@ -1,0 +1,379 @@
+const lastPage = new WeakMap<PlayerSession, number>();
+
+const TAB_ART = "interface/large/btn_passtabs.rttex";
+const TAB_IDS = ["rewards", "tasks", "perks"] as const;
+type TabId = (typeof TAB_IDS)[number];
+
+export type GrowPassTab = "rewards" | "tasks" | "leaderboard";
+
+/** Growtopia shows 8400 season points and 900 points per reward page. */
+const PASS_MAX_POINTS = 8400;
+const PASS_PAGES = Math.max(1, Math.ceil(PASS_REWARDS.reduce((max, r) => Math.max(max, r.points), 0) / PASS_PAGE_SIZE));
+
+/** Royal perks list, straight from the Growtopia Royal Grow Pass dialog. */
+const ROYAL_PERKS: readonly string[] = [
+  "Double Grow Pass Points for all Grow Pass Activities",
+  "Unlock all daily bonuses",
+  "Claim 5,500 gems every day",
+  "A Growth Time reduction on all seeds planted",
+  "A Chance for Bonus XP",
+  "Exclusive skin colours",
+  "Go in the draw to pick the \"sub item\" for next month's Royal Grow Pass.",
+];
+
+function tabFrame(selected: TabId, tab: TabId): string {
+  if (selected === "rewards") return tab === "rewards" ? "1,0" : tab === "tasks" ? "0,1" : "0,2";
+  if (selected === "tasks") return tab === "rewards" ? "0,0" : tab === "tasks" ? "1,1" : "0,2";
+  return tab === "rewards" ? "0,0" : tab === "tasks" ? "0,1" : "1,2";
+}
+
+/** start_custom_tabs block with the selected tab on its highlighted frame. */
+function tabs(selected: TabId): string {
+  const lines = ["start_custom_tabs|"];
+  for (const tab of TAB_IDS) {
+    lines.push("add_custom_button|tab_" + tab + "|image:" + TAB_ART + ";image_size:228,92;frame:" + tabFrame(selected, tab) + ";width:0.15;min_width:60;|");
+  }
+  lines.push("end_custom_tabs|");
+  return lines.join("\n");
+}
+
+/** Growtopia wording: "All daily activities will reset in 7 hours 14 mins 4 secs". */
+function resetText(): string {
+  const now = new Date();
+  const next = new Date(now.getTime());
+  next.setHours(24, 0, 0, 0);
+  const total = Math.max(0, Math.floor((next.getTime() - now.getTime()) / 1000));
+  const hours = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const parts: string[] = [];
+  if (hours) parts.push(hours + " hours");
+  if (mins) parts.push(mins + " mins");
+  parts.push(secs + " secs");
+  return parts.join(" ");
+}
+
+function pageFor(points: number): number {
+  return Math.max(1, Math.min(PASS_PAGES, Math.floor(points / PASS_PAGE_SIZE) + 1));
+}
+
+type PassRewardRow = (typeof PASS_REWARDS)[number];
+
+function rewardOpen(points: number, royal: boolean, r: PassRewardRow): boolean {
+  return points >= r.points && (!r.royal || royal);
+}
+
+function rewardsTab(session: PlayerSession, page: number): string {
+  const acct = session.account;
+  const points = passPoints(acct);
+  const royal = isRoyal(acct);
+  const range = pageRange(page);
+  const span = range.to - range.from;
+  const shown = Math.max(0, Math.min(range.to, points) - range.from);
+  const dlg = new DialogBuilder();
+  dlg.setDefaultColor(GT + "o");
+  dlg.raw(tabs("rewards"));
+  dlg.embedData("page", page - 1);
+  dlg.raw("add_image_button|growpass_buy|interface/large/gui_shop_grow_pass_buy.rttex|bannerlayout|button|growpass_buy|-5.0|");
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_custom_textbox|" + GT + "oGrow Pass Points: " + points + "/" + PASS_MAX_POINTS + GT + GT + "|size:medium|");
+  dlg.raw("add_custom_margin|x:0;y:150|");
+  dlg.raw("add_textured_progress_bar|interface/large/gui_event_bar.rttex|0|6||" + shown + "|" + span + "|pre_icon|6|0.05|0|1000|64|0.005|barBG_0|");
+  dlg.raw("add_custom_margin|x:0;y:150|");
+  // Royal tiers sit above the bar (top:-1.0) and free tiers below it (top:1.0),
+  // so both rows need the 150px margin around the bar to clear the header.
+  const tiers = PASS_REWARDS.filter((r) => r.page === page)
+    .slice()
+    .sort((a, b) => a.points - b.points || (a.royal === b.royal ? 0 : a.royal ? -1 : 1));
+  for (const r of tiers) {
+    const claimed = hasClaimed(acct, r.key);
+    const open = !claimed && rewardOpen(points, royal, r);
+    const colour = open ? "color:255,255,255,255;border:blue;" : "color:128,128,128,180;border:grey;";
+    const icon = claimed ? 6292 : r.itemId;
+    const left = ((r.points - range.from) / span).toFixed(6);
+    dlg.raw("add_custom_button|" + r.key + "|icon:" + icon + ";state:enabled;" + colour + "preset:listitem;margin_rself:0,"
+      + (r.royal ? "-0.5" : "0.25") + ";anchor:barBG_0;top:" + (r.royal ? "-1.0" : "1.0") + ";left:" + left + ";display:inline_free;|");
+    dlg.raw("add_custom_label|" + r.count + "|target:" + r.key + ";top:0.25;left:0.25;size:small|");
+    dlg.raw("add_custom_label|" + GT + "5" + r.points + "|target:" + r.key + ";top:0.62;|");
+  }
+  dlg.raw("reset_placement_x|");
+  dlg.raw("add_custom_label|" + page + "/" + PASS_PAGES + "|target:barBG_0;top:3.5;left:0.5;size:medium|");
+  dlg.raw("reset_placement_x|");
+  dlg.raw("add_spacer|big|");
+  if (page < PASS_PAGES) dlg.raw("add_custom_button|next|image:interface/large/gui_right_arrow_btn.rttex;image_size:64,64;frame:0,0;anchor:barBG_0;top:3;left:0.915;|");
+  if (page > 1) dlg.raw("add_custom_button|prev|image:interface/large/gui_left_arrow_btn.rttex;image_size:64,64;frame:0,0;anchor:barBG_0;top:3;left:0.045;|");
+  dlg.raw("reset_placement_x|");
+  dlg.raw("add_label_with_icon|big|Royal Grow Pass Perks|left|9222|");
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_custom_textbox|" + GT + "wExclusive buffs that are available for the entire month for all Royal Grow Pass members." + GT + GT + "|size:medium|");
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_image_button|purchasePass|" + (royal ? "interface/large/gui_growpass_perks_royal.rttex" : "interface/large/gui_growpass_perks_regular.rttex") + "|bannerlayout|button|purchasePass|-5.0|");
+  dlg.raw(royal
+    ? "add_button|purchasePass|" + GT + "2You are a Royal Grow Pass member!" + GT + GT + "|noflags|0|0|"
+    : "add_button|purchasePass|Purchase " + GT + "5Royal Grow Pass" + GT + GT + " (" + GROW_PASS_PRICE_WL + " World Locks)|noflags|0|0|");
+  dlg.raw("add_spacer|small|");
+  for (const perk of ROYAL_PERKS) dlg.raw("add_custom_textbox|" + GT + "s  - " + perk + GT + GT + "|size:medium|");
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_quick_exit|");
+  return dlg.endDialog("battlepass_rewards", "", "Close");
+}
+
+function bonusRow(session: PlayerSession, key: keyof typeof BONUS_LABELS): string {
+  const acct = session.account;
+  const royal = isRoyal(acct);
+  const claimed = bonusClaimedToday(acct).includes(key);
+  const state = !royal || claimed ? "state:disabled;" : "state:enabled;";
+  const lines = ["add_label_with_icon|small|" + BONUS_LABELS[key] + "|left|2946|" + state + "|"];
+  lines.push("add_custom_textbox|" + GT + "5          " + BONUS_POINTS[key] + " Grow Pass Points" + GT + GT + "|size:small;" + state + "|");
+  if (royal && !claimed) lines.push("add_button|claim_bonus_" + key + "|" + GT + "2Claim " + BONUS_POINTS[key] + " Grow Pass Points" + GT + GT + "|noflags|0|0|");
+  return lines.join("\n");
+}
+
+function lifeGoalLine(session: PlayerSession, key: "seed" | "gem" | "exp"): string {
+  const def = LIFE_GOALS.find((g) => g.key === key)!;
+  const st = lifeGoalState(session.account, key);
+  let text: string;
+  if (st.givenUp) text = def.label.split(":")[0] + ": " + GT + "4GIVEN UP!";
+  else if (st.completed) text = def.label.split(":")[0] + ": " + GT + "2COMPLETED!";
+  else {
+    const have = Math.min(def.requirement, st.progress || 0);
+    const suffix = have >= def.requirement ? GT + "2(OK)" + GT + GT : "(" + have + "/" + def.requirement + ")";
+    text = def.label + " " + suffix;
+  }
+  return "add_label_with_icon|small|" + text + "|left|" + def.icon + "|";
+}
+
+function tasksTab(ctx: ServerContext, session: PlayerSession): string {
+  const acct = session.account;
+  const royal = isRoyal(acct);
+  const quest = dailyQuestFor(ctx);
+  const item1 = ctx.itemsDb.get(quest.item1)?.name || "Dirt";
+  const item2 = ctx.itemsDb.get(quest.item2)?.name || "Rock";
+  const goalsDone = (["seed", "gem", "exp"] as const).filter((k) => lifeGoalState(acct, k).completed).length;
+  const dlg = new DialogBuilder();
+  dlg.setDefaultColor(GT + "o");
+  dlg.raw(tabs("tasks"));
+  dlg.raw("add_label_with_icon|big|Grow Pass Tasks|left|9222|");
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_smalltext|All daily activities will reset in " + resetText() + "|left|");
+  dlg.raw("add_label_with_icon|small|" + GT + "wDaily Bonuses" + GT + GT + "|left|14402|");
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_custom_textbox|" + (royal
+    ? GT + "2Royal Grow Pass is active!  All daily bonuses are doubled." + GT + GT
+    : "Purchase a Royal Grow Pass to unlock double Grow pass points.") + "|size:medium|");
+  dlg.raw("add_spacer|small|");
+  for (const key of BONUS_ORDER) dlg.raw(bonusRow(session, key));
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_label_with_icon|small|" + GT + "8Daily Quest" + GT + GT + ": Complete Crazy Jim Daily Quest|left|3902|state:enabled;|");
+  dlg.raw("add_custom_textbox|" + GT + "5          Get " + (questDoneFlag(acct, quest.dayKey) ? 120 : 120) + " Grow Pass Points" + GT + GT + "|size:small;state:enabled|");
+  dlg.raw("add_label_with_icon|small|" + GT + "8Life Goals" + GT + GT + ": Complete Life Goals|left|982|state:enabled;|");
+  dlg.raw("add_custom_textbox|" + GT + "5          Get 20 Grow Pass Points each  progress: " + GT + "#" + goalsDone + " / 3" + GT + GT + "|size:small;state:enabled|");
+  dlg.raw("add_label_with_icon|small|" + GT + "8Biweekly Quests" + GT + GT + ": Complete Biweekly Quests|left|5202|state:enabled;|");
+  dlg.raw("add_custom_textbox|" + GT + "5          Get 300 Grow Pass Points" + GT + GT + "|size:small;state:enabled|");
+  dlg.raw("add_label_with_icon|small|" + GT + "8Role Quests" + GT + GT + ": Complete Role Quests|left|6128|state:enabled;|");
+  dlg.raw("add_custom_textbox|" + GT + "5          Get 20 Grow Pass Points for each Quest" + GT + GT + "|size:small;state:enabled|");
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_quick_exit|");
+  return dlg.endDialog("battlepass_tasks", "", "Close");
+}
+
+function questDoneFlag(acct: PlayerSession["account"], dayKey: string): boolean {
+  return (acct as { lastDailyQuestDay?: string }).lastDailyQuestDay === dayKey;
+}
+
+function scoreText(n: number): string {
+  return n.toLocaleString("en-US");
+}
+
+function leaderboardTab(ctx: ServerContext, session: PlayerSession): string {
+  const rows = Array.from(ctx.accounts.values())
+    .map((a) => ({ name: a.name, points: passPoints(a) }))
+    .filter((r) => r.points > 0)
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 20);
+  const myPoints = passPoints(session.account);
+  const myRank = rows.findIndex((r) => r.name === session.account.name) + 1;
+  const dlg = new DialogBuilder();
+  dlg.setDefaultColor(GT + "o");
+  dlg.raw("disable_resize|");
+  dlg.raw(tabs("perks"));
+  dlg.raw("add_label_with_icon|big|Royal Grow Pass Leaderboard|left|14406|");
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_custom_textbox|Top 3 players will be " + GT + "9Grow Royals this season" + GT + GT + " and earn an Exclusive Title at the end of the season.|size:medium|");
+  dlg.raw("add_custom_textbox|" + GT + "5(Score updates every 20 seconds)" + GT + GT + "|size:small|");
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_label|small|Your Rank: " + (myRank || 0) + "|left|");
+  dlg.raw("add_label|small|Your Points: " + myPoints + "|left|");
+  dlg.raw("add_spacer|small|");
+  rows.forEach((row, i) => {
+    dlg.raw("add_smalltext|" + (i + 1) + ". " + GT + "o" + row.name + GT + GT + " - " + scoreText(row.points) + "|left|");
+  });
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_label|small|       |left|");
+  dlg.raw("add_quick_exit|");
+  return dlg.endDialog("battlepass_leaderboard", "", "");
+}
+
+/** battlepass_itemPeek: what the reward is and what it takes to claim it. */
+function itemPeekDialog(ctx: ServerContext, session: PlayerSession, key: string): string {
+  const reward = PASS_REWARD_BY_KEY.get(key);
+  const dlg = new DialogBuilder();
+  dlg.setDefaultColor(GT + "o");
+  dlg.raw("add_label_with_icon|big|" + GT + "wReward Details" + GT + GT + "|left|9222|");
+  if (reward) {
+    dlg.embedData("page", reward.page - 1);
+    dlg.raw("add_spacer|small|");
+    dlg.raw("add_spacer|small|");
+    const name = ctx.itemsDb.get(reward.itemId)?.name || "Grow Pass Reward";
+    dlg.raw("add_label_with_icon|big| " + reward.count + " " + name + "|left|" + reward.itemId + "|");
+    const desc = ctx.itemsDb.get(reward.itemId)?.extraOptions || "";
+    if (desc) dlg.raw("add_textbox|" + desc.replace(/[|\r\n]/g, " ") + "|left|");
+    dlg.raw("add_spacer|small|");
+    dlg.raw("add_textbox|Earn " + GT + "2" + reward.points + " Grow Pass Points" + GT + GT + (reward.royal
+      ? " and become a " + GT + "5Royal Grow Pass Member" + GT + GT + "  to claim this reward.|left|"
+      : " to claim this reward.|left|"));
+    if (reward.royal) {
+      dlg.raw("add_spacer|small|");
+      dlg.raw("add_textbox|" + GT + "5This reward is only available for players with the " + GT + "5Royal Grow Pass" + GT + GT + "." + GT + GT + "|left|");
+      dlg.raw("add_button|purchasePass|Purchase " + GT + "5Royal Grow Pass" + GT + GT + "|noflags|0|0|");
+    }
+  }
+  dlg.raw("add_spacer|small|");
+  dlg.raw("add_quick_exit|");
+  dlg.raw("add_button|back|OK|noflags|0|0|");
+  return dlg.endDialog("battlepass_itemPeek", "", "");
+}
+
+export function openGrowPass(ctx: ServerContext, session: PlayerSession, tab: GrowPassTab = "rewards", page?: number): void {
+  const points = passPoints(session.account);
+  const current = page ?? pageFor(points);
+  if (tab === "tasks") {
+    OnDialogRequest(session, tasksTab(ctx, session));
+    return;
+  }
+  if (tab === "leaderboard") {
+    OnDialogRequest(session, leaderboardTab(ctx, session));
+    return;
+  }
+  lastPage.set(session, current);
+  OnDialogRequest(session, rewardsTab(session, current));
+}
+
+function claimReward(ctx: ServerContext, session: PlayerSession, key: string): boolean {
+  const reward = PASS_REWARD_BY_KEY.get(key);
+  if (!reward) return false;
+  const acct = session.account;
+  if (hasClaimed(acct, key)) {
+    OnConsoleMessage(session, "You already claimed that reward.");
+    return false;
+  }
+  if (reward.royal && !isRoyal(acct)) {
+    OnConsoleMessage(session, GT + "4You must purchase the Grow Pass to claim this reward!" + GT + GT);
+    return false;
+  }
+  if (passPoints(acct) < reward.points) {
+    OnConsoleMessage(session, "You need " + reward.points + " Grow Pass Points to claim that reward.");
+    return false;
+  }
+  const given = giveInventoryTotal(ctx, session, reward.itemId, reward.count);
+  if (given <= 0) {
+    OnConsoleMessage(session, "Your inventory is full!  Make room and try again.");
+    return false;
+  }
+  markClaimed(acct, key);
+  ctx.dirty = true;
+  const name = ctx.itemsDb.get(reward.itemId)?.name || "item";
+  OnConsoleMessage(session, ">> You claimed your Grow Pass reward:  " + GT + "0" + given + " " + name + GT + GT);
+  return true;
+}
+
+function buyGrowPass(ctx: ServerContext, session: PlayerSession): void {
+  if (isRoyal(session.account)) {
+    OnConsoleMessage(session, GT + "4You already own the Grow Pass." + GT + GT);
+    return;
+  }
+  const have = inventoryTotal(session, WORLD_LOCK_ID);
+  if (have < GROW_PASS_PRICE_WL) {
+    OnConsoleMessage(session, "You need " + GROW_PASS_PRICE_WL + " World Locks to buy the Grow Pass.");
+    return;
+  }
+  consumeInventoryTotal(ctx, session, WORLD_LOCK_ID, GROW_PASS_PRICE_WL);
+  setRoyal(session.account, true);
+  ctx.dirty = true;
+  OnConsoleMessage(session, GT + "o>> You purchased Grow Pass!  Wrench yourself to check the prizes" + GT + GT);
+  openGrowPass(ctx, session, "rewards");
+}
+
+export function handleGrowPassReturn(ctx: ServerContext, session: PlayerSession, kv: Record<string, string>): boolean {
+  const btn = (kv.buttonClicked || "").trim();
+  const points = passPoints(session.account);
+  if (btn === "tab_rewards") { openGrowPass(ctx, session, "rewards"); return true; }
+  if (btn === "tab_tasks") { openGrowPass(ctx, session, "tasks"); return true; }
+  if (btn === "tab_perks") { openGrowPass(ctx, session, "leaderboard"); return true; }
+  if (btn === "next" || btn === "prev") {
+    const cur = lastPage.get(session) ?? pageFor(points);
+    const page = btn === "next" ? Math.min(PASS_PAGES, cur + 1) : Math.max(1, cur - 1);
+    openGrowPass(ctx, session, "rewards", page);
+    return true;
+  }
+  if (btn.startsWith("claim_p2p_") || btn.startsWith("claim_f2p_")) {
+    const reward = PASS_REWARD_BY_KEY.get(btn);
+    if (reward && !hasClaimed(session.account, btn) && rewardOpen(points, isRoyal(session.account), reward)) {
+      claimReward(ctx, session, btn);
+      openGrowPass(ctx, session, "rewards", lastPage.get(session) ?? pageFor(points));
+    } else {
+      // Growtopia opens the reward details dialog for anything you cannot claim yet.
+      OnDialogRequest(session, itemPeekDialog(ctx, session, btn));
+    }
+    return true;
+  }
+  if (btn === "back") {
+    openGrowPass(ctx, session, "rewards", lastPage.get(session) ?? pageFor(points));
+    return true;
+  }
+  if (btn === "growpass_buy" || btn === "purchasePass" || btn === "buy_growpass") {
+    buyGrowPass(ctx, session);
+    return true;
+  }
+  if (btn.startsWith("claim_bonus_")) {
+    const key = btn.slice("claim_bonus_".length) as keyof typeof BONUS_POINTS;
+    if (!isRoyal(session.account)) {
+      OnConsoleMessage(session, GT + "4Daily Bonuses are part of the Royal Grow Pass." + GT + GT);
+      return true;
+    }
+    if (!claimBonus(session.account, key)) {
+      OnConsoleMessage(session, GT + "4You cannot claim that bonus yet." + GT + GT);
+      return true;
+    }
+    ctx.dirty = true;
+    addPassPoints(session.account, BONUS_POINTS[key]);
+    OnConsoleMessage(session, ">> Bonus claimed!  +" + BONUS_POINTS[key] + " Grow Pass Points.");
+    openGrowPass(ctx, session, "tasks");
+    return true;
+  }
+  if (btn === "life_goals") {
+    openLifeGoals(ctx, session);
+    return true;
+  }
+  if (btn === "giveup_seed" || btn === "giveup_gem" || btn === "giveup_exp") {
+    const key = btn.slice("giveup_".length) as "seed" | "gem" | "exp";
+    if (giveUpLifeGoal(session.account, key)) {
+      ctx.dirty = true;
+      OnConsoleMessage(session, "You gave up that Life Goal.");
+    }
+    openLifeGoals(ctx, session);
+    return true;
+  }
+  if (btn === "daily_quests") {
+    OnConsoleMessage(session, "Dial " + GT + "212345" + GT + GT + " on your phone to speak with Crazy Jim.");
+    openGrowPass(ctx, session, "tasks");
+    return true;
+  }
+  if (btn === "role_quests" || btn === "grow_pass") {
+    if (btn === "grow_pass") openGrowPass(ctx, session, "tasks");
+    else openRoleQuests(ctx, session);
+    return true;
+  }
+  return false;
+}

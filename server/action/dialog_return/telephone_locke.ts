@@ -16,6 +16,8 @@ import {
   inventoryTotal,
 } from "../../gamePacket/item_activate";
 import { sendSidebarHudState } from "../../sidebar/service";
+import { dailyQuestFor, GROWTOKEN_ID } from "../../progression/daily_quest";
+import { addPassPoints } from "../../progression/pass";
 
 /** GTPS3 `setGems` thousand separators. */
 function fmtGems(n: number): string {
@@ -212,25 +214,8 @@ export const GTPS3_UNTRADEABLE_ITEMS: Array<{ itemId: number; priceWl: number }>
   { itemId: 11142, priceWl: 36000 },
 ];
 
-export function getDailyQuestForDate(date: Date) {
-  const seed = date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
-  const pool = [
-    2, 3, 10, 11, 14, 15, 16, 17, 20, 22, 52, 54, 98, 112, 138, 142,
-    148, 164, 186, 218, 224, 252, 284, 308, 340, 362, 454, 458, 506,
-    526, 574, 598, 682, 778, 868, 874
-  ];
-  const idx1 = Math.abs(Math.sin(seed) * 10000) % pool.length | 0;
-  const idx2 = (idx1 + 1 + (Math.abs(Math.cos(seed) * 10000) % (pool.length - 1) | 0)) % pool.length;
-  const count1 = ((Math.abs(Math.sin(seed * 2) * 10000) % 50) | 0) + 10;
-  const count2 = ((Math.abs(Math.cos(seed * 2) * 10000) % 50) | 0) + 10;
-  return {
-    dayKey: seed,
-    item1: pool[idx1],
-    count1,
-    item2: pool[idx2],
-    count2,
-  };
-}
+// Crazy Jim's quest roll lives in `progression/daily_quest.ts` (1:1 ReuGT
+// `World.h:9406 daily_quest()`), persisted once per day and shared by every player.
 
 // ---------------------------------------------------------------- item transfer effect
 /**
@@ -654,7 +639,7 @@ export function handleTelephoneLockeDialogReturn(
     }
 
     if (btn === "chc1_1") {
-      const quest = getDailyQuestForDate(new Date());
+      const quest = dailyQuestFor(ctx);
       const item1Name = ctx.itemsDb.get(quest.item1)?.name || "Dirt";
       const item2Name = ctx.itemsDb.get(quest.item2)?.name || "Rock";
       if (session.account.lastDailyQuestDay === quest.dayKey) {
@@ -673,44 +658,46 @@ export function handleTelephoneLockeDialogReturn(
         .setDefaultColor("`o")
         .addLabelWithIcon("big", "`wCrazy Jim's Daily Quest``", 3902)
         .addTextbox("I guess some people call me Crazy Jim because I'm a bit of a hoarder. But I'm very particular about what I want! And today, what I want is this:")
-        .addLabelWithIcon("small", `\`2${quest.count1} ${item1Name}\`\``, quest.item1)
+        .addLabelWithIcon("small", `\`2${quest.item1c} ${item1Name}\`\``, quest.item1)
         .addSmalltext("and")
-        .addLabelWithIcon("small", `\`2${quest.count2} ${item2Name}\`\``, quest.item2)
+        .addLabelWithIcon("small", `\`2${quest.item2c} ${item2Name}\`\``, quest.item2)
         .addSpacer("small")
         .addSmalltext("You shove all that through the phone (it works, I've tried it), and I will hand you one of the `2Growtokens`` from my personal collection!  But hurry, this offer is only good until midnight, and only one `2Growtoken`` per person!")
         .addSpacer("small")
         .addSmalltext(`\`6(You have ${have1} ${item1Name} and ${have2} ${item2Name})\`\``)
         .addSpacer("small");
-      if (have1 >= quest.count1 && have2 >= quest.count2) dlg.addButton("turnin", "Turn in items");
+      if (have1 >= quest.item1c && have2 >= quest.item2c) dlg.addButton("turnin", "Turn in items");
       OnDialogRequest(session, dlg.addSpacer("small").addButton("12345", "Back").endDialog("3898", "Hang Up", ""));
       return true;
     }
 
     if (btn === "turnin") {
-      const quest = getDailyQuestForDate(new Date());
+      const quest = dailyQuestFor(ctx);
       if (session.account.lastDailyQuestDay === quest.dayKey) {
         OnConsoleMessage(session, "`4You have already completed today's Daily Quest!``");
         return true;
       }
       const item1Name = ctx.itemsDb.get(quest.item1)?.name || "Dirt";
       const item2Name = ctx.itemsDb.get(quest.item2)?.name || "Rock";
-      if (inventoryTotal(session, quest.item1) < quest.count1 || inventoryTotal(session, quest.item2) < quest.count2) {
+      if (inventoryTotal(session, quest.item1) < quest.item1c || inventoryTotal(session, quest.item2) < quest.item2c) {
         OnConsoleMessage(session, "`4You don't have enough items to complete this quest!``");
         return true;
       }
-      consumeInventoryTotal(ctx, session, quest.item1, quest.count1);
-      consumeInventoryTotal(ctx, session, quest.item2, quest.count2);
-      // Tasks Day gives 3 Growtokens (GTPS3 `Source.cpp:1736`).
-      const gTokens = new Date().getDay() === 4 ? 3 : 1;
-      ctx.giveInventoryItem(session, 1486, gTokens, true);
+      consumeInventoryTotal(ctx, session, quest.item1, quest.item1c);
+      consumeInventoryTotal(ctx, session, quest.item2, quest.item2c);
+      // ReuGT `Source.cpp:1754`: turning the delivery in grants exactly one Growtoken.
+      const gTokens = 1;
+      ctx.giveInventoryItem(session, GROWTOKEN_ID, gTokens, true);
       session.account.lastDailyQuestDay = quest.dayKey;
+      // Grow Pass "Daily Quest" task is worth 40 points (reference Tasks tab).
+      addPassPoints(session.account, 40);
       ctx.dirty = true;
       ctx.savePlayersNow();
       sendSidebarHudState(ctx, session);
       sendItemFly(session, 1486);
       OnConsoleMessage(
         session,
-        `[\`6You jammed ${quest.count1} ${item1Name} and ${quest.count2} ${item2Name} into the phone, and ${gTokens} \`2Growtoken\`\` popped out!\`\`]`
+        `[\`6You jammed ${quest.item1c} ${item1Name} and ${quest.item2c} ${item2Name} into the phone, and ${gTokens} \`2Growtoken\`\` popped out!\`\`]`
       );
       return true;
     }

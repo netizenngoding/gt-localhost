@@ -1,37 +1,26 @@
 import { SERVER_NAME } from "../config/branding";
-import { DialogBuilder } from "../tools/create_dialog";
 import type { PlayerSession } from "../database/peer";
+import { currentDailyEvent, gazetteDateLabel } from "../events/daily_event";
 import { OnDialogRequest } from "./OnDialogRequest";
-import { GAZETTE_NEWS } from "./RequestWorldSelectMenu";
 
-/**
- * Modeled on Gurotopia's `onVariant/RequestGazette.hpp`, strictly using V1.50-verified
- * `OnDialogRequest` (`ReGrowtopia-1.50.wasm` has no `OnRequestGazette` variant handler).
- */
+/** MagnoliaPS Gazette: the native news banner (1024x256, same as Growtopia) + daily event. */
 export function RequestGazette(session: PlayerSession): void {
-  const acct = session.account;
-  const dlg = new DialogBuilder()
-    .setDefaultColor("`o")
-    .addLabelWithIcon("big", `\`wThe ${SERVER_NAME} Gazette\`\``, 5016)
-    .addSpacer("small")
-    .addImageButton("gazette_banner", "interface/large/news_banner.rttex", "bannerlayout")
-    .addSpacer("small")
-    .addTextbox(
-      acct.isGuest
-        ? `\`oWelcome, \`w${acct.name}\`o (\`#Guest Account\`o)! Open the pause menu (\`wESC\`o) and click \`2Get GrowID\`\` anytime to secure your progress with a free GrowID.\`\``
-        : `\`oWelcome back, \`2${acct.name}\`o! Your GrowID & 10-slot outfit are automatically saved.\`\``
-    )
-    .addSpacer("small");
+  const now = new Date();
+  const event = currentDailyEvent(now);
+  const lines = [
+    "set_default_color|`o",
+    "add_label_with_icon|big|`wThe `2" + SERVER_NAME + " `wGazette``|left|14742|",
+    "add_image_button||interface/large/news_banner.rttex|bannerlayout|||",
+    "add_spacer|small|",
+    "add_label|big|`w" + gazetteDateLabel(now) + "``: ```5" + event.name + "!``|left|",
+    "add_textbox|`o" + event.gazetteMessage + "|left|",
+    "add_spacer|small|",
+    "add_label_with_icon|small|`2NEW``: `w" + SERVER_NAME + " has officially released! Thank you for playing and being part of our community. More updates and events are on the way!|left|482|",
+    "add_spacer|small|",
+    "add_button|gazette_close|`wClose``|noflags|0|0|",
+    "add_quick_exit|",
+    "end_dialog|gazette|||",
+  ];
 
-  for (const n of GAZETTE_NEWS) {
-    dlg.addLabelWithIcon("small", `\`2${n.title}\`\``, 482);
-    dlg.addSmallText(`\`o${n.body}\`\``);
-    dlg.addSpacer("small");
-  }
-
-  if (acct.isGuest) {
-    dlg.addButton("open_growid_apply", "`2Get a Free GrowID!``");
-  }
-  dlg.addQuickExit();
-  OnDialogRequest(session, dlg.endDialog("gazette", "Close", ""));
+  OnDialogRequest(session, lines.join("\n"));
 }

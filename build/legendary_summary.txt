@@ -1,0 +1,9 @@
+honor | Quest For Honor | 1790 | legendary_wizard | 20 | 20
+fire | Quest For Fire | 1790 | legendary_wizard | 20 | 20
+steel | Quest For Steel  | 1790 | legendary_wizard | 20 | 20
+heavens | Quest For Heavens | 1790 | legendary_wizard | 20 | 20
+blade | Quest For Blade | 1790 | legendary_wizard | 20 | 20
+candour | Quest For Candour  | 1790 | legendary_wizard | 20 | 20
+thesky | Quest For The Sky  | 1790 | legendary_wizard | 20 | 20
+theowl | Quest For The Owl  | 1790 | legendary_wizard | 20 | 20
+mech | Quest For The Mech  | 1790 | legendary_wizard | 20 | 20

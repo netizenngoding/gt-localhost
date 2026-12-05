@@ -5,6 +5,8 @@ import { extendChatPortraitExports } from "./portrait-exports";
 import { patchClothingAnimations } from "./clothing-animation";
 import { patchColorSliderDialog } from "./color-slider-dialog";
 import { patchRmlUiNativeBridge } from "./rmlui-native-patch";
+import { patchItemFx } from "./item-fx";
+import { ITEM_FX_PROFILES } from "./item-fx-registry";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -129,7 +131,8 @@ export function patchClient(
       patchColorSliderDialog(patchClothingAnimations(patchMannequinExpression(prePatched), legacyXmlIds))
     )
   );
-  const patched = afterTextPatches;
+  // Item particle effects (Intergalactic Warrior Hair 6008 and others): see item-fx-registry.ts.
+  const patched = patchItemFx(afterTextPatches, ITEM_FX_PROFILES);
   if (!WebAssembly.validate(new Uint8Array(patched))) throw new Error("Patched client failed WebAssembly validation");
   return extendChatPortraitExports(patched);
 }

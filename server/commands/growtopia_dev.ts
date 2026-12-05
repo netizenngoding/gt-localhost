@@ -63,7 +63,6 @@ const GROWTOPIA_HELP_ITEMS = [
   "/gc",
   "/gwarp",
   "/guild",
-  "/roles",
   "/warp",
   "/warpto",
   "/curse",

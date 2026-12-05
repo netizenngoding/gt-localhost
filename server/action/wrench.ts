@@ -13,11 +13,64 @@ import { OnConsoleMessage, OnDialogRequest } from "../onVariant";
 import { isFrozen } from "./hazards";
 import { getClothingVector } from "../database/peer";
 import { DialogBuilder } from "../tools/create_dialog";
+import { passPoints } from "../progression/pass";
 import { pendingAccessOffer } from "./dialog_return/tile_edit";
 import { discordStatus } from "../discord/service";
+import { surgeryWrenchLines } from "../surgery/service";
 
 /** Embedded netID is not always echoed back to dialog returns, so remember the last target. */
 const lastWrenchTarget = new WeakMap<PlayerSession, number>();
+
+// The self-wrench "popup" dialog: player card plus the row of custom banner
+// buttons. Shared so other dialogs (Role Quests "Return") can reopen it.
+export function openSelfWrench(ctx: ServerContext, session: PlayerSession): void {
+  const world = session.world;
+  if (!world) return;
+  const acct=session.account,p=progression(acct);
+  const dlg=new DialogBuilder().setDefaultColor("`o")
+    .addPlayerInfo(displayName(session),p.level,p.xp,xpRequired(p.level))
+    .addSpacer('small');
+  // Pending lock access offer, rendered exactly like AstroVerse:
+  // add_button|acceptlock|`2Accept Access on <item>``|noflags|0|0|
+  const accessOffer = pendingAccessOffer(ctx, session);
+  if (accessOffer) {
+    const offeredTile = world.tiles[accessOffer.y * world.width + accessOffer.x];
+    const offeredName = offeredTile ? (ctx.itemsDb.get(offeredTile.fg)?.name || 'Lock').replace(/`./g, '') : 'Lock';
+    dlg.raw('add_button|acceptlock|`2Accept Access on ' + offeredName + '``|noflags|0|0|');
+    dlg.addSpacer('small');
+  }
+  dlg.addSpacer('small')
+    .customSpacing(5,10)
+    .customButton('notebook_edit','gui_wrench_notebook')
+    .customButton('billboard_edit','gui_wrench_edit_billboard')
+    .customButton('my_worlds','gui_wrench_my_worlds')
+    .customButton('alist','gui_wrench_achievements')
+    .customButton('emojis','gui_wrench_growmojis')
+    .customButton('discord_link','gui_wrench_auction')
+    .raw(`add_custom_label|${discordStatus(acct).linked ? `\`w@${discordStatus(acct).username}\`\`` : '`wNot Linked``'}|target:discord_link;top:0.80;left:0.5;size:${discordStatus(acct).username.length > 12 ? 'tiny' : 'small'}|`)
+    // Title banner sits in the same custom-button row as the others
+    // (no customBreak/spacing, so it aligns with the grid instead of
+    // floating alone on its own row).
+    .customButton('title_edit','gui_wrench_title')
+        // Growtopia's self-wrench Daily Bonus banner (active season art) - the one
+// entry point for Grow Pass.  No second Grow Pass icon button.
+.customButton('goals_quests','gui_wrench_goals_quests')
+ .customButton('daily_bonus','gui_wrench_daily_bonus_active')
+ // Built-in screen recorder (server/record/service.ts).
+ .customButton('record_menu','gui_wrench_record')
+;
+const effects = getActiveEffectEntries(acct);
+if (effects.length) dlg.addTextbox("`wActive effects:``");
+for (const effect of effects) {
+  // Growtopia: add_label_with_icon|small|`wLucky!`` (7 hours 55 mins 40 secs left)|left|528|
+  const left = effect.expiresAt ? " (" + formatEffectDuration(effect.expiresAt - Date.now()) + " left)" : "";
+  dlg.addLabelWithIcon("small", "`w" + effect.title + "``" + left, effect.icon);
+}
+  dlg.addSpacer('small')
+    .addTextbox(`Current world: \`w${world.name}\`\` (${Math.floor(session.x/32)}, ${Math.floor(session.y/32)}) (${world.peers.size} person)`)
+    .addTextbox(p.superSupporter?'You are a `5Super Supporter`` and have the `wRecycler`` and `w/warp``.':'You are not yet a `2Supporter`` or `5Super Supporter``.');
+  OnDialogRequest(session,dlg.addQuickExit().endDialog('popup','','Continue'));
+}
 
 export function handleWrenchPlayer(
   ctx: ServerContext,
@@ -39,42 +92,7 @@ export function handleWrenchPlayer(
   // Native GTPS3 command structure. Only functioning destinations are exposed;
   // missing quests/title/profile systems must not become fake buttons.
   if (target === session) {
-    const acct=session.account,p=progression(acct);
-    const dlg=new DialogBuilder().setDefaultColor("`o")
-      .addPlayerInfo(displayName(session),p.level,p.xp,xpRequired(p.level))
-      .addSpacer('small');
-    // Pending lock access offer, rendered exactly like AstroVerse:
-    // add_button|acceptlock|`2Accept Access on <item>``|noflags|0|0|
-    const accessOffer = pendingAccessOffer(ctx, session);
-    if (accessOffer) {
-      const offeredTile = world.tiles[accessOffer.y * world.width + accessOffer.x];
-      const offeredName = offeredTile ? (ctx.itemsDb.get(offeredTile.fg)?.name || 'Lock').replace(/`./g, '') : 'Lock';
-      dlg.raw('add_button|acceptlock|`2Accept Access on ' + offeredName + '``|noflags|0|0|');
-      dlg.addSpacer('small');
-    }
-    dlg.addSpacer('small')
-      .customSpacing(5,10)
-      .customButton('notebook_edit','gui_wrench_notebook')
-      .customButton('billboard_edit','gui_wrench_edit_billboard')
-      .customButton('my_worlds','gui_wrench_my_worlds')
-      .customButton('alist','gui_wrench_achievements')
-      .customButton('emojis','gui_wrench_growmojis')
-      .customButton('discord_link','gui_wrench_auction')
-      .raw(`add_custom_label|${discordStatus(acct).linked ? `\`w@${discordStatus(acct).username}\`\`` : '`wNot Linked``'}|target:discord_link;top:0.80;left:0.5;size:${discordStatus(acct).username.length > 12 ? 'tiny' : 'small'}|`)
-      // Title banner sits in the same custom-button row as the others
-      // (no customBreak/spacing, so it aligns with the grid instead of
-      // floating alone on its own row).
-      .customButton('title_edit','gui_wrench_title');
-    const effects = getActiveEffectEntries(acct);
-    if (effects.length) dlg.addTextbox('`wActive effects:``');
-    for (const effect of effects) {
-      const left = effect.expiresAt ? ` (\`w${formatEffectDuration(effect.expiresAt - Date.now())}\`o left)` : "";
-      dlg.addLabelWithIcon('small', `\`w${effect.title}\`o` + left + "``", effect.icon);
-    }
-    dlg.addSpacer('small')
-      .addTextbox(`Current world: \`w${world.name}\`\` (${Math.floor(session.x/32)}, ${Math.floor(session.y/32)}) (${world.peers.size} person)`)
-      .addTextbox(p.superSupporter?'You are a `5Super Supporter`` and have the `wRecycler`` and `w/warp``.':'You are not yet a `2Supporter`` or `5Super Supporter``.');
-    OnDialogRequest(session,dlg.addQuickExit().endDialog('popup','','Continue'));
+    openSelfWrench(ctx, session);
     return;
   }
 
@@ -109,14 +127,25 @@ export function handleWrenchPlayer(
   } else {
     dlg.addButton("ignore_player", "Ignore Player");
   }
+  // Hospital Bed patients: Perform Surgery (ReuGT `surgery` string in the wrench popup).
+  for (const line of surgeryWrenchLines(ctx, session, target)) dlg.raw(line);
   dlg.addButton("view_worn_clothes", "`wView worn clothes``");
   dlg.addQuickExit();OnDialogRequest(session,dlg.endDialog("popup","","Continue"));
 }
 
+/** The player a wrench popup was opened for (netID is not always echoed back). */
+export function wrenchTargetOf(session: PlayerSession, kv: Record<string, string>): PlayerSession | undefined {
+  const world = session.world;
+  if (!world) return undefined;
+  let netId = parseInt((kv.netid || kv.netId || "0").trim(), 10);
+  if (!netId) netId = lastWrenchTarget.get(session) || 0;
+  return Array.from(world.peers).find((p) => p.netId === netId);
+}
+
 export interface ActiveEffectEntry { title: string; icon: number; expiresAt?: number }
 
-// Active effect line shape, taken from the reference dialog:
-//   add_label_with_icon|small|`wVIP Role`o (`w29 days, 1 hours, 21 minutes, 41 seconds`o left)``|left|9854|
+// Active effect line shape, taken from Growtopia:
+// add_label_with_icon|small|`wLucky!`` (7 hours 55 mins 40 secs left)|left|528|
 // Timed effects carry the remaining time, permanent ones only the name.
 export function formatEffectDuration(msLeft: number): string {
   const total = Math.max(0, Math.floor(msLeft / 1000));
@@ -124,14 +153,14 @@ export function formatEffectDuration(msLeft: number): string {
   const hours = Math.floor((total % 86400) / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = total % 60;
-  // Zero units are dropped entirely ("1 hours, 3 minutes, 5 seconds"); a fully
-  // expired effect still prints 0 seconds instead of an empty bracket.
+  // Growtopia unit names, space separated, zero units dropped; a fully expired
+  // effect still prints 0 secs instead of an empty bracket.
   const parts: string[] = [];
   if (days) parts.push(`${days} days`);
   if (hours) parts.push(`${hours} hours`);
-  if (minutes) parts.push(`${minutes} minutes`);
-  if (seconds || parts.length === 0) parts.push(`${seconds} seconds`);
-  return parts.join(", ");
+  if (minutes) parts.push(`${minutes} mins`);
+  if (seconds || parts.length === 0) parts.push(`${seconds} secs`);
+  return parts.join(" ");
 }
 
 export function getActiveEffectEntries(account: PlayerSession["account"]): ActiveEffectEntry[] {

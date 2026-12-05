@@ -1,0 +1,14 @@
+import * as fs from 'fs';
+import { makeWorldMapPacket } from '../server/proton/packet';
+const ws = JSON.parse(fs.readFileSync('data_store/worlds.json', 'utf8'));
+const w = ws.find((x: any) => x.name === 'STARTSSS');
+const pkt = makeWorldMapPacket(w.name, w.width, w.height, w.tiles, w.objects, w.lastObjectUid ?? 1, 10, Date.now());
+let off = -1;
+for (let i = 0; i + 8 < pkt.length; i++) if (pkt.readUInt32LE(i) === w.objects.length) off = i;
+const gap = pkt.subarray(off - 8, off).toString('hex');
+const first = pkt.subarray(off, off + 24).toString('hex');
+const tailOff = off + 8 + w.objects.length * 16;
+console.log('len', pkt.length, 'countOff', off);
+console.log('before count', gap, '<- must end with 000000000000');
+console.log('count/uid/rec', first);
+console.log('trailer', pkt.subarray(tailOff, tailOff + 8).toString('hex'), 'bytes after objects', pkt.length - tailOff);

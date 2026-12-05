@@ -378,14 +378,16 @@ export interface CharacterStateParams {
   punchEffect?: number;    // avatar[352]; byte ID from the selected server-side punch mapping
   buildRangeTiles?: number; // 2 = normal (byte 128), 10 = far build (byte 136)
   punchRangeTiles?: number; // 2 = normal (byte 128), 10 = far punch (byte 136); encoding does not imply item effects
-  pupilColor?: number;     // avatar[1692]
+  /**
+   * Packed eye dye word (packEyeDye): eye whites + pupils, 4 bits per channel. Stored
+   * verbatim at avatar[1692]; the patched eye renderer decodes it. 0 = native white/black.
+   */
+  eyeDye?: number;
   waterSpeed?: number;     // avatar[312], default 125.0
   stateFlags?: number;     // avatar[156], CHAR_STATE_* bitmask
   moveSpeed?: number;      // avatar[292], default 250.0 (speedy = 325.0, super = 420.0)
   gravity?: number;        // avatar[284], default 1000.0 (parasol/slowfall = 250.0, lowgrav = 550.0)
-  hairColor?: number;      // raw+44
-  eyeDrop?: number;        // raw+48
-  eyeLenses?: number;      // raw+8
+  hairColor?: number;      // body +44 -> patched #4565 stores it in AvatarRenderData+48 (native hair dye slot)
 }
 
 export function makeSetCharacterStatePacket(p: CharacterStateParams): Buffer {
@@ -397,8 +399,7 @@ export function makeSetCharacterStatePacket(p: CharacterStateParams): Buffer {
     count1: buildByte,
     count2: punchByte,
     netId: p.netId,
-    targetNetId: p.eyeLenses ?? 0,
-    flags: (p.pupilColor ?? 0) >>> 0,
+    flags: (p.eyeDye ?? 0) >>> 0,
     floatVar: p.waterSpeed ?? 125.0,
     value: (p.stateFlags ?? 0) >>> 0,
     x: 1200.0,
@@ -406,7 +407,6 @@ export function makeSetCharacterStatePacket(p: CharacterStateParams): Buffer {
     speedX: p.moveSpeed ?? 250.0,
     speedY: p.gravity ?? 1000.0,
     punchX: p.hairColor ?? 0xFFFFFFFF,
-    punchY: p.eyeDrop ?? 0xFFFFFFFF,
   });
 }
 

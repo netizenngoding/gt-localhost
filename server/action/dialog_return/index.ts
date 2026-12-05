@@ -1,4 +1,6 @@
-import { handleWrenchPlayer, openWornClothes } from "../wrench";
+import { handleWrenchPlayer, openSelfWrench, openWornClothes, wrenchTargetOf } from "../wrench";
+import { handleSurgeryDialogReturn, startPlayerSurgery } from "../../surgery/service";
+import { handleRecordDialogReturn, isRecordButton, openRecordDialog } from "../../record/service";
 import type { ServerContext } from "../../database/context";
 import type { PlayerSession } from "../../database/peer";
 import { hasPermission } from "../../ranks";
@@ -24,6 +26,9 @@ import { handleSteamOrganDialogReturn } from "../../gamePacket/steam";
 import { handleSidebarDialogReturn } from "../../sidebar/service";
 import { handleAuctionDialogReturn } from "../../auction/service";
 import { handleTitleDialogReturn } from "./titles";
+import { handleGrowPassReturn } from "../grow_pass";
+import { handleLegendaryDialogReturn, handleLegendaryGiveUpReturn } from "../../quests/service";
+import { handleGachaDialogReturn } from "../../quests/gacha";
 
 import {
   handlePlayerRoleDialog,
@@ -51,6 +56,18 @@ export function handleDialogReturn(
     openWornClothes(ctx, session, kv);
     return;
   }
+  // Built-in recorder: self-wrench "Record" banner and its dialog.
+  if (isRecordButton((kv.buttonClicked || "").trim())) {
+    openRecordDialog(ctx, session);
+    return;
+  }
+  if (handleRecordDialogReturn(ctx, session, dlg, kv)) return;
+  // Surgery: Perform Surgery on the wrench popup, tool buttons, robot confirm, rewards.
+  if ((kv.buttonClicked || "") === "start_surg") {
+    startPlayerSurgery(ctx, session, wrenchTargetOf(session, kv));
+    return;
+  }
+  if (handleSurgeryDialogReturn(ctx, session, dlg, kv)) return;
   if (dlgLower === "wrench_clothes") {
     // "Back" on the clothes list returns to the player wrench popup.
     handleWrenchPlayer(ctx, session, kv);
@@ -93,6 +110,40 @@ export function handleDialogReturn(
   // Social Portal (AstroVerse dialogMap["SocialPortal"]).
   if (dlg.toLowerCase() === "acceptaccess") {
     handleAcceptAccessDialog(ctx, session, kv);
+    return;
+  }
+
+  // Grow Pass panel. Growtopia names the dialogs battlepass_rewards /
+  // battlepass_tasks / battlepass_leaderboard / battlepass_itemPeek; the old
+  // "growpass" name is kept for in-flight dialogs from an older build.
+  // `Return` on any Grow Pass / Role Quests page goes back to the self-wrench
+  // profile. Routed here so grow_pass never imports the wrench module (cycle).
+  // Compared case-insensitively: the label is client-supplied and echoed verbatim.
+  if ((dlgLower === "rolequests" || dlgLower === "goals_quests" || dlgLower === "growpass")
+    && (kv.buttonClicked || "").trim().toLowerCase() === "return") {
+    openSelfWrench(ctx, session);
+    return;
+  }
+  if (dlgLower === "growpass" || dlgLower === "goals_quests" || dlgLower === "rolequests"
+    || dlgLower === "battlepass_rewards" || dlgLower === "battlepass_tasks"
+    || dlgLower === "battlepass_leaderboard" || dlgLower === "battlepass_itempeek") {
+    handleGrowPassReturn(ctx, session, kv);
+    return;
+  }
+
+  // Legendary Wizard quest chains (reference `send_QuestView_*`).
+  if (dlgLower === "legendary_wizard") {
+    handleLegendaryDialogReturn(ctx, session, kv);
+    return;
+  }
+  if (dlgLower === "legendary_wizard_give_up") {
+    handleLegendaryGiveUpReturn(ctx, session, kv);
+    return;
+  }
+
+  // Wish Event gacha (reference `gacha_system`).
+  if (dlgLower === "gacha_system") {
+    handleGachaDialogReturn(ctx, session, kv);
     return;
   }
 

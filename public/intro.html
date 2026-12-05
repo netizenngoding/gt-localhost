@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MagnoliaPS Intro</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: "Century Gothic", Arial, sans-serif; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { max-width: 100vw; max-height: 100vh; aspect-ratio: 16 / 9; width: 100%; height: auto; background: rgb(24,24,37); }
+  #gate { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 14px; color: #fff; background: rgb(24,24,37); cursor: pointer; user-select: none; }
+  #gate b { font-size: 28px; letter-spacing: 1px; }
+  #gate span { opacity: .6; font-size: 14px; }
+  #gate.hide { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<div id="gate"><b id="gateTitle">Loading Magnolia...</b><span id="gateSub"></span></div>
+<script src="WebLoaderData/MagnoliaIntro.js?v=8"></script>
+<script>
+(function () {
+  var gate = document.getElementById("gate"), title = document.getElementById("gateTitle"), sub = document.getElementById("gateSub");
+  var q = new URLSearchParams(location.search);
+  var t = q.get("t");
+  MagnoliaIntro.mount(document.getElementById("c"), { base: "intro-assets/" });
+  function start() {
+    gate.classList.add("hide");
+    MagnoliaIntro.play({ sound: q.get("mute") !== "1", onEnd: function () {
+      title.textContent = "Click to replay"; sub.textContent = "Esc / click anywhere"; gate.classList.remove("hide");
+      gate.style.background = "rgba(24,24,37,.55)";
+    } });
+  }
+  MagnoliaIntro.load("intro-assets/").then(function () {
+    return MagnoliaIntro.loadSounds("intro-assets/");
+  }).then(function () {
+    if (t !== null) { gate.classList.add("hide"); MagnoliaIntro.frame(parseFloat(t)); return; }   // ?t=12.5 shows one frame
+    title.textContent = "Click to play"; sub.textContent = "MagnoliaPS";
+    gate.onclick = start;
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") MagnoliaIntro.stop(); });
+  }).catch(function (e) { title.textContent = "Could not load assets"; sub.textContent = String(e && e.message || e); });
+})();
+</script>
+</body>
+</html>

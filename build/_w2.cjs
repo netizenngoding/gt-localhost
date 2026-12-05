@@ -1,0 +1,10 @@
+const fs=require('fs');
+const j=JSON.parse(fs.readFileSync('data_store/worlds.json','utf8'));
+const arr=Array.isArray(j)?j:Object.values(j);
+const proto=arr.find(w=>w.name==='TRADE');
+console.log(Object.keys(proto).join(','));
+console.log('recentWorlds on player sample:');
+const p=JSON.parse(fs.readFileSync('data_store/players.json','utf8'));
+const ps=Array.isArray(p)?p:Object.values(p);
+const s=ps.find(x=>(x.recentWorlds||[]).length);
+console.log(s? s.name+' recent='+JSON.stringify(s.recentWorlds.slice(0,4)) : 'no recent worlds on any account');

@@ -1,11 +1,12 @@
 import fs from "fs";
+import path from "path";
 
 // Temporary wire tracer: every game packet in both directions with a millisecond
 // timestamp, so a client crash can be matched against the traffic that caused it.
 // Enabled with GT_PACKET_TRACE=1.
 const ENABLED = process.env.GT_PACKET_TRACE === "1";
 const MAX_BYTES = 12 * 1024 * 1024;
-const FILE = "logs/packet_trace.log";
+const FILE = path.resolve(process.cwd(), "logs", "packet_trace.log");
 
 let queue: string[] = [];
 let flushTimer: NodeJS.Timeout | null = null;
@@ -15,9 +16,10 @@ function ensureFile(): void {
   if (started) return;
   started = true;
   try {
+    fs.mkdirSync(path.dirname(FILE), { recursive: true });
     if (fs.statSync(FILE).size > MAX_BYTES) fs.writeFileSync(FILE, "");
   } catch {
-    try { fs.writeFileSync(FILE, ""); } catch {}
+    try { fs.writeFileSync(FILE, ""); } catch (e) { console.log("[trace] cannot write " + FILE + ": " + String(e)); }
   }
 }
 

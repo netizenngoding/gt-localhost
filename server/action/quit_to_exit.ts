@@ -4,6 +4,6 @@ import { RequestWorldSelectMenu } from "../onVariant";
 
 export function handleQuitToExit(ctx: ServerContext, session: PlayerSession): void {
   ctx.leaveCurrentWorld(session);
-  ctx.savePersistentState();
+  ctx.savePlayersNow();
   RequestWorldSelectMenu(session, ctx.worlds);
 }

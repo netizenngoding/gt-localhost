@@ -3175,7 +3175,7 @@ function computeOwnerBarFingerprint(ctx: ServerContext, world: WorldInstance): s
   return parts.join("|");
 }
 
-function renderWorldBaseLayer(
+export function renderWorldBaseLayer(
   ctx: ServerContext,
   world: WorldInstance,
   wasmAvatar: WasmAvatarRenderer,

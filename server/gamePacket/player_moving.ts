@@ -4,12 +4,18 @@ import { INVIS_STATE_BITS } from "../database/peer";
 import type {ServerContext} from "../database/context";
 import { TANK_FLAG_FACING_LEFT, type TankPacket } from "../proton/packet";
 import type { PlayerSession } from "../database/peer";
+import { netStats } from "../network/enet";
 import { broadcastIconState, broadcastSetPos, OnConsoleMessage, OnPlayPositioned, OnSetPos, OnTalkBubble } from "../onVariant";
 import { GTPS3_GEIGER_REWARDS } from "../database/recipes";
+import { addLegendaryProgress } from "../quests/service";
 import { notifyRenderWorldDirty } from "../world/render_events";
 import { maybeSteamStep } from "./steam";
 import { hasPermission } from "../ranks";
 import { pathHitsSolid, solidAtPoint } from "./anticheat";
+
+// Movement interest radius in pixels; 45 tiles leaves a margin beyond the visible
+// viewport so avatars are already correct before they scroll on screen.
+const viewLimitPx = process.env.GT_VIEW_TILES === "0" ? 0 : 45 * 32;
 
 const MOVE_LOG_AT = new Map<number, number>();
 const MOVE_VIOLATIONS = new Map<number, { count: number; first: number }>();
@@ -21,7 +27,12 @@ export function handlePlayerMoving(
   ctx?: ServerContext
 ): void {
   const world = session.world;
-  if (!world || (session.respawnUntil && Date.now() < session.respawnUntil) || (session.pullUntil && Date.now() < session.pullUntil)) return;
+  if (!world || (session.respawnUntil && Date.now() < session.respawnUntil) || (session.pullUntil && Date.now() < session.pullUntil)) {
+    netStats.movesRejected++;
+    return;
+  }
+
+  netStats.movesAccepted++;
 
   // First state packet means the client finished loading the world map, so now the open
   // bit of gates/doors/jammers can be replayed on top of it (the map load itself shows
@@ -116,8 +127,7 @@ export function handlePlayerMoving(
       session.pullUntil = Math.max(session.pullUntil ?? 0, now + (rec.count >= 8 ? 600 : 150));
       session.x = backX;
       session.y = backY;
-      console.log(
-        `[anticheat] rewind ${session.account.name} ${reason} ${nx.toFixed(0)},${ny.toFixed(0)} -> ${backX.toFixed(0)},${backY.toFixed(0)} #${rec.count}`
+      if (process.env.GT_AC_LOG === "1") console.log(`[anticheat] rewind ${session.account.name} ${reason} ${nx.toFixed(0)},${ny.toFixed(0)} -> ${backX.toFixed(0)},${backY.toFixed(0)} #${rec.count}`
       );
       broadcastSetPos(world, session.netId, backX, backY);
       return;
@@ -171,6 +181,7 @@ export function handlePlayerMoving(
           ctx.giveInventoryItem(session, 2286, 1, true);
           const prizeId = GTPS3_GEIGER_REWARDS[Math.floor(Math.random() * GTPS3_GEIGER_REWARDS.length)];
           ctx.giveInventoryItem(session, prizeId, 1, true);
+          addLegendaryProgress(session.account, "geiger", 1);
           if (!session.account.playmods) session.account.playmods = [];
           session.account.playmods.push({ id: "irradiated", expiresAt: now + 30 * 60 * 1000 });
           ctx.savePlayersNow();
@@ -206,7 +217,12 @@ export function handlePlayerMoving(
     }
     for (const other of world.peers) {
       if (other !== session) {
-        other.peer.sendPacket(0, relay, false);
+        // Official Growtopia only streams avatars inside the client viewport, so a
+        // 100-wide world does not cost every player every other player's movement.
+        // GT_VIEW_TILES=0 restores the old world-wide blast for A/B tests.
+        if (viewLimitPx > 0 && (Math.abs(other.x - session.x) > viewLimitPx || Math.abs(other.y - session.y) > viewLimitPx)) continue;
+        netStats.relayStates++;
+        other.peer.sendUnreliableBatched(0, relay);
       }
     }
   }

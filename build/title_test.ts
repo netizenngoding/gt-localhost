@@ -1,0 +1,14 @@
+import { TITLES } from '../server/titles/catalog';
+import { ownedTitleIds, titleDecoration, countryStateText, setTitleActive, setTitleOwned } from '../server/titles/service';
+const acct: any = { name: 'Test', progression: { level: 126 } };
+console.log('owned@126:', ownedTitleIds(acct).join(','));
+acct.titles = { owned: ['doctor','legend','grow4good','tiktok'], active: ['doctor','legend','grow4good','tiktok'] };
+console.log('decoration:', JSON.stringify(titleDecoration(acct)));
+console.log('country:', countryStateText(acct));
+acct.progression = { level: 251 };
+acct.titles = { owned: [], active: [] };
+setTitleActive(acct,'black',true);
+console.log('black name deco:', JSON.stringify(titleDecoration(acct)));
+setTitleOwned(acct,'santa',true);
+console.log('after grant santa:', JSON.stringify(acct.titles));
+console.log('titles count:', TITLES.length);

@@ -1,0 +1,12 @@
+import * as fs from "fs";
+const b = fs.readFileSync(process.argv[2]);
+const u16 = (o: number) => b.readUInt16LE(o);
+const p = 25032;
+const L = u16(p + 13);
+console.log("easel@25032 id", u16(p + 9), "len", L);
+const txt = b.toString("latin1", p + 15, p + 15 + L);
+console.log("text", JSON.stringify(txt));
+console.log("after", JSON.stringify(b.toString("latin1", p + 15 + L, p + 15 + L + 12)));
+console.log("hex after", b.subarray(p + 15 + L, p + 15 + L + 16).toString("hex"));
+const p2 = 24966; const L2 = u16(p2 + 13);
+console.log("prev easel@24966 len", L2, "text", JSON.stringify(b.toString("latin1", p2 + 15, p2 + 15 + L2)), "after", JSON.stringify(b.toString("latin1", p2 + 15 + L2, p2 + 15 + L2 + 12)));

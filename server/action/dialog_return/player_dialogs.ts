@@ -8,6 +8,7 @@ import { addFriendRequest, friendDialogReturn, ignorePlayer } from '../friends';
 import { handleTileEditDialogReturn, showAcceptAccessDialog } from './tile_edit';
 import { openTitleDialog } from './titles';
 import { showAchievements } from "../../progression/commands";
+import { openGoalsQuests, openGrowPass, openLifeGoals, openRoleQuests } from "../grow_pass";
 import { progression } from "../../progression/service";
 import { GROWMOJI_TIERS } from "../../progression/growmoji-levels";
 import { SERVER_CONFIG, SERVER_NAME } from "../../config/branding";
@@ -326,6 +327,14 @@ export function handlePlayerDialogsReturn(
     // A forged target button must never fall through to self actions.
     if (['friend_add','trade','kick','pull','worldban','ban_rid_public','ban_rid_private','freeze_start','freeze_cancel','punish_view'].includes(btn)) return true;
     if(btn==='alist'){showAchievements(session);return true;}
+    if(btn==='grow_pass'){openGrowPass(ctx,session,'rewards');return true;}
+  // Self-wrench Daily Bonus banner (gui_wrench_daily_bonus_active.rttex).
+  if(btn==='daily_bonus'){openGrowPass(ctx,session,'tasks');return true;}
+ // Self-wrench Goals & Quests banner (gui_wrench_goals_quests.rttex).
+ if(btn==='goals_quests'){openGoalsQuests(ctx,session);return true;}
+ // Role Quests / Grow Pass opened from the self wrench; their own dialogs own the rest.
+ if(btn==='roleQuests'||btn==='role_quests'){openRoleQuests(ctx,session);return true;}
+ if(btn==='life_goals_wrench'){openLifeGoals(ctx,session);return true;}
     if(btn==='emojis'){showGrowmojisDialog(session);return true;}
     if(btn==='discord_link'){sendDiscordLinkDialog(session);return true;}
     if(btn==='notebook_edit'){

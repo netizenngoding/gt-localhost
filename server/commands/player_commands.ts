@@ -2,6 +2,7 @@ import { loadavg } from "node:os";
 import { requestTrade } from '../action/trade';
 import { chatPortrait } from "../onVariant/OnConsoleMessage";
 import { displayName, hasPermission } from "../ranks";
+import { openSurgeryStats } from "../surgery/service";
 import type { ServerContext } from "../database/context";
 import { buildCharacterStateForSession, type PlayerSession } from "../database/peer";
 import { makeSetCharacterStatePacket } from "../proton/packet";
@@ -22,6 +23,7 @@ import { rgbHexToGtSkinColor, sanitizeChatText, stripGtColors } from "../tools/s
 import { openItemFinderDialog } from "../action/dialog_return/find_item";
 import { openCheatsMenu, openBackpackMenu } from "../action/dialog_return/player_dialogs";
 import { progression } from "../progression/service";
+import { openGacha } from "../quests/gacha";
 import { togglePermanentMod } from "../playmods/service";
 import { notifyRenderWorldDirty } from "../world/render_events";
 import { isHiddenStaff } from "../ranks/staff_hidden";
@@ -367,6 +369,11 @@ export function handlePlayerCommand(
     return true;
   }
 
+  if (cmd === "surgerystats") {
+    openSurgeryStats(ctx, session);
+    return true;
+  }
+
   if (cmd === "status" || cmd === "stats") {
     const uptime = Math.floor(process.uptime());
     const days = Math.floor(uptime / 86400);
@@ -470,26 +477,13 @@ export function handlePlayerCommand(
     return true;
   }
 
-  if (cmd === "quests") {
-    const p = progression(session.account);
-    const placed = p.counters.blocks_placed || 0;
-    const harvested = p.counters.trees_harvested || 0;
-    const broken = p.counters.blocks_broken || 0;
-    const dlg = [
-      "add_label_with_icon|big|`wRole Quests``|left|982|",
-      "add_spacer|small|",
-      "add_textbox|`9Punch, Build, Grow, and more to track your Role Progress!``|left|",
-      "add_spacer|small|",
-      `add_smalltext|- Builder (Blocks Placed): \`w${placed}\`\`|left|`,
-      `add_smalltext|- Farmer (Trees Harvested): \`w${harvested}\`\`|left|`,
-      `add_smalltext|- Breaker (Blocks Broken): \`w${broken}\`\`|left|`,
-      `add_smalltext|- Level: \`w${p.level}\`\`|left|`,
-      "end_dialog|rolequestspage||Back|",
-      "add_quick_exit|",
-    ].join("\n");
-    OnDialogRequest(session, dlg);
+
+
+  if (cmd === "gacha" || cmd === "wish") {
+    openGacha(ctx, session);
     return true;
   }
+
 
   return false;
 }

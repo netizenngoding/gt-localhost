@@ -1153,6 +1153,38 @@
     return new GameEntity(ovPtr);
   };
 
+  // Native picture button, built exactly like the HUD's MENU/CHAT/FRIENDS buttons:
+  // TABLE[1390] = CreateOverlayButtonEntity(parent, name, fileName, x, y) (GameMenu
+  // builder Func $4688 creates "FRIENDS" from interface/large/friend_button.rttex).
+  GameEntity.prototype.addOverlayButton = function (opts) {
+    var p = this.ptr;
+    if (!p || !opts || !isWasmReady()) return new GameEntity(0);
+    var tbl = global.Module.wasmTable;
+    var s = ensureScratch();
+    var name = String(opts.name || "sdk_obtn_" + Date.now());
+    var sName = s + 160;
+    var sPath = s + 192;
+    writeStdString(sName, name);
+    writeStdString(sPath, String(opts.file || ""));
+    var btnPtr = tbl.get(1390)(p, sName, sPath, Number(opts.x || 0), Number(opts.y || 0));
+    freeStdString(sName);
+    freeStdString(sPath);
+    var result = new GameEntity(btnPtr);
+    if (btnPtr) {
+      if (opts.scale) result._applyScaleNow(Number(opts.scale), Number(opts.scale));
+      if (typeof opts.onClick === "function") {
+        pruneDestroyedCustomCallbacks();
+        var dispSlot = ensureCustomButtonDispatcher();
+        if (dispSlot) {
+          customBtnPtrCallbacks[btnPtr >>> 0] = opts.onClick;
+          customBtnCallbacks[name] = opts.onClick;
+          connectEntitySelectSignal(btnPtr, dispSlot);
+        }
+      }
+    }
+    return result;
+  };
+
   GameEntity.prototype.slide = function (slideIn, durationMs, delayMs) {
     var p = this.ptr;
     if (!p || !isWasmReady()) return;

@@ -424,6 +424,28 @@ export const MODS: readonly ModDefinition[] = [
  // GTPS3 World.h:83 playmod 13 (Megaphone!): broadcast cooldown, 300s in practice.
  {id:'gtps3-megaphone',item:2480,title:'Megaphone!',seconds:600,flags:0,
   onAdd:'Broadcasting to ALL!',onRemove:'You can broadcast once again.',icon:2480,sound:'',action:'',effect:0,text:''},
+ // ReuGT World.h info_about_playmods 85-97: Surgery mods. Malpractice and
+ // Recovering use item 0 so that the scalpel/stitches are never consumed as a mod.
+ {id:'surg-calm-nerves',item:5114,title:'Calm Nerves',seconds:120,flags:0,
+  onAdd:'Steady hands of a surgeon.',onRemove:'Butterfingers again.',icon:5114,sound:'spray.wav',action:'',effect:14,text:''},
+ {id:'surg-spicey',item:6912,title:'Spicey Skills',seconds:1800,flags:0,
+  onAdd:'Reduce your skill fails by half in both Surgery and Startopia missions.',onRemove:"Your stomach's too spicey.",icon:6912,sound:'spray.wav',action:'',effect:0,text:''},
+ {id:'surg-malpractice',item:0,title:'Malpractice',seconds:3600,flags:0,
+  onAdd:'You are not allowed to perform surgery for a while!',onRemove:'You can surg again.',icon:1260,sound:'',action:'',effect:0,text:''},
+ {id:'surg-recovering',item:0,title:'Recovering',seconds:3600,flags:0,
+  onAdd:'You are recovering from surgery.',onRemove:'You healed.',icon:1270,sound:'',action:'',effect:0,text:''},
+ {id:'surg-lupus',item:8544,title:'Lupus malady',seconds:43200,flags:0,
+  onAdd:"You've been infected with lupus!",onRemove:'You no longer have lupus!',icon:8544,sound:'spray.wav',action:'',effect:0,text:''},
+ {id:'surg-moldy-guts',item:8540,title:'Moldy Guts malady',seconds:43200,flags:0,
+  onAdd:"You've been infected with moldy guts!",onRemove:'You no longer have moldy guts!',icon:8540,sound:'spray.wav',action:'',effect:0,text:''},
+ {id:'surg-ecto-bones',item:8546,title:'Ecto-Bones malady',seconds:43200,flags:0,
+  onAdd:"You've been infected with Ecto-Bones!",onRemove:'Your bones are no longer ectoplasmic!',icon:8546,sound:'spray.wav',action:'',effect:0,text:''},
+ {id:'surg-chaos',item:8538,title:'Chaos Infection malady',seconds:43200,flags:0,
+  onAdd:"You've been infected with CHAOS!",onRemove:'You no longer have CHAOS!',icon:8538,sound:'spray.wav',action:'',effect:0,text:''},
+ {id:'surg-fatty-liver',item:8548,title:'Fatty Liver malady',seconds:43200,flags:0,
+  onAdd:"You've been infected with fatty liver!",onRemove:'You no longer have fatty liver!',icon:8548,sound:'spray.wav',action:'',effect:0,text:''},
+ {id:'surg-brainworms',item:8542,title:'Brainworms malady',seconds:43200,flags:0,
+  onAdd:"You've been infected with brainworms!",onRemove:'You no longer have brainworms!',icon:8542,sound:'spray.wav',action:'',effect:0,text:''},
  // GTPS3 update_clothes / form_state: staff `/ghost` is the "Ghost in the
  // Shell" playmod (state bit 0, icon 290) and forces skin -2450.
  {id:'ghost-in-the-shell',item:290,title:'Ghost in the Shell',seconds:PERMANENT_MOD_SECONDS,flags:1,

@@ -104,6 +104,73 @@ export interface ENetPeerCallbacks {
   onDisconnect: (peer: ENetServerPeer) => void;
 }
 
+export const netStats = {
+  datagramsOut: 0,
+  bytesOut: 0,
+  commandsOut: 0,
+  datagramsIn: 0,
+  batchFlushes: 0,
+  acksOut: 0,
+  reliableOut: 0,
+  movesAccepted: 0,
+  movesRejected: 0,
+  relayStates: 0,
+  flushTicks: 0,
+  flushTickMs: 0,
+  flushPeers: 0,
+};
+
+// One shared flush timer drives every batched peer, so a thousand moving players do
+// not install a thousand timers. The window grows with the population because every
+// peer costs one ws frame (one writev syscall) per window: at 4000 peers a 25 ms
+// window would burn a whole core in the kernel alone.
+const batchQueue = new Set<ENetServerPeer>();
+let batchFlushTimer: NodeJS.Timeout | null = null;
+let batchWindowMs = 25;
+let livePeerCount = 0;
+let lastTickLog = 0;
+
+export function tuneBatchWindow(peerCount = livePeerCount): void {
+  batchWindowMs = peerCount >= 2000 ? 100 : peerCount >= 600 ? 60 : peerCount >= 120 ? 40 : 25;
+}
+export function getBatchWindowMs(): number {
+  return batchWindowMs;
+}
+export function countLivePeer(delta: number): void {
+  livePeerCount += delta;
+  if (livePeerCount < 0) livePeerCount = 0;
+  tuneBatchWindow();
+}
+export function getLivePeerCount(): number {
+  return livePeerCount;
+}
+
+function scheduleBatchFlush(): void {
+  if (batchFlushTimer) return;
+  batchFlushTimer = setTimeout(() => {
+    batchFlushTimer = null;
+    const queued = batchQueue.size;
+    if (queued === 0) return;
+    const started = Date.now();
+    for (const peer of batchQueue) {
+      try {
+        peer.flushUnreliable();
+      } catch {
+        // peer vanished mid-flush
+      }
+    }
+    netStats.flushTicks++;
+    netStats.flushTickMs += Date.now() - started;
+    netStats.flushPeers += queued;
+    if (process.env.GT_TICKLOG === "1" && netStats.flushTicks % 200 === 0) {
+      const nowMs = Date.now();
+      console.log("[tick] n=" + netStats.flushTicks + " since=" + (lastTickLog ? nowMs - lastTickLog : 0) + "ms queued=" + queued + " ms=" + (Date.now() - started) + " win=" + batchWindowMs + " live=" + livePeerCount);
+      lastTickLog = nowMs;
+    }
+  }, batchWindowMs);
+  if (batchFlushTimer.unref) batchFlushTimer.unref();
+}
+
 export class ENetServerPeer {
   public readonly activity = new SessionGuard();
   public readonly ws: WebSocket;
@@ -121,6 +188,15 @@ export class ENetServerPeer {
   private outgoingUnreliableSeq = new Uint16Array(16);
   private incomingReliableSeq = new Uint16Array(16);
   private fragments = new Map<string, FragmentBuffer>();
+  // Movement is coalesced: several unreliable commands share one datagram per flush
+  // window, so a busy world costs one ws frame per peer per tick instead of one frame
+  // per other player's movement.
+  private pendingUnreliablePayloads: Buffer[] = [];
+  private pendingUnreliableChannels: number[] = [];
+  private pendingUnreliableBytes = 0;
+  // Only the newest state of one avatar matters inside a window: replace instead of
+  // appending, so a 100 ms window does not ship several identical state packets.
+  private pendingStateIndex = new Map<number, number>();
   private callbacks: ENetPeerCallbacks;
   private pingTimer: NodeJS.Timeout | null = null;
 
@@ -149,6 +225,7 @@ export class ENetServerPeer {
     }
     if (this.connected) {
       this.connected = false;
+      countLivePeer(-1);
       this.callbacks.onDisconnect(this);
     }
   }
@@ -158,6 +235,7 @@ export class ENetServerPeer {
   }
 
   public handleRawFrame(raw: Buffer): void {
+    netStats.datagramsIn++;
     if (raw.length < 4) return;
 
     // 1. Ignore Emscripten SOCKFS 10-byte UDP source port announcement: ff ff ff ff 'p' 'o' 'r' 't' hi lo
@@ -283,6 +361,7 @@ export class ENetServerPeer {
           pos += hdrSize;
           if (!this.connected && this.connectId !== 0) {
             this.connected = true;
+            countLivePeer(1);
             this.callbacks.onConnect(this);
           }
           break;
@@ -323,6 +402,7 @@ export class ENetServerPeer {
 
           if (!this.connected) {
             this.connected = true;
+            countLivePeer(1);
             this.callbacks.onConnect(this);
           }
           const ch = channelId < 16 ? channelId : 0;
@@ -342,6 +422,7 @@ export class ENetServerPeer {
 
           if (!this.connected) {
             this.connected = true;
+            countLivePeer(1);
             this.callbacks.onConnect(this);
           }
           this.callbacks.onReceive(this, channelId, payload);
@@ -382,6 +463,7 @@ export class ENetServerPeer {
                 this.incomingReliableSeq[ch] = reliableSeq;
                 if (!this.connected) {
                   this.connected = true;
+                  countLivePeer(1);
                   this.callbacks.onConnect(this);
                 }
                 this.callbacks.onReceive(this, channelId, fb.data);
@@ -403,12 +485,15 @@ export class ENetServerPeer {
 
     if (!this.connected && this.connectId !== 0 && body.length >= 8 && (body[0] & ENET_PROTOCOL_COMMAND_MASK) === ENET_PROTOCOL_COMMAND_ACKNOWLEDGE) {
       this.connected = true;
+      countLivePeer(1);
       this.callbacks.onConnect(this);
     }
   }
 
   private sendDatagram(commandsBuf: Buffer, tryCompress = false): void {
     if (this.ws.readyState !== 1) return;
+    netStats.datagramsOut++;
+    netStats.bytesOut += commandsBuf.length + 8;
     let wireBody = commandsBuf;
     let compFlag = 0;
     if (tryCompress && commandsBuf.length > 96) {
@@ -444,6 +529,7 @@ export class ENetServerPeer {
   }
 
   private sendAcks(acks: Array<{ channelId: number; reliableSeq: number; sentTime: number }>): void {
+    netStats.acksOut++;
     const buf = Buffer.allocUnsafe(acks.length * 8);
     for (let i = 0; i < acks.length; i++) {
       const o = i * 8;
@@ -496,6 +582,77 @@ export class ENetServerPeer {
     this.sendDatagram(cmd, false);
   }
 
+  /** Queue an unreliable command for the next flush window (movement, mostly). */
+  public sendUnreliableBatched(channelId: number, payload: Buffer): void {
+    if (this.activity.background) return;
+    tracePacket("S", this.remotePeerId, payload);
+    const ch = channelId & 0x0f;
+    netStats.commandsOut++;
+
+    // Only the newest state of one avatar matters inside a window: replace the queued
+    // copy instead of appending, so a 100 ms window does not ship four identical avatars.
+    if (payload.length === 60 && payload.readUInt32LE(4) === 0) {
+      const netId = payload.readUInt32LE(8);
+      const at = this.pendingStateIndex.get(netId);
+      if (at !== undefined) {
+        const prev = this.pendingUnreliablePayloads[at];
+        if (prev && prev.length === payload.length) {
+          this.pendingUnreliablePayloads[at] = payload;
+          this.pendingUnreliableChannels[at] = ch;
+          batchQueue.add(this);
+          return;
+        }
+        this.pendingStateIndex.delete(netId);
+      }
+      this.pendingStateIndex.set(netId, this.pendingUnreliablePayloads.length);
+    }
+    this.pendingUnreliablePayloads.push(payload);
+    this.pendingUnreliableChannels.push(ch);
+    this.pendingUnreliableBytes += payload.length + 8;
+    batchQueue.add(this);
+    // A peer that falls this far behind gets its batch out immediately instead of
+    // growing an unbounded array while the socket is congested.
+    if (this.pendingUnreliableBytes >= 12288 || this.pendingUnreliablePayloads.length >= 48) {
+      this.flushUnreliable();
+    } else {
+      scheduleBatchFlush();
+    }
+  }
+
+  /** Send every queued unreliable command as one datagram (one CRC, one ws frame). */
+  public flushUnreliable(): void {
+    const payloads = this.pendingUnreliablePayloads;
+    const count = payloads.length;
+    if (count === 0) return;
+    const channels = this.pendingUnreliableChannels;
+    this.pendingUnreliablePayloads = [];
+    this.pendingUnreliableChannels = [];
+    this.pendingUnreliableBytes = 0;
+    this.pendingStateIndex.clear();
+    batchQueue.delete(this);
+
+    // Build the single datagram in place: one allocation and one copy pass, with no
+    // intermediate 8-byte command buffers and no Buffer.concat.
+    let total = 0;
+    for (let i = 0; i < count; i++) total += 8 + payloads[i].length;
+    const body = Buffer.allocUnsafe(total);
+    let off = 0;
+    for (let i = 0; i < count; i++) {
+      const pl = payloads[i];
+      const ch = channels[i] & 0x0f;
+      body[off] = ENET_PROTOCOL_COMMAND_SEND_UNRELIABLE;
+      body[off + 1] = ch;
+      body.writeUInt16BE(this.outgoingReliableSeq[ch], off + 2);
+      body.writeUInt16BE((this.outgoingUnreliableSeq[ch] = (this.outgoingUnreliableSeq[ch] + 1) & 0xffff), off + 4);
+      body.writeUInt16BE(pl.length, off + 6);
+      pl.copy(body, off + 8);
+      off += 8 + pl.length;
+    }
+    netStats.batchFlushes++;
+    if (this.ws.readyState !== 1) return;
+    this.sendDatagram(body, false);
+  }
+
   public sendPacket(channelId: number, payload: Buffer, reliable = true, allowCompress = true): void {
     // Hidden/minimized client: do not queue high-frequency unreliable movement.
     // Reliable state (and all incoming actions) stay intact, so punching/pull
@@ -517,6 +674,7 @@ export class ENetServerPeer {
       return;
     }
 
+    netStats.reliableOut++;
     const maxFragPayload = Math.max(512, this.mtu - 64);
     if (payload.length <= maxFragPayload) {
       const seq = (this.outgoingReliableSeq[ch] = (this.outgoingReliableSeq[ch] + 1) & 0xffff);

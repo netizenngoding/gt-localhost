@@ -16,6 +16,7 @@ import {
   type InventorySlot,
 } from "../proton/packet";
 import { DEFAULT_SKIN_COLOR } from "../tools/string";
+import { packEyeDye } from "../gamePacket/dye-color";
 import type { ItemDatabase } from "./items";
 import type { WorldInstance } from "./world";
 
@@ -443,6 +444,10 @@ export function normalizeAccount(raw: Partial<PlayerAccount> & { userId: number;
             )
           )
         : undefined,
+    // Quest / surgery state lives in extra fields (see quests/service.ts and
+    // surgery/service.ts); without this pass-through a restart wipes them.
+    ...(((raw as any).legendary && typeof (raw as any).legendary === "object") ? { legendary: (raw as any).legendary } : {}),
+    ...(((raw as any).surgery && typeof (raw as any).surgery === "object") ? { surgery: (raw as any).surgery } : {}),
   };
 }
 
@@ -598,10 +603,11 @@ export function buildCharacterStateForSession(
     }
 
 
-  const eyeLensColor = session.account.pupilColor ?? 0xFFFFFFFF;
-  const eyeDropColor = session.account.eyeColor ?? 0xFFFFFFFF;
-  const eyeTint = eyeLensColor !== 0xFFFFFFFF ? eyeLensColor : eyeDropColor;
-
+  // Native Func #4565 stores tank body +12 into NetAvatar+1692 and ignores body +44. The
+  // patched client (client/dye-appearance.ts) reads +44 as the hair dye (AvatarRenderData+48,
+  // the native hair tint slot the hair renderers already consume) and decodes +12 as the
+  // packed eye dye word (eye whites + pupils). Colours ramp one native step per use, see
+  // gamePacket/dye-color.ts.
   return {
     netId: session.netId,
     punchEffect,
@@ -610,13 +616,7 @@ export function buildCharacterStateForSession(
     stateFlags,
     moveSpeed,
     gravity,
-    // Native Func #4565 stores tank body +12 into NetAvatar+1692 and eye lenses into +8;
-    // hair/eye-drop live at +44/+48. The patched eye renderer (func 1942) reads +1692 back
-    // for BOTH eye layers, so +12 carries the effective eye colour: contact lenses when the
-    // player has them, otherwise the eye drop. 0 = no dye (native white/black eyes).
-    pupilColor: eyeTint === 0xFFFFFFFF ? 0 : eyeTint,
+    eyeDye: packEyeDye(session.account.eyeColor, session.account.pupilColor),
     hairColor: session.account.hairColor ?? 0xFFFFFFFF,
-    eyeDrop: session.account.eyeColor ?? 0xFFFFFFFF,
-    eyeLenses: session.account.pupilColor ?? 0xFFFFFFFF,
   };
 }

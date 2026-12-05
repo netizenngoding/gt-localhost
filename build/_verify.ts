@@ -1,0 +1,18 @@
+import * as fs from "fs";
+import { serializeSingleTile } from "../server/proton/packet";
+const worlds = JSON.parse(fs.readFileSync("data_store/worlds.json", "utf8"));
+const w = worlds.find((x: any) => x.name === "TRADE");
+const now = Date.now();
+const bufs: Buffer[] = [];
+for (const t of w.tiles) bufs.push(serializeSingleTile(t as any, now));
+const total = bufs.reduce((a, b) => a + b.length, 0);
+console.log("tiles", bufs.length, "bytes", total, "min", Math.min(...bufs.map(b => b.length)), "max", Math.max(...bufs.map(b => b.length)));
+const lockIdx = w.tiles.findIndex((t: any) => t.extra && t.extra.kind === "lock");
+console.log("lockIdx", lockIdx, "fg", w.tiles[lockIdx].fg, "hex", bufs[lockIdx].toString("hex"));
+const easel = w.tiles.findIndex((t: any) => t.extra && t.extra.kind === "paintingEasel" && t.extra.label);
+console.log("easelIdx", easel, "hex", bufs[easel].toString("hex").slice(0, 120));
+const bad = bufs.filter(b => b.length > 300).length;
+console.log("oversized", bad);
+console.log("firstNonBlank", w.tiles.findIndex((t: any) => t.fg || t.bg));
+fs.writeFileSync("build/_trade_wire.bin", Buffer.concat(bufs));
+console.log("wire bytes written");

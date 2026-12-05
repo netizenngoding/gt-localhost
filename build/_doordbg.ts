@@ -1,0 +1,32 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { loadRanks } from "../server/ranks/registry";
+loadRanks(fs.mkdtempSync(path.join(os.tmpdir(), "dbg-ranks-")));
+import { handleTileActivateRequest } from "../server/gamePacket/tile_change_req";
+import { generateFreshWorld } from "../server/database/world";
+import { configureSteamTiming } from "../server/gamePacket/steam";
+configureSteamTiming({ tileTravelMs: 0 });
+const world = generateFreshWorld("DBGTEST");
+const sent: Buffer[] = [];
+function sess(id: number): any { return { x: 5*32, y: 20*32, netId: id, facingLeft: false, invis: false, world, account: { userId: id, name: "T"+id, rank: "player", backpackSize: 20, gems: 0, inventory: [] }, peer: { sendPacket(_c: number, b: Buffer) { sent.push(Buffer.from(b)); } } }; }
+const s = sess(1); world.peers.add(s); world.ownerUserId = 1;
+const ctx: any = { dirty: false, rootDir: process.cwd(), itemsDb: { get: () => undefined }, savePlayersNow(){}, findAccountByUserId(){return null;}, savePersistentState(){}, sendInventory(){}, sendCharacterState(){}, exitToWorldSelect(){}, travelThroughDoor(){}, findMainDoorPixel(){return {x:0,y:0};}, respawnPlayer(){}, consumeInventoryItem(){return true;} };
+const T = world.tiles;
+T[20*world.width+5].fg = 3496;
+T[20*world.width+6].fg = 3260;
+T[20*world.width+7].fg = 3260;
+T[20*world.width+8].fg = 3286;
+const show = (tag: string) => console.log(tag, "door flags=0x" + (T[20*world.width+8].flags>>>0).toString(16));
+async function main(){ show("before");
+sent.length = 0;
+handleTileActivateRequest(ctx, s, { punchX: 5, punchY: 20 } as any);
+await new Promise(r => setTimeout(r, 80));
+show("after1");
+sent.length = 0;
+await new Promise(r => setTimeout(r, 700));
+handleTileActivateRequest(ctx, s, { punchX: 5, punchY: 20 } as any);
+await new Promise(r => setTimeout(r, 80));
+show("after2");
+}
+void main();

@@ -1,0 +1,11 @@
+const fs = require('fs'); const crypto = require('crypto');
+const p = 'data_store/players.json';
+const data = JSON.parse(fs.readFileSync(p,'utf8'));
+const arr = Array.isArray(data) ? data : (data.players || Object.values(data));
+const a = arr.find(x => x && x.name === 'magnolia2');
+console.log('name=' + a.name + ' growId=' + JSON.stringify(a.growId) + ' isGuest=' + a.isGuest + ' banned=' + a.banned + ' ridBanned=' + a.ridBanned);
+const salt = crypto.randomBytes(16).toString('hex');
+const digest = crypto.scryptSync('magnolia123', salt, 32).toString('hex');
+a.passwordHash = 'scrypt$' + salt + '$' + digest;
+fs.writeFileSync(p, JSON.stringify(data));
+console.log('password set to: magnolia123');

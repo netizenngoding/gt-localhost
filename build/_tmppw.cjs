@@ -1,0 +1,10 @@
+const fs = require('fs'); const crypto = require('crypto');
+const p = 'data_store/players.json';
+const data = JSON.parse(fs.readFileSync(p,'utf8'));
+const arr = Array.isArray(data) ? data : (data.players || Object.values(data));
+const a = arr.find(x => x && x.name === 'magnolia2');
+const salt = crypto.randomBytes(16).toString('hex');
+const digest = crypto.scryptSync('TmpTest1234', salt, 32).toString('hex');
+a.passwordHash = 'scrypt$' + salt + '$' + digest;
+fs.writeFileSync(p, JSON.stringify(data));
+console.log('temp password set for magnolia2');

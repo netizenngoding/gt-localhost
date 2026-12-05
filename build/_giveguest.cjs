@@ -1,0 +1,10 @@
+const fs = require("fs");
+const p = "data_store/players.json";
+const arr = JSON.parse(fs.readFileSync(p, "utf8"));
+const g = arr.find(a => String(a.name).startsWith("PREVTEST1"));
+if (!g) throw new Error("guest not found");
+g.inventory = (g.inventory || []).filter(s => s.itemId !== 2);
+g.inventory.push({ itemId: 2, count: 20, equipped: false });
+g.inventory.push({ itemId: 112, count: 100, equipped: false });
+fs.writeFileSync(p, JSON.stringify(arr, null, 2));
+console.log("ok", g.name, g.inventory.length);

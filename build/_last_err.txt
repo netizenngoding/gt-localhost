@@ -1,0 +1,38 @@
+count=329
+message: Uncaught [object Object]
+---detail---
+[object Object] {excPtr=23685848} -> [object Object] <= http://127.0.0.1:3000/MagnoliaClient-1.50.js?v=2706:6:276625
+-- recent console --
+console.error: WARNING: using emscripten GL emulation. This is a collection of limited workarounds, do not expect it to work.
+console.error: WARNING: using emscripten GL emulation unsafe opts. If weirdness happens, try -sGL_UNSAFE_OPTS=0
+console.warn: MagnoliaClient: WARNING: using emscripten GL immediate mode emulation. This is very limited in what it supports
+console.info: Graphics initialization: [object Object]
+rpc: SetHasGrowID | 1
+rpc: OnSuperMainStartAcceptLogonHrdxs47254722215a | 736895119
+console.warn: MagnoliaClient: warning: 2 FS.syncfs operations in flight at once, probably just doing extra work
+rpc: OnSetBux | 1880
+rpc: OnEmoticonDataChanged | 201560520
+rpc: OnConsoleMessage | Welcome back, `wmagnolia2````. No friends are online.`o
+rpc: OnConsoleMessage | `2Goals event``: Start working on your goals, you can be farmer, geiger hunter, take providers to receive prizes for leveling up. You will be able to 
+rpc: OnConsoleMessage | `3Limited time event``: 3x Gems from breaking blocks, Trees time reduced by 50%, Providers time reduced by 50%!`o
+rpc: OnConsoleMessage | `3Today is Trees Day!`` 50% higher chance to get `2extra block`` from harvesting tree.`o
+rpc: OnSpawn | spawn|avatar
+netID|2
+userID|1019
+colrect|0|0|20|30
+posXY|1536|736
+name|`6@magnolia2``
+country|mt
+invis|0
+mstate|1
+smstate|1
+onlineID|
+flag|mt
+type|loc
+console.log: >> ERROR: Unable to find entity to remove
+console.warn: CLIENT EXIT status=1 stack=Error
+ at quit_ (http://127.0.0.1:3000/MagnoliaClient-1.50.js?v=2706:6:276589)
+ at handleException (http://127.0.0.1:3000/MagnoliaClient-1.50.js?v=2706:6:306678)
+ at callUserCallback (http://127.0.0.1:3000/MagnoliaClient-1.50.js?v=2706:6:306962)
+ at Object.runIter (http://127.0.0.1:3000/MagnoliaClient-1.50.js?v=2706:6:374596)
+ at MainLoop.runner (http://12

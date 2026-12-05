@@ -9,7 +9,7 @@ import {
   OnTalkBubble,
 } from "../onVariant";
 import { displayName, hasPermission } from "../ranks";
-import { getDailyQuestForDate } from "../action/dialog_return/telephone_locke";
+import { dailyQuestFor } from "../progression/daily_quest";
 import { ACHIEVEMENTS } from "../progression/catalog";
 import { progression, recordProgress } from "../progression/service";
 import {
@@ -183,13 +183,13 @@ export function sendSidebarHudState(ctx: ServerContext, session: PlayerSession):
           Math.ceil((SCROLL_REGEN_INTERVAL_MS - Math.max(0, now - (acct.dungeonScrollUpdatedAt || now))) / 1000)
         );
 
-  const quest = getDailyQuestForDate(new Date(now));
+  const quest = dailyQuestFor(ctx, new Date(now));
   const questDone = acct.lastDailyQuestDay === quest.dayKey ? 1 : 0;
   const item1Name = ctx.itemsDb.get(quest.item1)?.name || "Dirt";
   const item2Name = ctx.itemsDb.get(quest.item2)?.name || "Rock";
   const have1 = acct.inventory.find((s) => s.itemId === quest.item1 && s.count > 0)?.count || 0;
   const have2 = acct.inventory.find((s) => s.itemId === quest.item2 && s.count > 0)?.count || 0;
-  const questReady = !questDone && have1 >= quest.count1 && have2 >= quest.count2;
+  const questReady = !questDone && have1 >= quest.item1c && have2 >= quest.item2c;
 
   const prog = progression(acct);
   const earnedCount = ACHIEVEMENTS.filter((a) => !!prog.earned[a.id]).length;
@@ -208,7 +208,7 @@ export function sendSidebarHudState(ctx: ServerContext, session: PlayerSession):
     questTitle: questDone ? "Daily Quest Completed!" : "Crazy Jim's Daily Quest",
     questDesc: questDone
       ? "Come back tomorrow for a fresh Growtoken quest from Crazy Jim!"
-      : `Deliver ${quest.count1} ${item1Name} (${Math.min(have1, quest.count1)}/${quest.count1}) & ${quest.count2} ${item2Name} (${Math.min(have2, quest.count2)}/${quest.count2})`,
+      : `Deliver ${quest.item1c} ${item1Name} (${Math.min(have1, quest.item1c)}/${quest.item1c}) & ${quest.item2c} ${item2Name} (${Math.min(have2, quest.item2c)}/${quest.item2c})`,
     scrolls,
     scrollsMax: MAX_DUNGEON_SCROLLS,
     nextScrollSec,
@@ -573,7 +573,7 @@ export function openCrazyJimSidebarDialog(ctx: ServerContext, session: PlayerSes
   session.lastWrenchX = Math.floor((session.x || 320) / 32);
   session.lastWrenchY = Math.floor((session.y || 320) / 32);
 
-  const quest = getDailyQuestForDate(new Date());
+  const quest = dailyQuestFor(ctx);
   if (session.account.lastDailyQuestDay === quest.dayKey) {
     const dlg = new ModernDialog("3898", { width: 680 })
       .setTitle("Crazy Jim's Daily Quest", { itemId: 3902 })
@@ -591,7 +591,7 @@ export function openCrazyJimSidebarDialog(ctx: ServerContext, session: PlayerSes
   const item2Name = ctx.itemsDb.get(quest.item2)?.name || "Rock";
   const have1 = session.account.inventory.find((s) => s.itemId === quest.item1 && s.count > 0)?.count || 0;
   const have2 = session.account.inventory.find((s) => s.itemId === quest.item2 && s.count > 0)?.count || 0;
-  const canTurnIn = have1 >= quest.count1 && have2 >= quest.count2;
+  const canTurnIn = have1 >= quest.item1c && have2 >= quest.item2c;
 
   const dlg = new ModernDialog("3898", { width: 700 })
     .setTitle("Crazy Jim's Daily Quest", { itemId: 3902 })
@@ -599,11 +599,11 @@ export function openCrazyJimSidebarDialog(ctx: ServerContext, session: PlayerSes
     .beginSection({ tone: "teal" })
     .addCounterRow({
       iconItemId: quest.item1,
-      text: `\`2${quest.count1} ${item1Name}\`\` \`o(You have: ${have1})\`\``,
+      text: `\`2${quest.item1c} ${item1Name}\`\` \`o(You have: ${have1})\`\``,
     })
     .addCounterRow({
       iconItemId: quest.item2,
-      text: `\`2${quest.count2} ${item2Name}\`\` \`o(You have: ${have2})\`\``,
+      text: `\`2${quest.item2c} ${item2Name}\`\` \`o(You have: ${have2})\`\``,
     })
     .addText("Reward:", { size: "sm" })
     .addRewardGrid([{ itemId: 1486, count: 1, label: "Growtoken" }])

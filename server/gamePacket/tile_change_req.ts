@@ -1,10 +1,11 @@
 import { hasRaymanFist, hasEnhancedDigging } from "../playmods/equipment";
-import { DYE_SPEC, resolveDyeColor, type DyeKind } from "./dye-color";
+import { DYE_CLEANERS, DYE_SPEC, persistDyeColor, resolveDyeColor, type DyeKind } from "./dye-color";
 import { wrenchPathBlocked } from "./anticheat";
 import { hasPermission } from "../ranks";
 import { activeMods } from "../playmods/model";
 import { infectByPunch, useConsumable } from "../playmods/service";
 import { recordProgress, progression } from "../progression/service";
+import { addLegendaryProgress, openLegendaryWizard } from "../quests/service";
 import { growmojiItemLevel } from "../progression/growmoji-levels";
 import { farmingXp } from "../progression/model";
 import { staffInteractionReach } from "../ranks/interaction";
@@ -98,6 +99,7 @@ import {
 import { openVendingOwnerDialog, openVendingBuyerDialog } from "../action/dialog_return/vending";
 import { openGrowScanDialog } from "../action/dialog_return/growscan";
 import { openSuckerDialog } from "../action/dialog_return/sucker";
+import { openRobotSurgeryDialog } from "../surgery/service";
 import { openLockeDialog, openSalesManUntradeableDialog } from "../action/dialog_return/telephone_locke";
 import { getActiveTileAuction, openAuctionBlockDialog } from "../auction/service";
 import { handleItemActivateObject } from "./item_activate_object";
@@ -262,6 +264,7 @@ function finishFishing(ctx: ServerContext, session: PlayerSession, world: WorldI
   const caughtDef = ctx.itemsDb.get(caughtId);
   const caughtName = caughtDef ? stripGtColors(caughtDef.name) : "Fish";
   const weight = Math.floor(Math.random() * 20) + 1;
+  addLegendaryProgress(session.account, "fish", weight);
 
   ctx.giveInventoryItem(session, caughtId, 1, true);
   broadcastPositionedSfx(world, session.netId, "audio/splash.wav");
@@ -391,10 +394,12 @@ function useDyeItem(
     );
     return true;
   }
-  const isCleaner = spec[4];
+  const isCleaner = DYE_CLEANERS.has(itemId);
   const curRaw =
     kind === "hair" ? session.account.hairColor : kind === "drops" ? session.account.eyeColor : session.account.pupilColor;
-  const { targetColor, nextColor: rampedColor, alreadyAtTarget } = resolveDyeColor(kind, curRaw, spec);
+  // One use = one native dye step on the current colour (hair, eye whites and pupils all
+  // ramp gradually and clamp per channel), exactly like Growtopia's hair dye.
+  const { currentColor, nextColor, alreadyAtTarget } = resolveDyeColor(kind, curRaw, DYE_SPEC[itemId][1]);
   if (alreadyAtTarget) {
     const alreadyMsg =
       kind === "hair"
@@ -405,10 +410,6 @@ function useDyeItem(
     OnTalkBubble(session, session.netId, alreadyMsg, 0, true);
     return true;
   }
-  // Hair dye keeps the GT ramp ("may require multiple applications"). Eye drops and
-  // contact lenses snap to the item colour in one use: the ramp on an already dark eye
-  // colour moved by 16 per use, so the eyes looked unchanged.
-  const nextColor = kind === "hair" ? rampedColor : targetColor;
   if (!ctx.consumeInventoryItem(session, itemId, 1, true)) return true;
   if (kind === "hair") {
     session.account.hairColor = nextColor;
@@ -423,7 +424,8 @@ function useDyeItem(
     // for no audio on these consumables at all.
     OnTalkBubble(session, session.netId, isCleaner ? "Your eyes got cleaner!" : "You used eye drops!", 0, true);
   } else {
-    session.account.pupilColor = isCleaner && nextColor === 0xffffffff ? 0 : nextColor;
+    // Black (0x000000FF) is the native pupil colour, so a fully cleaned lens is just black.
+    session.account.pupilColor = persistDyeColor("lenses", nextColor);
     OnTalkBubble(
       session,
       session.netId,
@@ -434,7 +436,7 @@ function useDyeItem(
   }
   ctx.dirty = true;
   ctx.savePlayersNow();
-  ctx.sendCharacterState(session);
+  ctx.publishCharacterState(session);
   return true;
 }
 
@@ -953,6 +955,7 @@ export function handleTileChangeRequest(
     // message: vending machines (buy), donation boxes, mailboxes, bulletin boards, display
     // shelves/blocks, mannequins and portraits.
     const publicWrench =
+      tile.fg === 1790 ||
       tile.fg === 2978 ||
       tile.fg === 9268 ||
       tile.fg === 2946 ||
@@ -1064,6 +1067,18 @@ export function handleTileChangeRequest(
     if (CRYSTAL_IDS.has(tile.fg)) { openCrystalExchangeDialog(ctx, session, world, tile, tx, ty); return; }
     // Steam Organ (3282): "Use your wrench to adjust what note comes out."
     if (tile.fg === STEAM_ORGAN) { openSteamOrganDialog(ctx, session, world, tile, tx, ty); return; }
+    // Legendary Wizard (1790): wrench opens the quest dialog too.
+    if (tile.fg === 1790) {
+      openLegendaryWizard(ctx, session);
+      return;
+    }
+    // Surg-E robot (4296 / 8558): confirm, then the robot is consumed by the operation.
+    if (tile.fg === 4296 || tile.fg === 8558) {
+      session.lastWrenchX = tx;
+      session.lastWrenchY = ty;
+      openRobotSurgeryDialog(ctx, session, tile.fg);
+      return;
+    }
     const wrenchTargetDef = tile.fg ? ctx.itemsDb.get(tile.fg) : undefined;
     if (BOOMBOX_IDS.has(tile.fg) || wrenchTargetDef?.actionType === 9 || wrenchTargetDef?.actionType === 12 || wrenchTargetDef?.actionType === 31 || wrenchTargetDef?.actionType === 36) {
       openToggleableDialog(ctx, session, world, tile, tx, ty);
@@ -1131,6 +1146,24 @@ export function handleTileChangeRequest(
 
   // 2. Fist / Punch (id 18)
   if (itemId === 18) {
+    // Legendary Wizard (1790): a punch never breaks him. He turns to face the player
+    // and the quest dialog opens.
+    if (tile.fg === 1790) {
+      // Same packet the "allow building only" lock punch uses: damage value 0 plays the
+      // native hit/break effect on the block without leaving any cracks.
+      const hit = buildTankPacket({ type: PACKET_TILE_APPLY_DAMAGE, netId: session.netId, value: 0, punchX: tx, punchY: ty });
+      for (const viewer of world.peers) viewer.peer.sendPacket(0, hit, true);
+      const faceLeft = session.x < tx * 32;
+      const flipped = (tile.flags & TILE_FLAG_FLIPPED) !== 0;
+      if (faceLeft !== flipped) {
+        tile.flags = faceLeft ? (tile.flags | TILE_FLAG_FLIPPED) : (tile.flags & ~TILE_FLAG_FLIPPED);
+        ctx.dirty = true;
+        const upd = makeTileUpdatePacket(tx, ty, tile, now);
+        for (const viewer of world.peers) viewer.peer.sendPacket(0, upd, true);
+      }
+      openLegendaryWizard(ctx, session);
+      return;
+    }
     // Note: Path Marker / Objective Marker / Gruesome Marker / Carnival Landing are plain
     // blocks when punched - the punch follows the normal break rules below. Only the wrench
     // dialog treats them specially (it stores a Door ID, AstroVerse BaseServer.h:3868).
@@ -1323,6 +1356,7 @@ export function handleTileChangeRequest(
       if (now - lastHarvest >= cooldownMs) {
         tile.extra = { ...(tile.extra || {}), kind: "provider", lastProviderClaim: now } as any;
         ctx.dirty = true;
+        addLegendaryProgress(session.account, "providers", 1);
         if (prov.isGems) {
           session.account.gems = (session.account.gems || 0) + prov.dropCount;
           ctx.savePlayersNow();

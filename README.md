@@ -1,6 +1,6 @@
 <div align="center">
 
-# Localhost 2D Sandbox Engine
+# Localhost 2D Sandbox Engine (This is a stealth name not a really name for this project)
 
 **High-Performance WebAssembly WebGL Client & Authoritative Node.js Multiplayer Server**
 
